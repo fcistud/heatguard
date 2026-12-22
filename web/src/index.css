@@ -37,3 +37,77 @@ html.dark body {
 html.dark .scroll-thin::-webkit-scrollbar-thumb {
   background-color: #334155; /* slate-700 */
 }
+
+/* Chart roles. One accent for the plan, grey for today's shift, one orange ramp for heat. */
+.viz {
+  --viz-plan: #257de0;
+  --viz-plan-track: #dcebfd;
+  --viz-usual: #738198;
+  --viz-usual-track: #e8edf3;
+  --viz-grid: #e2e8f0;
+  --viz-ink: #334155;
+  --viz-ink-2: #64748b;
+  --viz-ban: #475569;
+  --heat-0: #fff4ea;
+  --heat-1: #ffdab6;
+  --heat-2: #fcbd86;
+  --heat-3: #f79950;
+  --heat-4: #e87722;
+  --heat-5: #c1570d;
+  --heat-6: #863906;
+  --heat-ink-0: #0f172a;
+  --heat-ink-1: #0f172a;
+  --heat-ink-2: #0f172a;
+  --heat-ink-3: #0f172a;
+  --heat-ink-4: #0f172a;
+  --heat-ink-5: #ffffff;
+  --heat-ink-6: #ffffff;
+}
+html.dark .viz {
+  --viz-plan: #338ced;
+  --viz-plan-track: #1c3353;
+  --viz-usual: #8b99ae;
+  --viz-usual-track: #263349;
+  --viz-grid: #1e293b;
+  --viz-ink: #cbd5e1;
+  --viz-ink-2: #94a3b8;
+  --viz-ban: #cbd5e1;
+  --heat-0: #2c2019;
+  --heat-1: #462a19;
+  --heat-2: #6d3a12;
+  --heat-3: #9b4e0d;
+  --heat-4: #cc6714;
+  --heat-5: #f28535;
+  --heat-6: #ffba85;
+  --heat-ink-0: #ffffff;
+  --heat-ink-1: #ffffff;
+  --heat-ink-2: #ffffff;
+  --heat-ink-3: #ffffff;
+  --heat-ink-4: #0f172a;
+  --heat-ink-5: #0f172a;
+  --heat-ink-6: #0f172a;
+}
+
+/* Printing: the season report prints as it stands; the crew card prints on its own. */
+.print-card {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body[data-print="card"] #root {
+    display: none;
+  }
+  body[data-print="card"] .print-card {
+    display: block;
+    font-size: 17pt;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+}

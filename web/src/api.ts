@@ -9,9 +9,13 @@ import type {
   ForecastTimeline,
   HourAdvisory,
   ImpactReport,
+  PlanQuestion,
+  PlanResponse,
   PolicyAnswer,
   ScaleResponse,
   SensitivityRow,
+  ShiftQuestion,
+  SiteCheckResponse,
   SiteSummary,
   Timeline,
 } from "./types";
@@ -46,6 +50,27 @@ export class ApiError extends Error {
   }
 }
 
+/** FastAPI sends one message, or a list with one entry per invalid field. */
+export function errorDetail(body: unknown): string | null {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return detail || null;
+  if (!Array.isArray(detail)) return null;
+  const messages = detail
+    .map((d) => (d as { msg?: unknown })?.msg)
+    .filter((m): m is string => typeof m === "string")
+    .map((m) => m.replace(/^Value error, /, ""))
+    .map((m) => m.charAt(0).toUpperCase() + m.slice(1));
+  return messages.length ? `${[...new Set(messages)].join(". ")}.` : null;
+}
+
+function post(body: unknown): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
 async function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -61,8 +86,7 @@ async function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let detail = res.statusText;
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body?.detail) detail = body.detail;
+      detail = errorDetail(await res.json()) ?? detail;
     } catch {
       /* error body may be non-JSON — keep statusText */
     }
@@ -120,20 +144,15 @@ export const api = {
     getJSON<ScaleResponse>(`/scale/${siteKey}?workforce=${workforce}`),
   backtest: () => getJSON<Backtest>("/backtest"),
   forecast: (siteKey: string) => getJSON<ForecastTimeline>(`/forecast/${siteKey}`),
+  plan: (question: PlanQuestion) => getJSON<PlanResponse>("/plan", post(question)),
+  siteCheck: (question: ShiftQuestion) =>
+    getJSON<SiteCheckResponse>("/site-check", post(question)),
   datasets: () => getJSON<DatasetInventory>("/datasets"),
   decide: (req: DecideRequest) =>
-    getJSON<DecideResponse>("/decide", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    }),
+    getJSON<DecideResponse>("/decide", post(req)),
   complianceExportUrl: (siteKey: string, fmt: "csv" | "jsonl" = "csv") =>
     `${API_BASE}/compliance/${siteKey}/export?fmt=${fmt}`,
   policyDemoQuestions: () => getJSON<string[]>("/policy/demo-questions"),
   policyQuery: (question: string, top_k = 3) =>
-    getJSON<PolicyAnswer>("/policy/query", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, top_k }),
-    }),
+    getJSON<PolicyAnswer>("/policy/query", post({ question, top_k })),
 };

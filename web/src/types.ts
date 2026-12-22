@@ -337,15 +337,26 @@ export interface ForecastSummary {
   total_work_hours: number;
   danger_hours: number;
   work_hours_permitted: number;
+  /** The one day the recommended window belongs to. */
+  plan_date: string;
   recommended_shift_start: string | null;
+  /** Exclusive: work ends at this time. */
   recommended_shift_end: string | null;
   headline: string;
+}
+
+/** Where the weather came from and how old it is. "sample" is demo data. */
+export interface WeatherProvenance {
+  source: "live" | "stale" | "sample" | "archive";
+  as_of: string;
+  attribution: string;
 }
 
 export interface ForecastTimeline {
   site: { key: string; name: string; country: string };
   intensity: Intensity;
   source: string;
+  weather: WeatherProvenance;
   forecast_days: number;
   past_days: number;
   rows: ForecastRow[];
@@ -390,4 +401,188 @@ export interface DatasetInventory {
   epidemiology: { path: string; source_count: number };
   intervention: { path: string };
   economics: { path: string; type: string };
+}
+
+// --- POST /plan and POST /site-check -------------------------------------------
+// Times are minutes after local midnight; past 1440 is the next morning.
+
+export type Country = "AE" | "SA" | "QA" | "KW" | "OM" | "BH" | "ZZ";
+export type Place = "sun" | "shade" | "indoor";
+
+export interface ShiftLimits {
+  earliest_min: number;
+  latest_min: number;
+  split_ok: boolean;
+}
+
+export interface TaskInput {
+  name: string;
+  intensity: Intensity;
+  place: Place;
+  hours: number;
+}
+
+export interface ShiftQuestion {
+  site: { key: string; name: string } | { name: string; lat: number; lon: number; country: Country };
+  usual: {
+    start_min: number;
+    end_min: number;
+    break_start_min: number | null;
+    break_min: number;
+  };
+  limits: ShiftLimits;
+  tasks: TaskInput[];
+  crew: { size: number; new_arrivals: number; new_arrival_day: number };
+  meter_offset_c: number;
+}
+
+export interface PlanQuestion extends ShiftQuestion {
+  /** Plan the hottest days of last summer instead of the coming days. */
+  replay: boolean;
+  emergency_contact: string;
+}
+
+export interface TimeBlock {
+  start_min: number;
+  end_min: number;
+}
+
+export interface TaskHours {
+  name: string;
+  asked_h: number;
+  usual_h: number;
+  plan_h: number;
+}
+
+export interface PlanSlot {
+  start_min: number;
+  task: string;
+  intensity: Intensity;
+  place: Place;
+  wbgt_c: number;
+  work_min: number;
+  rest_min: number;
+  held_back: boolean;
+  new_arrival_min: number;
+  dark: boolean;
+}
+
+/** One half hour of the day, whether or not anyone is on site. */
+export interface StripSlot {
+  min: number;
+  wbgt_c: number | null;
+  banned: boolean;
+  /** Work minutes per hour inside limits, or null when the usual shift is not on. */
+  usual_work_min: number | null;
+}
+
+export type PlanStatus = "as_usual" | "moved" | "cycles_only" | "too_hot" | "no_data";
+
+export interface PlanDay {
+  date: string;
+  status: PlanStatus;
+  ban: TimeBlock | null;
+  blocks: TimeBlock[];
+  inside_h: number;
+  recovered_h: number;
+  on_shift_h: number;
+  usual: {
+    scheduled_h: number;
+    banned_h: number;
+    inside_h: number;
+    over_h: number;
+    reordered_h: number;
+  };
+  tasks: TaskHours[];
+  slots: PlanSlot[];
+  new_arrivals: ({ task: string } & TimeBlock) | null;
+  strain: {
+    peak_core_c: number;
+    sweat_l: number;
+    sweat_limit_l: number;
+    sweat_limit_min: number | null;
+    water_ml_per_20_min: number;
+  };
+  reclaimable_h: number;
+  strip: StripSlot[];
+  /** Ready-to-send text by language code. */
+  cards: Record<string, string>;
+}
+
+export type LeverId = "start_earlier" | "split_shift" | "night_work" | "shade_tasks";
+
+export interface CardLanguage {
+  code: string;
+  name: string;
+  rtl: boolean;
+  reviewed: boolean;
+}
+
+export interface SitePlace {
+  key: string | null;
+  name: string;
+  country: Country;
+  country_name: string;
+  lat: number;
+  lon: number;
+}
+
+export interface PlanResponse {
+  site: SitePlace;
+  weather: WeatherProvenance;
+  /** Site-local time of asking; null when replaying past days. */
+  local_time: string | null;
+  legal: { known: boolean; description: string };
+  pattern: TimeBlock[];
+  days: PlanDay[];
+  levers: { id: LeverId; gain_h: number; limits: ShiftLimits }[];
+  languages: CardLanguage[];
+}
+
+export interface SiteCheckResponse {
+  site: SitePlace;
+  weather: WeatherProvenance;
+  legal: { known: boolean; description: string };
+  period: { start: string; end: string; days: number; days_without_data: number };
+  crew_size: number;
+  per_worker: {
+    scheduled_h: number;
+    banned_h: number;
+    usual_inside_h: number;
+    over_h: number;
+    reordered_h: number;
+    plan_inside_h: number;
+    recovered_h: number;
+    reclaimable_h: number;
+  };
+  tasks: TaskHours[];
+  days_over: number;
+  over_h_before_ban_season: number;
+  first_day_over: string | null;
+  ban_season_start: string | null;
+  ban_season_end: string | null;
+  ban_window: TimeBlock | null;
+  months: {
+    month: string;
+    days: number;
+    usual_inside_h: number;
+    plan_inside_h: number;
+    over_h: number;
+    banned_h: number;
+    blocks: TimeBlock[];
+  }[];
+  heatmap: {
+    task: string;
+    intensity: Intensity;
+    place: Place;
+    rows: { month: string; work_min: number[] }[];
+  };
+  hot_days: {
+    date: string;
+    peak_wbgt_c: number;
+    over_h: number;
+    usual_inside_h: number;
+    plan_inside_h: number;
+    ban_applied: boolean;
+  }[];
 }

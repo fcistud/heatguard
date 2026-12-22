@@ -1,0 +1,212 @@
+import type { Country, PlanQuestion, ShiftQuestion, TaskInput, TimeBlock } from "../types";
+
+/** What the form holds. One question drives both the plan and the season check. */
+export interface SiteForm {
+  /** A listed city, or "" for a place given by coordinates. */
+  key: string;
+  name: string;
+  lat: string;
+  lon: string;
+  country: Country;
+  start: number;
+  end: number;
+  hasBreak: boolean;
+  breakStart: number;
+  breakEnd: number;
+  earliest: number;
+  latest: number;
+  splitOk: boolean;
+  tasks: TaskInput[];
+  crewSize: number;
+  newArrivals: number;
+  newArrivalDay: number;
+  meterOffset: number;
+  contact: string;
+  /** What one worker-hour costs the site, in local money. 0 = not given. */
+  hourCost: number;
+}
+
+export const COUNTRIES: { code: Country; name: string }[] = [
+  { code: "AE", name: "United Arab Emirates" },
+  { code: "SA", name: "Saudi Arabia" },
+  { code: "QA", name: "Qatar" },
+  { code: "KW", name: "Kuwait" },
+  { code: "OM", name: "Oman" },
+  { code: "BH", name: "Bahrain" },
+  { code: "ZZ", name: "Another country" },
+];
+
+export const CITIES: { key: string; name: string; country: Country }[] = [
+  { key: "dubai", name: "Dubai", country: "AE" },
+  { key: "abu_dhabi", name: "Abu Dhabi", country: "AE" },
+  { key: "riyadh", name: "Riyadh", country: "SA" },
+  { key: "doha", name: "Doha", country: "QA" },
+  { key: "kuwait_city", name: "Kuwait City", country: "KW" },
+  { key: "muscat", name: "Muscat", country: "OM" },
+  { key: "manama", name: "Manama", country: "BH" },
+];
+
+/** Last hour of each country's midday ban, to start the form from a lawful shift. */
+const BAN_ENDS: Record<Country, number | null> = {
+  AE: 900, SA: 900, QA: 930, KW: 960, OM: 930, BH: 960, ZZ: null,
+};
+
+/** Eight hours: five in the morning, three once the midday ban is over. */
+export function defaultShift(country: Country) {
+  const banEnds = BAN_ENDS[country];
+  if (banEnds == null) {
+    return { start: 480, end: 1020, hasBreak: true, breakStart: 720, breakEnd: 780 };
+  }
+  const start = country === "QA" ? 300 : 360; // Qatar's ban starts at 10:00
+  return { start, end: banEnds + 180, hasBreak: true, breakStart: start + 300, breakEnd: banEnds };
+}
+
+export const DEFAULT_FORM: SiteForm = {
+  key: "dubai",
+  name: "",
+  lat: "",
+  lon: "",
+  country: "AE",
+  ...defaultShift("AE"),
+  earliest: 240,
+  latest: 1200,
+  splitOk: true,
+  tasks: [
+    { name: "Rebar and formwork", intensity: "heavy", place: "sun", hours: 3 },
+    { name: "Blockwork", intensity: "moderate", place: "sun", hours: 3 },
+    { name: "Snagging", intensity: "light", place: "sun", hours: 2 },
+  ],
+  crewSize: 50,
+  newArrivals: 0,
+  newArrivalDay: 0,
+  meterOffset: 0,
+  contact: "",
+  hourCost: 0,
+};
+
+export function countryOf(form: SiteForm): Country {
+  return CITIES.find((c) => c.key === form.key)?.country ?? form.country;
+}
+
+/** Blocks of the usual shift, with the break taken out. */
+export function usualBlocks(form: SiteForm): TimeBlock[] {
+  const inside = form.hasBreak && form.breakStart > form.start && form.breakEnd < form.end;
+  return inside
+    ? [
+        { start_min: form.start, end_min: form.breakStart },
+        { start_min: form.breakEnd, end_min: form.end },
+      ]
+    : [{ start_min: form.start, end_min: form.end }];
+}
+
+/** The first thing to fix, in words, or null when the form can be sent. */
+export function formProblem(form: SiteForm): string | null {
+  if (!form.key) {
+    const lat = Number(form.lat);
+    const lon = Number(form.lon);
+    if (!form.lat.trim() || !form.lon.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return "Enter the site's latitude and longitude, or pick a listed city.";
+    }
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return "Those coordinates are not on the map.";
+  }
+  if (form.end <= form.start) return "The shift must end after it starts.";
+  if (form.hasBreak && form.breakEnd <= form.breakStart) return "The break must end after it starts.";
+  const worked = usualBlocks(form).reduce((sum, b) => sum + b.end_min - b.start_min, 0) / 60;
+  if (worked < 2 || worked > 12) return "A shift needs between 2 and 12 working hours.";
+  if (form.latest - form.earliest < 120) {
+    return "Leave at least two hours between the earliest start and the latest finish.";
+  }
+  if (!form.tasks.length) return "Add at least one task.";
+  if (form.tasks.some((t) => !t.name.trim())) return "Give every task a name.";
+  if (form.tasks.some((t) => !(t.hours > 0 && t.hours <= 12))) {
+    return "Each task needs more than 0 and at most 12 hours.";
+  }
+  if (form.newArrivals > form.crewSize) return "New arrivals cannot outnumber the crew.";
+  return null;
+}
+
+export function shiftQuestion(form: SiteForm): ShiftQuestion {
+  const name = form.name.trim();
+  const hasBreak = form.hasBreak && form.breakEnd > form.breakStart;
+  return {
+    site: form.key
+      ? { key: form.key, name }
+      : { name, lat: Number(form.lat), lon: Number(form.lon), country: form.country },
+    usual: {
+      start_min: form.start,
+      end_min: form.end,
+      break_start_min: hasBreak ? form.breakStart : null,
+      break_min: hasBreak ? form.breakEnd - form.breakStart : 0,
+    },
+    limits: { earliest_min: form.earliest, latest_min: form.latest, split_ok: form.splitOk },
+    tasks: form.tasks.map((t) => ({ ...t, name: t.name.trim() })),
+    crew: {
+      size: form.crewSize,
+      new_arrivals: form.newArrivals,
+      new_arrival_day: form.newArrivalDay,
+    },
+    meter_offset_c: form.meterOffset,
+  };
+}
+
+export function planQuestion(form: SiteForm, replay: boolean): PlanQuestion {
+  return { ...shiftQuestion(form), replay, emergency_contact: form.contact.trim() };
+}
+
+const STORAGE_KEY = "heatguard-site";
+
+/** A form from storage or a link, or null when any answer has the wrong shape. */
+function asForm(json: string): SiteForm | null {
+  try {
+    const saved = JSON.parse(json) as Partial<SiteForm> | null;
+    if (!saved || typeof saved !== "object") return null;
+    const merged = { ...DEFAULT_FORM, ...saved };
+    const keys = Object.keys(DEFAULT_FORM) as (keyof SiteForm)[];
+    const form = Object.fromEntries(keys.map((k) => [k, merged[k]])) as unknown as SiteForm;
+    const [task] = DEFAULT_FORM.tasks;
+    const ok =
+      keys.every((k) => typeof form[k] === typeof DEFAULT_FORM[k]) &&
+      Array.isArray(form.tasks) &&
+      form.tasks.every((t) =>
+        (Object.keys(task) as (keyof TaskInput)[]).every((k) => typeof t?.[k] === typeof task[k]),
+      );
+    return ok ? form : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Answers stay in this browser. Anything unreadable falls back to the defaults. */
+export function loadForm(): SiteForm {
+  try {
+    return asForm(localStorage.getItem(STORAGE_KEY) ?? "null") ?? DEFAULT_FORM;
+  } catch {
+    return DEFAULT_FORM;
+  }
+}
+
+export function saveForm(form: SiteForm): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+  } catch {
+    /* private browsing: the form still works, it is just not remembered */
+  }
+}
+
+/** The form as link text. The part after # is never sent to a server. */
+export function encodeForm(form: SiteForm): string {
+  const bytes = new TextEncoder().encode(JSON.stringify({ ...form, contact: "" }));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}
+
+export function decodeForm(text: string): SiteForm | null {
+  try {
+    const raw = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
+    return asForm(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
+  } catch {
+    return null;
+  }
+}

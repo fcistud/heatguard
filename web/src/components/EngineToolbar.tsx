@@ -1,6 +1,4 @@
 import { prettySiteKey } from "../lib/siteLabels";
-import { Brand } from "./ui/Brand";
-import type { Theme } from "../lib/theme";
 
 export type ViewMode = "simple" | "full";
 
@@ -10,29 +8,25 @@ interface Props {
   onSelect: (key: string) => void;
   crew: number;
   onCrew: (n: number) => void;
-  theme: Theme;
-  onToggleTheme: () => void;
   view: ViewMode;
   onView: (v: ViewMode) => void;
 }
 
-export function TopBar({
+export function EngineToolbar({
   demos,
   selected,
   onSelect,
   crew,
   onCrew,
-  theme,
-  onToggleTheme,
   view,
   onView,
 }: Props) {
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-slate-800 dark:bg-slate-900/85">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-5 py-3">
-        <Brand subtitle="Adaptive heat-safety scheduling for outdoor crews" />
-
-        <div className="ml-auto flex flex-wrap items-center gap-4">
+    <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-5 pt-5">
+      <p className="max-w-md text-sm text-slate-500 dark:text-slate-400">
+        Hour-by-hour engine output for the demo cities, on recorded summer weather.
+      </p>
+      <div className="ml-auto flex flex-wrap items-center gap-4">
           {/* Simple ⟷ Full view toggle */}
           <div
             role="group"
@@ -99,19 +93,7 @@ export function TopBar({
               className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             />
           </label>
-
-          {/* Theme toggle */}
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 bg-white text-base text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-          >
-            {theme === "dark" ? "☀️" : "🌙"}
-          </button>
-        </div>
       </div>
-    </header>
+    </div>
   );
 }
