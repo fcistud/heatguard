@@ -28,8 +28,12 @@ def legal_status(
     wbgt_c: float,
     scientific: Advisory,
 ) -> dict:
-    """Legal metadata for API/UI consumers."""
-    banned = calendar_ban.is_banned(country, timestamp, wbgt_c)
+    """Legal metadata for API/UI consumers.
+
+    ``banned`` covers the whole hour starting at ``timestamp``: it is true when any
+    part of that hour is prohibited.
+    """
+    banned = calendar_ban.is_block_banned(country, timestamp, wbgt_c=wbgt_c)
     conflict = precedence_applies(banned, scientific)
     return {
         "banned": banned,
@@ -113,7 +117,9 @@ def operational_payload(
 ) -> dict:
     """Scientific + effective advisories and legal metadata for API responses."""
     desc = ban_description if ban_description is not None else calendar_ban.describe(country)
-    banned = calendar_ban.is_banned(country, scientific.timestamp, scientific.wbgt_c)
+    banned = calendar_ban.is_block_banned(
+        country, scientific.timestamp, wbgt_c=scientific.wbgt_c
+    )
     effective = effective_advisory(scientific, banned, desc)
     legal = legal_status(country, scientific.timestamp, scientific.wbgt_c, scientific)
     return {

@@ -18,12 +18,15 @@ def test_wet_bulb_rises_with_humidity():
 
 
 def test_pinned_liljegren_daytime_vector(riyadh):
-    """Boundary-hot heavy-work hour — Liljegren branch with exact rounded WBGT."""
+    """Boundary-hot heavy-work hour — Liljegren branch with exact rounded WBGT.
+
+    Re-pinned when the direct beam became a fraction and the sun moved to mid-hour.
+    """
     w = weather(12, 45, 18, wind=2.0, sw=940, direct=820)
     est = estimate_wbgt(w, riyadh)
     assert est.source == "liljegren"
-    assert round(est.wbgt_c, 6) == 34.768199
-    assert round(est.globe_c, 6) == 62.878429
+    assert round(est.wbgt_c, 6) == 34.920745
+    assert round(est.globe_c, 6) == 63.641160
 
 
 def test_pinned_fallback_night_vector(riyadh):
@@ -60,6 +63,41 @@ def test_humidity_raises_wbgt(riyadh):
     dry = estimate_wbgt(weather(12, 42, 15, sw=900, direct=780), riyadh).wbgt_c
     humid = estimate_wbgt(weather(12, 42, 55, sw=900, direct=780), riyadh).wbgt_c
     assert humid > dry
+
+
+def test_direct_beam_reaches_the_solver_as_a_fraction(riyadh, monkeypatch):
+    """thermofeel clamps ``fdir`` to 0.9, so W/m^2 would mean 90% beam at every hour."""
+    import thermofeel
+
+    seen = []
+    real = thermofeel.calculate_wbgt_liljegren
+
+    def spy(*args):
+        seen.append(float(args[5][0]))
+        return real(*args)
+
+    monkeypatch.setattr(thermofeel, "calculate_wbgt_liljegren", spy)
+    estimate_wbgt(weather(12, 45, 18, sw=800, direct=600), riyadh)
+    estimate_wbgt(weather(12, 45, 18, sw=800, direct=0), riyadh)
+    assert seen == [0.75, 0.0]
+
+
+def test_beam_fraction_is_bounded():
+    assert W.beam_fraction(0.0, 0.0) == 0.0
+    assert W.beam_fraction(-1.0, 5.0) == 0.0
+    assert W.beam_fraction(500.0, 600.0) == 1.0
+    assert W.beam_fraction(500.0, 250.0) == 0.5
+
+
+def test_sun_position_is_taken_at_the_middle_of_the_hour(riyadh):
+    """A row describes the hour that starts at its stamp, so the sun is read at :30."""
+    from datetime import timedelta
+
+    w = weather(7, 34, 30, wind=2.0, sw=350, direct=250)
+    middle = estimate_wbgt(w, riyadh, when=w.timestamp + timedelta(minutes=30))
+    start = estimate_wbgt(w, riyadh, when=w.timestamp)
+    assert estimate_wbgt(w, riyadh) == middle
+    assert middle.wbgt_c != start.wbgt_c
 
 
 def test_measured_passthrough():

@@ -59,7 +59,7 @@ def cmd_decide(args) -> int:
     scientific = schedule(w, site, worker, _intensity(args.intensity),
                           measured_wbgt_c=args.measured_wbgt)
     ban_desc = calendar_ban.describe(site.country)
-    banned = calendar_ban.is_banned(site.country, w.timestamp, scientific.wbgt_c)
+    banned = calendar_ban.is_block_banned(site.country, w.timestamp, wbgt_c=scientific.wbgt_c)
     av = legal_precedence.effective_advisory(scientific, banned, ban_desc)
     print(f"\n  Site: {site.name}   Intensity: {args.intensity}   Worker: "
           f"{'new day '+str(args.days_on_job) if not worker.acclimatized else 'acclimatized'}")
@@ -149,7 +149,7 @@ def cmd_demo(args) -> int:
     for w in focus:
         av_sci = schedule(w, site, veteran, cat)
         an_sci = schedule(w, site, newcomer, cat)
-        banned = calendar_ban.is_banned(site.country, w.timestamp, av_sci.wbgt_c)
+        banned = calendar_ban.is_block_banned(site.country, w.timestamp, wbgt_c=av_sci.wbgt_c)
         av = legal_precedence.effective_advisory(av_sci, banned, ban_desc)
         an = legal_precedence.effective_advisory(an_sci, banned, ban_desc)
         # a gap = either worker needed protection but the calendar ban didn't cover it

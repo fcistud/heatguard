@@ -190,7 +190,7 @@ def test_hour_no_weather_404():
 
 def test_hour_legal_precedence_blocks_work_during_ban():
     """Operational advisory must not authorize work when calendar ban is active."""
-    r = client.get("/hour/riyadh/2024-07-15/12").json()
+    r = client.get("/hour/riyadh/2024-07-15/14").json()
     assert r["legal"]["banned"] is True
     assert r["scientific_advisory"]["signal"] == "WORK"
     assert r["effective_advisory"]["signal"] == "STOP"
@@ -213,7 +213,11 @@ def test_timeline_includes_effective_lanes():
 
 
 def test_timeline_every_row_has_four_lanes_two_jurisdictions():
-    """SA 12:00-15:00 vs AE 12:30-15:00 — every row carries all four lanes."""
+    """SA 12:00-15:00 vs AE 12:30-15:00 — every row carries all four lanes.
+
+    A row covers a whole hour, so the UAE 12:00 row is banned (its second half is) and
+    the 15:00 row is lawful in both countries (the ban ends as it starts).
+    """
     from heatguard.contracts import LEGAL_CONTRACT_INVENTORY
     from test_legal_precedence import (
         assert_banned_effective_non_authorizing,
@@ -221,8 +225,8 @@ def test_timeline_every_row_has_four_lanes_two_jurisdictions():
     )
 
     cases = (
-        ("/timeline/riyadh/2024-07-15", {12, 13, 14, 15}),
-        ("/timeline/dubai/2025-07-15", {13, 14, 15}),
+        ("/timeline/riyadh/2024-07-15", {12, 13, 14}),
+        ("/timeline/dubai/2025-07-15", {12, 13, 14}),
     )
     for path, banned_hours in cases:
         tl = client.get(path)
@@ -241,15 +245,17 @@ def test_timeline_every_row_has_four_lanes_two_jurisdictions():
 
 
 def test_hour_four_lane_invariants_two_jurisdictions():
-    # Distinct windows: SA first/last 12 and 15; AE on-the-hour first/last 13 and 15.
+    # First and last banned hour, and the lawful hours either side, in each country.
     specs = (
-        ("riyadh", "2024-07-15", 12, True),
-        ("riyadh", "2024-07-15", 15, True),
-        ("riyadh", "2024-07-15", 11, False),
         ("riyadh", "2024-07-15", 8, False),
-        ("dubai", "2025-07-15", 13, True),
-        ("dubai", "2025-07-15", 15, True),
-        ("dubai", "2025-07-15", 12, False),
+        ("riyadh", "2024-07-15", 11, False),
+        ("riyadh", "2024-07-15", 12, True),
+        ("riyadh", "2024-07-15", 14, True),
+        ("riyadh", "2024-07-15", 15, False),
+        ("dubai", "2025-07-15", 11, False),
+        ("dubai", "2025-07-15", 12, True),   # the ban starts at 12:30
+        ("dubai", "2025-07-15", 14, True),
+        ("dubai", "2025-07-15", 15, False),
     )
     for site, day, hour, expect_banned in specs:
         for worker in ("veteran", "newcomer"):
@@ -307,8 +313,8 @@ def test_timeline_gap_hours_still_have_four_lanes():
 
 
 def test_hour_protective_rest_survives_riyadh_ban():
-    """Riyadh hours 13–14: veteran REST_IN_SHADE inside the SA window."""
-    for hour in (13, 14):
+    """Riyadh hours 12–13: veteran REST_IN_SHADE inside the SA window."""
+    for hour in (12, 13):
         r = client.get(f"/hour/riyadh/2024-07-15/{hour}?worker=veteran")
         assert r.status_code == 200, hour
         body = r.json()

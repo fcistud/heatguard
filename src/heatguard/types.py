@@ -63,6 +63,18 @@ class Posture(str, Enum):
     CROUCHING = "crouching"
 
 
+class Exposure(str, Enum):
+    """Where a task is done, which decides the radiant load and what bans cover."""
+
+    SUN = "sun"        # open air, direct sun
+    SHADE = "shade"    # open air under cover: no direct beam, diffuse light remains
+    INDOOR = "indoor"  # inside a building shell, not air-conditioned
+
+    @property
+    def outdoor(self) -> bool:
+        return self is not Exposure.INDOOR
+
+
 class Signal(str, Enum):
     """The single instruction broadcast to the crew via horn/light/phone."""
 
@@ -93,14 +105,14 @@ class Site:
 
 @dataclass(frozen=True, slots=True)
 class Weather:
-    """One hourly weather sample in SI units (wind in m/s, pressure in hPa)."""
+    """Mean conditions over the hour starting at ``timestamp`` (m/s, hPa, W/m^2)."""
 
-    timestamp: datetime          # timezone-aware (site-local)
+    timestamp: datetime          # timezone-aware (site-local), start of the hour
     tdb_c: float                 # 2 m air (dry-bulb) temperature [degC]
     rh_pct: float                # relative humidity [%]
     wind_ms: float               # 10 m wind speed [m/s]
     shortwave_wm2: float         # global horizontal solar radiation (ssrd) [W/m^2]
-    direct_wm2: float            # direct beam on horizontal (fdir) [W/m^2]
+    direct_wm2: float            # direct beam on horizontal [W/m^2] (not the 0-1 fraction)
     dew_point_c: float
     pressure_hpa: float          # surface pressure [hPa]
 

@@ -9,11 +9,14 @@ compliance log and UI so the approximation is never hidden.
 thermofeel quirks pinned against v2.2.0: pressure must be in **hPa** (Pa -> NaN),
 the Liljegren solve returns **Kelvin**, and it returns **NaN when the sun is
 below the horizon** (cos solar zenith <= 0) — hence the explicit night branch.
+Its ``fdir`` argument is the direct-beam **fraction** of shortwave (0-1), not
+W/m^2: it is clamped to 0.9, so passing W/m^2 silently means "90% direct sun" for
+every daylight hour.
 """
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from .solar import cos_solar_zenith_angle
@@ -67,6 +70,13 @@ def wbgt_fallback(tdb_c: float, rh_pct: float, solar_wm2: float, wind_ms: float)
     return 0.7 * tnwb + 0.2 * tg + 0.1 * tdb_c, tg
 
 
+def beam_fraction(shortwave_wm2: float, direct_wm2: float) -> float:
+    """Direct-beam share of global horizontal shortwave, clamped to [0, 1]."""
+    if shortwave_wm2 <= 0.0:
+        return 0.0
+    return max(0.0, min(1.0, direct_wm2 / shortwave_wm2))
+
+
 def wbgt_liljegren(w: Weather, site: Site, cossza: float) -> float:
     """WBGT (degC) from the Liljegren model via thermofeel. May return NaN."""
     import numpy as np
@@ -78,14 +88,63 @@ def wbgt_liljegren(w: Weather, site: Site, cossza: float) -> float:
         np.array([w.pressure_hpa]),        # hPa (NOT Pa)
         np.array([max(w.wind_ms, 0.3)]),
         np.array([max(w.shortwave_wm2, 0.0)]),
-        np.array([max(w.direct_wm2, 0.0)]),
+        np.array([beam_fraction(w.shortwave_wm2, w.direct_wm2)]),  # fraction, NOT W/m^2
         np.array([cossza]),
     )
     return float(out[0]) - 273.15
 
 
+def _plausible(val, tdb_c):
+    """Solver output outside this band is treated as non-convergence."""
+    return (tdb_c - 40.0 < val) & (val < tdb_c + 8.0)
+
+
+def estimate_wbgt_arrays(
+    tdb_c, rh_pct, pressure_hpa, wind_ms, shortwave_wm2, direct_wm2, cossza,
+):
+    """Array form of :func:`estimate_wbgt`: ``(wbgt_c, globe_c, solved)``.
+
+    ``solved`` is True where the Liljegren solution was used, False for the fallback.
+    Same formulas, same branch conditions, same result as the scalar path.
+    """
+    import numpy as np
+    import thermofeel as tf
+
+    tdb = np.asarray(tdb_c, dtype=float)
+    rh = np.clip(np.asarray(rh_pct, dtype=float), 1.0, 100.0)
+    sw = np.asarray(shortwave_wm2, dtype=float)
+    direct = np.asarray(direct_wm2, dtype=float)
+    wind = np.asarray(wind_ms, dtype=float)
+    cz = np.asarray(cossza, dtype=float)
+
+    tnwb = np.array([stull_wet_bulb(t, h) for t, h in zip(tdb, rh)], dtype=float)
+    sunny = sw > 5.0
+    bump = np.maximum(0.0, sw) / 1000.0 * 12.0 / (1.0 + 0.5 * np.maximum(wind, 0.0))
+    globe = np.where(sunny, tdb + bump, tdb)
+    wbgt = np.where(sunny, 0.7 * tnwb + 0.2 * globe + 0.1 * tdb, 0.7 * tnwb + 0.3 * tdb)
+
+    solved = np.zeros(tdb.shape, dtype=bool)
+    day = (cz > 0.02) & sunny
+    if day.any():
+        fraction = np.clip(np.divide(direct, sw, out=np.zeros_like(sw), where=sw > 0), 0.0, 1.0)
+        val = tf.calculate_wbgt_liljegren(
+            tdb[day] + 273.15, rh[day], np.asarray(pressure_hpa, dtype=float)[day],
+            np.maximum(wind[day], 0.3), sw[day], fraction[day], cz[day],
+        ) - 273.15
+        good = np.isfinite(val) & _plausible(val, tdb[day])
+        idx = np.flatnonzero(day)[good]
+        solved[idx] = True
+        wbgt[idx] = val[good]
+        globe[idx] = np.maximum((val[good] - 0.7 * tnwb[idx] - 0.1 * tdb[idx]) / 0.2, tdb[idx])
+    return wbgt, globe, solved
+
+
 def estimate_wbgt(w: Weather, site: Site, when: datetime | None = None) -> WbgtEstimate:
-    """Best-effort outdoor WBGT with provenance and a consistent globe temp."""
+    """Best-effort outdoor WBGT with provenance and a consistent globe temp.
+
+    ``when`` is the instant used for the sun's position. It defaults to the middle
+    of the hour that ``w`` describes, matching its hour-mean radiation.
+    """
     from .observability.tracing import ATTR_WBGT_SOURCE, set_attrs, span
 
     with span("engine.estimate_wbgt") as sp:
@@ -97,13 +156,13 @@ def estimate_wbgt(w: Weather, site: Site, when: datetime | None = None) -> WbgtE
 def _estimate_wbgt_impl(
     w: Weather, site: Site, when: datetime | None = None
 ) -> WbgtEstimate:
-    ts = when or w.timestamp
+    ts = when or w.timestamp + timedelta(minutes=30)
     cossza = cos_solar_zenith_angle(ts, site.lat, site.lon)
 
     if cossza > 0.02 and w.shortwave_wm2 > 5.0:
         try:
             val = wbgt_liljegren(w, site, cossza)
-            if math.isfinite(val) and (w.tdb_c - 40.0) < val < (w.tdb_c + 8.0):
+            if math.isfinite(val) and _plausible(val, w.tdb_c):
                 _report_wbgt_path("liljegren")
                 return WbgtEstimate(val, "liljegren", _globe_from_wbgt(val, w.tdb_c, w.rh_pct))
             _report_wbgt_path("fallback_invalid", latch_degraded=True)

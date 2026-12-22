@@ -82,7 +82,17 @@ def _classify(name: str) -> tuple[SourceKind, str, bool]:
     return "archive", openmeteo.ARCHIVE_URL, name.split("_")[0] in demo_keys | gulf_keys
 
 
-def build_cache_entries(cache_dir: Path = CACHE_DIR) -> dict[str, CacheEntry]:
+def build_cache_entries(
+    cache_dir: Path = CACHE_DIR,
+    previous: dict[str, CacheEntry] | None = None,
+) -> dict[str, CacheEntry]:
+    """Digest every cached payload.
+
+    ``previous`` carries forward the recorded fetch time of files whose content has
+    not changed. A file's mtime is only its fetch time on the machine that fetched
+    it; on a fresh clone it is the clone time.
+    """
+    known = previous or {}
     entries: dict[str, CacheEntry] = {}
     for path in sorted(cache_dir.glob("*.json")):
         if path.name == "CHECKSUMS.json":
@@ -91,11 +101,14 @@ def build_cache_entries(cache_dir: Path = CACHE_DIR) -> dict[str, CacheEntry]:
         size = path.stat().st_size
         if size == 0:
             raise ValueError(f"Empty cache file: {path}")
+        digest = compute_sha256(path)
+        prior = known.get(path.name)
+        unchanged = prior is not None and prior.sha256 == digest
         entries[path.name] = CacheEntry(
-            sha256=compute_sha256(path),
+            sha256=digest,
             source=source,
             endpoint=endpoint,
-            fetched_at_utc=_fetched_at(path),
+            fetched_at_utc=prior.fetched_at_utc if unchanged else _fetched_at(path),
             row_count=_row_count(path),
             bytes=size,
             required=required,
@@ -107,7 +120,8 @@ def write_checksums_manifest(
     path: Path = CHECKSUMS_PATH,
     cache_dir: Path = CACHE_DIR,
 ) -> dict[str, CacheEntry]:
-    entries = build_cache_entries(cache_dir)
+    previous = load_checksum_entries(path) if path.exists() else None
+    entries = build_cache_entries(cache_dir, previous=previous)
     payload = {
         "version": 2,
         "files": {name: asdict(entry) for name, entry in entries.items()},

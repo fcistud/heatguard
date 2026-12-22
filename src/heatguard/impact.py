@@ -78,9 +78,12 @@ class ImpactReport:
         return asdict(self)
 
 
-def pair_with_ban(advisories: list[Advisory], country: str) -> list[tuple[Advisory, bool]]:
-    """Pair each advisory with whether the calendar ban covered that hour."""
-    return [(a, calendar_ban.is_banned(country, a.timestamp, a.wbgt_c)) for a in advisories]
+def pair_with_ban(advisories: list[Advisory], country: str) -> list[tuple[Advisory, float]]:
+    """Pair each advisory with the share (0-1) of its hour that the ban covered.
+
+    UAE and Oman bans start at 12:30, so the 12:00 hour is half banned (0.5).
+    """
+    return [(a, calendar_ban.banned_share(country, a.timestamp, a.wbgt_c)) for a in advisories]
 
 
 def _cost(crew_size: int) -> tuple[float, float, float]:
@@ -92,15 +95,16 @@ def _cost(crew_size: int) -> tuple[float, float, float]:
 
 
 def estimate_impact(
-    hourly: list[tuple[Advisory, bool]],
+    hourly: list[tuple[Advisory, float]],
     crew_size: int,
     season_days: int,
     effects: EffectSizes | None = None,
 ) -> ImpactReport:
     """Estimate impact from a representative worker's replayed season.
 
-    ``hourly`` is one worker's (advisory, banned_by_calendar) sequence over the
-    replay; crew-level figures scale by ``crew_size``.
+    ``hourly`` is one worker's (advisory, banned share of the hour) sequence over
+    the replay; crew-level figures scale by ``crew_size``. Hour *counts* credit the
+    ban with any hour it touches; *work-hour* totals weight by the banned share.
     """
     effects = effects or EffectSizes.from_baseline()
 
@@ -112,7 +116,9 @@ def estimate_impact(
     ban_coverage = (danger_in_ban / total_danger) if total_danger else 0.0
     ban_only_safe = sum(1 for a, banned in hourly if banned and a.signal is Signal.WORK)
     ban_only_safe_work_hours = sum(
-        a.cycle.work_fraction for a, banned in hourly if banned and a.signal is Signal.WORK
+        a.cycle.work_fraction * float(banned)
+        for a, banned in hourly
+        if banned and a.signal is Signal.WORK
     )
 
     # AKI risk accrues from dangerous-hour exposure. With no danger hours there is
@@ -125,7 +131,7 @@ def estimate_impact(
     aki_averted_vs_ban = effects.aki_reduction * aki_baseline * danger_missed_fraction
 
     hg_work = sum(a.cycle.work_fraction for a, _ in hourly)
-    cal_work = sum(1.0 for _, banned in hourly if not banned)
+    cal_work = sum(1.0 - float(banned) for _, banned in hourly)
 
     heat_exposed_worker_hours = hg_work * crew_size
     prod_lo = effects.productivity_gain_lo * heat_exposed_worker_hours
@@ -168,7 +174,7 @@ def estimate_impact(
 
 
 def sensitivity(
-    hourly: list[tuple[Advisory, bool]],
+    hourly: list[tuple[Advisory, float]],
     crew_size: int,
     season_days: int,
     incidences: tuple[float, ...] = (0.05, 0.075, 0.10, 0.15, 0.20),

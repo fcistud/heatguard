@@ -75,5 +75,46 @@ def test_pinned_phs_envelope_clamp_edges(riyadh, veteran):
     mins_c, valid_c = hydration.max_safe_minutes(cool, veteran)
     assert valid_c is True and mins_c == 480.0
     hc = hydration.hydration_target(cool, veteran, 0.5, mins_c)
-    assert round(hc.water_ml_per_h, 6) == 67.122489
+    assert round(hc.water_ml_per_h, 6) == 71.129428
     assert hc.phs_valid is True
+
+
+def test_very_dry_air_keeps_the_physiological_limit(riyadh, veteran):
+    """A 46 degC, 4% RH afternoon used to fall outside the PHS envelope and lose its cap."""
+    dry = _cond(riyadh, 14, 46, 4, 900)
+    edge = _cond(riyadh, 14, 46, 5.1, 900)
+    minutes, valid = hydration.max_safe_minutes(dry, veteran)
+    assert valid is True
+    assert minutes < 480.0
+    assert minutes >= hydration.max_safe_minutes(edge, veteran)[0] - 1.0
+
+
+def test_very_humid_air_keeps_the_physiological_limit(riyadh, veteran):
+    humid = _cond(riyadh, 14, 38, 80, 700)
+    minutes, valid = hydration.max_safe_minutes(humid, veteran)
+    assert valid is True
+    assert minutes < 60.0
+
+
+def test_humidity_inside_the_envelope_is_untouched():
+    for tdb, rh in ((45.0, 20.0), (30.0, 60.0), (38.0, 45.0)):
+        assert float(hydration._clamp_rh(tdb, rh)) == rh
+
+
+def test_strain_carries_over_between_hours():
+    """A cycle within limits in hour one can pass 38 degC later: the reason to carry state."""
+    shade = hydration.ShiftSegment(20, MC.REST.met, 36, 36, 1.0, 45)
+    work = hydration.ShiftSegment(40, MC.HEAVY.met, 36, 42, 1.0, 45)
+    state, peaks = None, []
+    for _ in range(8):
+        state = hydration.advance(work, state)
+        peaks.append(hydration.core_c(state))
+        state = hydration.advance(shade, state)
+    assert peaks[0] < hydration.CORE_TEMP_LIMIT_C < peaks[-1]
+    assert all(b >= a for a, b in zip(peaks, peaks[1:]))
+    assert hydration.sweat_l(state) > hydration.SWEAT_LIMIT_SHARE_OF_BODY_MASS * 75
+
+
+def test_a_fresh_body_has_resting_values():
+    assert hydration.core_c(None) == 36.8
+    assert hydration.sweat_l(None) == 0.0

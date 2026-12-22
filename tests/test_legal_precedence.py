@@ -140,13 +140,13 @@ def test_compliance_log_uses_effective_advisories_during_ban():
     from heatguard.service import compliance_for_day
 
     clog = compliance_for_day("riyadh", date(2024, 7, 15))
-    noon = next(
+    banned_hour = next(
         r for r in clog.records
-        if r.payload.get("timestamp", "").startswith("2024-07-15T12:")
+        if r.payload.get("timestamp", "").startswith("2024-07-15T14:")
     )
-    assert noon.payload["signal"] == "STOP"
-    assert noon.payload["cycle"]["work_min_per_hour"] == 0
-    assert "Legal prohibition" in noon.payload["rationale"]
+    assert banned_hour.payload["signal"] == "STOP"
+    assert banned_hour.payload["cycle"]["work_min_per_hour"] == 0
+    assert "Legal prohibition" in banned_hour.payload["rationale"]
 
 
 def test_cli_decide_prints_operational_signal_during_ban(capsys, monkeypatch):

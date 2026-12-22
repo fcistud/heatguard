@@ -4,9 +4,12 @@ WBGT -> work-rest mapping.
 The tables give the highest WBGT (degC) at which each work allocation is still
 permitted, by metabolic category, for **acclimatized** workers (TLV) and
 **unacclimatized** workers (Action Limit, ~3 degC stricter). A ``None`` cell
-("--" in the published table) means that allocation has no screening WBGT for
-that intensity — below the lowest listed threshold work is unrestricted by heat;
-the physiological PHS layer (``hydration.py``) catches metabolic danger there.
+("--" in the published table) means the standard gives **no** screening WBGT for
+that allocation: it does not endorse continuous heavy work, or more than half an
+hour per hour of very heavy work, at any heat-stress level. So below the lowest
+listed threshold those categories stay at their highest *published* allocation
+(45 min/h heavy, 30 min/h very heavy) until WBGT drops under the Action Limit,
+where heat stress no longer applies and work is unrestricted.
 
 Mapping is a **step lookup**, not interpolation — that is the standard's intent
 and what an inspector expects. A separate continuous ``risk_score`` (interpolated)
@@ -51,18 +54,33 @@ def _listed(cat: MetabolicCategory, acclimatized: bool) -> list[tuple[float, flo
     return [(frac, row[key]) for frac, key in _ALLOCATIONS if row[key] is not None]
 
 
+def _fraction_below_table(wbgt_c: float, cat: MetabolicCategory) -> float:
+    """Work share when WBGT is under every listed threshold for ``cat``.
+
+    1.0 when the table has a 100% row, or when WBGT is under the Action Limit.
+    Otherwise the highest allocation the standard publishes for this category.
+    """
+    if WBGT_TLV[cat]["100"] is not None:
+        return 1.0
+    action_limit = min(thr for _, thr in _listed(cat, acclimatized=False))
+    if wbgt_c < action_limit:
+        return 1.0
+    return _listed(cat, acclimatized=True)[0][0]
+
+
 def work_fraction(wbgt_c: float, cat: MetabolicCategory, acclimatized: bool) -> tuple[float, float | None]:
     """Return ``(work_fraction, governing_threshold)`` for the conditions.
 
-    Below the lowest listed threshold work is unrestricted (1.00). Above the
-    25%-rest (most permissive) threshold -> 0.0 (STOP).
+    Below the lowest listed threshold work is unrestricted (1.00), except where the
+    standard publishes no criterion for continuous work (see the module docstring).
+    Above the 25%-work (most permissive) threshold -> 0.0 (STOP).
     """
-    listed = _listed(cat, acclimatized)
     if cat is MetabolicCategory.REST:
         return 1.0, None
+    listed = _listed(cat, acclimatized)
     min_thr = min(thr for _, thr in listed)
     if wbgt_c < min_thr:
-        return 1.0, min_thr
+        return _fraction_below_table(wbgt_c, cat), min_thr
     for frac, thr in listed:
         if wbgt_c <= thr:
             return frac, thr

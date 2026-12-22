@@ -121,3 +121,21 @@ def test_verify_empty(tmp_path):
         cache_dir=tmp_path, checksums_path=manifest, require_required=False
     )
     assert any(p.kind == "empty" for p in problems)
+
+
+def test_rewriting_the_manifest_keeps_the_recorded_fetch_time(tmp_path):
+    """On a fresh clone a file's mtime is the clone time, not when it was fetched."""
+    f = tmp_path / "dubai_2025-05-01_2025-09-15.json"
+    f.write_text('{"hourly":{"time":["2025-05-01T00:00"]}}')
+    manifest = tmp_path / "CHECKSUMS.json"
+    ci.write_checksums_manifest(manifest, tmp_path)
+    data = json.loads(manifest.read_text())
+    data["files"][f.name]["fetched_at_utc"] = "2025-09-16T08:00:00Z"
+    dump(data, manifest)
+
+    unchanged = ci.write_checksums_manifest(manifest, tmp_path)
+    assert unchanged[f.name].fetched_at_utc == "2025-09-16T08:00:00Z"
+
+    f.write_text('{"hourly":{"time":["2025-05-01T00:00","2025-05-01T01:00"]}}')
+    refetched = ci.write_checksums_manifest(manifest, tmp_path)
+    assert refetched[f.name].fetched_at_utc != "2025-09-16T08:00:00Z"

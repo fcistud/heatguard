@@ -1,15 +1,26 @@
-"""Open-Meteo client — free, no API key.
+"""Open-Meteo client.
 
 Archive (reanalysis) for replaying real days/seasons, and the forecast endpoint
 for a near-live signal. Responses are cached under ``HEATGUARD_CACHE_DIR``
 (default ``data/cache/``) so the stage demo never touches the network. Wind is
 requested in m/s and pressure comes in hPa, matching the engine's ``Weather`` units.
+
+**Time stamps.** Open-Meteo stamps temperature, humidity, wind and pressure as
+instantaneous values, but radiation as the mean over the *preceding* hour. Every
+consumer in HeatGuard reads the ``07:00`` row as "07:00 to 08:00", so
+:func:`_parse` converts provider stamps into means over the hour each row starts
+(:func:`to_hour_means`). Reading the stamps literally under-reports morning WBGT
+by 1-2 degC, because it pairs the 07:00-08:00 shift with 06:00-07:00 sunlight.
+
+**Licence.** The hosts below are the free tier, which is for non-commercial use.
+See :mod:`heatguard.weather.live` for the commercial (keyed) endpoints.
 """
 from __future__ import annotations
 
 import json
 import threading
 import time
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -59,12 +70,52 @@ def _base_params(site: Site) -> dict:
     }
 
 
-def _parse(payload: dict, site: Site) -> list[Weather]:
-    """Parse Open-Meteo hourly payload into Weather rows.
+def to_hour_means(samples: list[Weather]) -> list[Weather]:
+    """Provider-stamped samples -> mean conditions over the hour each row starts.
 
-    Null cells use the same conservative defaults as before (RH 30, pressure
-    1013 hPa, other fields 0). Substitutions are counted and reported without
-    changing numeric values.
+    Instantaneous fields take the mean of this stamp and the next. Radiation takes
+    the next stamp's value, which is Open-Meteo's mean over exactly this hour. A
+    row with no successor one hour later (the end of a payload) keeps its own values.
+    """
+    out: list[Weather] = []
+    hour = timedelta(hours=1)
+    for i, cur in enumerate(samples):
+        nxt = samples[i + 1] if i + 1 < len(samples) else None
+        if nxt is None or nxt.timestamp - cur.timestamp != hour:
+            out.append(cur)
+            continue
+        out.append(
+            replace(
+                cur,
+                tdb_c=(cur.tdb_c + nxt.tdb_c) / 2.0,
+                rh_pct=(cur.rh_pct + nxt.rh_pct) / 2.0,
+                wind_ms=(cur.wind_ms + nxt.wind_ms) / 2.0,
+                dew_point_c=(cur.dew_point_c + nxt.dew_point_c) / 2.0,
+                pressure_hpa=(cur.pressure_hpa + nxt.pressure_hpa) / 2.0,
+                shortwave_wm2=nxt.shortwave_wm2,
+                direct_wm2=nxt.direct_wm2,
+            )
+        )
+    return out
+
+
+def _parse(payload: dict, site: Site) -> list[Weather]:
+    """Parse an Open-Meteo hourly payload into hour-mean ``Weather`` rows."""
+    return to_hour_means(parse_samples(payload, site))
+
+
+def parse_samples(
+    payload: dict, site: Site, *, missing_as_nan: bool = False
+) -> list[Weather]:
+    """Parse an Open-Meteo hourly payload into rows exactly as the provider stamps them.
+
+    Null cells use the same defaults as before (RH 30, pressure 1013 hPa, other
+    fields 0). Substitutions are counted and reported without changing numeric
+    values. Most callers want :func:`_parse`; the planner uses these raw samples
+    to interpolate inside the hour.
+
+    ``missing_as_nan`` keeps null temperature and humidity as NaN. The planner needs
+    that: a missing temperature read as 0 degC would look like perfect working weather.
     """
     global _LAST_SUBSTITUTIONS
     # Clear first so a mid-parse failure never leaves a prior call's summary.
@@ -89,6 +140,8 @@ def _parse(payload: dict, site: Site) -> list[Weather]:
             v = cols[key][i]
             if v is None:
                 substitutions[key] = substitutions.get(key, 0) + 1
+                if missing_as_nan and key in ("temperature_2m", "relative_humidity_2m"):
+                    return float("nan")
                 return default
             return float(v)
 

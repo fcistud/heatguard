@@ -33,7 +33,11 @@ def test_step_mapping_boundaries_moderate():
 
 def test_heavy_tlv_and_al_step_edges():
     """Heavy TLV/AL adjacent pins — inclusive ceiling semantics."""
-    assert frac(27.49, MC.HEAVY, ACC) == 1.00
+    # The table publishes no criterion for continuous heavy work, so 45 min/h is the
+    # most it supports until WBGT is under the Action Limit (24.0).
+    assert frac(27.49, MC.HEAVY, ACC) == 0.75
+    assert frac(24.0, MC.HEAVY, ACC) == 0.75
+    assert frac(23.99, MC.HEAVY, ACC) == 1.00
     assert frac(27.5, MC.HEAVY, ACC) == 0.75
     assert frac(27.51, MC.HEAVY, ACC) == 0.50
     assert frac(29.0, MC.HEAVY, ACC) == 0.50
@@ -48,12 +52,30 @@ def test_heavy_tlv_and_al_step_edges():
     assert frac(28.01, MC.HEAVY, UNACC) == 0.00
 
 
-def test_dashed_cells_allow_full_work_below_threshold():
+def test_dashed_cells_cap_work_at_the_highest_published_allocation():
     # very-heavy has "--" at 100% and 75%; min listed threshold is 28.0 (50/50)
-    assert frac(20.0, MC.VERY_HEAVY) == 1.00
+    assert frac(20.0, MC.VERY_HEAVY) == 1.00    # under the Action Limit: no heat stress
+    assert frac(24.49, MC.VERY_HEAVY) == 1.00
+    assert frac(24.5, MC.VERY_HEAVY) == 0.50    # "--" is not permission for more
+    assert frac(27.9, MC.VERY_HEAVY) == 0.50
     assert frac(28.0, MC.VERY_HEAVY) == 0.50
     assert frac(30.0, MC.VERY_HEAVY) == 0.25
     assert frac(30.1, MC.VERY_HEAVY) == 0.00
+
+
+@pytest.mark.parametrize("cat", [MC.LIGHT, MC.MODERATE, MC.HEAVY, MC.VERY_HEAVY])
+@pytest.mark.parametrize("acclimatized", [ACC, UNACC])
+def test_allowed_work_never_rises_with_heat(cat, acclimatized):
+    shares = [frac(15 + i / 20, cat, acclimatized) for i in range(500)]
+    assert shares[0] == 1.0 and shares[-1] == 0.0
+    assert all(b <= a for a, b in zip(shares, shares[1:]))
+
+
+def test_unacclimatized_never_gets_more_than_acclimatized():
+    for cat in (MC.LIGHT, MC.MODERATE, MC.HEAVY, MC.VERY_HEAVY):
+        for i in range(500):
+            wbgt = 15 + i / 20
+            assert frac(wbgt, cat, UNACC) <= frac(wbgt, cat, ACC), (cat, wbgt)
 
 
 def test_action_limit_is_stricter_than_tlv_everywhere():

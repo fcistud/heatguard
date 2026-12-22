@@ -56,9 +56,13 @@ def ban_window_today(country: str, d: date) -> tuple[time, time] | None:
 
 
 def is_banned(country: str, ts: datetime, wbgt_c: float | None = None) -> bool:
-    """Whether the calendar ban prohibits outdoor work at this instant.
+    """Whether the calendar ban prohibits outdoor work at this **instant**.
 
     Qatar's WBGT cutoff (>32.1 degC) applies as a condition-based override.
+
+    Do not call this with the start of an hourly row to ask about the whole hour:
+    the UAE and Oman bans start at 12:30, so 12:00 is lawful while half of the
+    12:00-13:00 hour is not. Use :func:`is_block_banned` or :func:`ban_overlap`.
     """
     rule = GCC_BANS.get(country)
     if rule is None:
@@ -68,6 +72,55 @@ def is_banned(country: str, ts: datetime, wbgt_c: float | None = None) -> bool:
     if not _in_season(rule, ts.date()):
         return False
     return rule.daily_start <= ts.time() <= rule.daily_end
+
+
+def _minute_of_day(t: time) -> int:
+    return t.hour * 60 + t.minute
+
+
+def ban_overlap(
+    country: str,
+    start: datetime,
+    minutes: int = 60,
+    wbgt_c: float | None = None,
+) -> tuple[int, int] | None:
+    """Minutes ``[a, b)`` of the block starting at ``start`` that the ban covers.
+
+    ``None`` when no part of the block is banned. A ban that ends exactly when the
+    block starts does not touch it, so 15:00-16:00 is lawful under a 12:30-15:00 ban.
+    Qatar's WBGT cutoff bans the whole block.
+    """
+    rule = GCC_BANS.get(country)
+    if rule is None:
+        return None
+    if rule.wbgt_cutoff_c is not None and wbgt_c is not None and wbgt_c > rule.wbgt_cutoff_c:
+        return 0, minutes
+    if not _in_season(rule, start.date()):
+        return None
+    begin = _minute_of_day(start.time())
+    a = max(0, _minute_of_day(rule.daily_start) - begin)
+    b = min(minutes, _minute_of_day(rule.daily_end) - begin)
+    return (a, b) if b > a else None
+
+
+def is_block_banned(
+    country: str,
+    start: datetime,
+    minutes: int = 60,
+    wbgt_c: float | None = None,
+) -> bool:
+    """Whether any part of the block starting at ``start`` falls inside the ban.
+
+    This is the question every hourly row must ask: an instruction shown for an
+    hour has to be lawful for all of it.
+    """
+    return ban_overlap(country, start, minutes, wbgt_c) is not None
+
+
+def banned_share(country: str, start: datetime, wbgt_c: float | None = None) -> float:
+    """Share (0-1) of the hour starting at ``start`` that the ban covers."""
+    span = ban_overlap(country, start, 60, wbgt_c)
+    return 0.0 if span is None else (span[1] - span[0]) / 60.0
 
 
 def describe(country: str) -> str:

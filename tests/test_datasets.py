@@ -83,9 +83,39 @@ def test_required_archives_are_cached_not_just_declared():
     assert all(f.cached for f in datasets.forecast_specs())
 
 
-def test_forecast_timeline_uses_cache(dubai, dubai_forecast_cache):
+def test_forecast_timeline_says_it_is_a_sample(dubai, dubai_forecast_cache):
     tl = forecast_timeline("dubai")
     assert tl["site"]["key"] == "dubai"
     assert tl["source"] == "open-meteo-forecast"
-    assert len(tl["rows"]) >= 1
-    assert "recommended_shift_start" in tl["summary"]
+    assert tl["weather"]["source"] == "sample"
+    assert tl["weather"]["as_of"].startswith("2026-06-21")
+    assert (tl["past_days"], tl["forecast_days"]) == (1, 2)
+    assert len(tl["rows"]) == 45
+
+
+@pytest.mark.parametrize("site_key", ["dubai", "riyadh", "abu_dhabi", "doha"])
+def test_forecast_window_is_one_unbroken_lawful_run_on_one_day(site_key):
+    """It used to join the first WORK hour of day one to the last WORK hour of day three."""
+    tl = forecast_timeline(site_key)
+    day = tl["summary"]["plan_date"]
+    assert day == "2026-06-21"
+    start, end = (tl["summary"][f"recommended_shift_{x}"] for x in ("start", "end"))
+    working = [
+        r["hour"] for r in tl["rows"]
+        if r["date"] == day and r["veteran_effective"]["signal"] == "WORK"
+    ]
+    if start is None:
+        assert working == []
+        return
+    hours = list(range(int(start[:2]), int(end[:2])))
+    assert set(hours) <= set(working)
+    assert int(start[:2]) - 1 not in working and int(end[:2]) not in working
+
+
+def test_longest_run():
+    from heatguard.service import _longest_run
+
+    assert _longest_run([]) is None
+    assert _longest_run([7]) == (7, 8)
+    assert _longest_run([5, 6, 7, 11, 12, 16, 17, 18, 19]) == (16, 20)
+    assert _longest_run([5, 6, 16, 17]) == (5, 7)

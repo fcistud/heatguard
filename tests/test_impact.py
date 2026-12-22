@@ -84,3 +84,27 @@ def test_impact_scales_with_crew():
     r1 = estimate_impact(hourly, crew_size=10, season_days=1)
     r2 = estimate_impact(hourly, crew_size=100, season_days=1)
     assert r2.aki_cases_baseline == 10 * r1.aki_cases_baseline
+
+
+def test_half_banned_hour_counts_half_the_work():
+    """The UAE ban starts at 12:30, so the calendar keeps half of the 12:00 hour."""
+    hourly = [
+        (_adv(12, Signal.WORK, 0.5), 0.5),
+        (_adv(13, Signal.WORK, 0.5), 1.0),
+        (_adv(8, Signal.WORK, 1.0), 0.0),
+    ]
+    rep = estimate_impact(hourly, crew_size=1, season_days=1)
+    assert rep.calendar_work_hours_per_worker == 1.5
+    assert rep.ban_only_safe_hours == 2
+    assert rep.ban_only_safe_work_hours == 0.8  # 0.25 + 0.5, reported to one decimal
+
+
+def test_pairing_uses_the_share_of_the_hour_that_is_banned():
+    from dataclasses import replace
+
+    tz4 = timezone(timedelta(hours=4))
+    rows = [
+        replace(_adv(h, Signal.WORK, 1.0), timestamp=datetime(2024, 7, 15, h, tzinfo=tz4))
+        for h in (11, 12, 13, 14, 15)
+    ]
+    assert [share for _, share in impact.pair_with_ban(rows, "AE")] == [0.0, 0.5, 1.0, 1.0, 0.0]

@@ -5,6 +5,7 @@ narrative is computed in exactly one place.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import asdict
 from datetime import date, datetime
 from functools import lru_cache
@@ -15,7 +16,9 @@ from .datasets import inventory as dataset_inventory
 from .scheduler import schedule
 from .sites import get_site, load_sites
 from .types import MetabolicCategory, Signal, Weather, Worker
-from .weather import daytime, fetch_archive, fetch_forecast, replay_worker
+from .weather import daytime, fetch_archive, replay_worker
+from .weather.live import ATTRIBUTION, LIVE
+from .weather.openmeteo import to_hour_means
 from .wbgt import estimate_wbgt
 
 _PROTECTIVE = (Signal.STOP, Signal.REST_IN_SHADE)
@@ -103,7 +106,7 @@ def available_days(site_key: str) -> list[str]:
 def _row(w: Weather, site, cat, veteran, newcomer) -> dict:
     av = schedule(w, site, veteran, cat)
     an = schedule(w, site, newcomer, cat)
-    banned = calendar_ban.is_banned(site.country, w.timestamp, av.wbgt_c)
+    banned = calendar_ban.is_block_banned(site.country, w.timestamp, wbgt_c=av.wbgt_c)
     ban_desc = calendar_ban.describe(site.country)
     gap = (av.signal in _PROTECTIVE or an.signal in _PROTECTIVE) and not banned
     av_eff = legal_precedence.effective_advisory(av, banned, ban_desc)
@@ -265,7 +268,9 @@ def compliance_for_day(site_key: str, day: date) -> ComplianceLog:
         for w in season:
             if w.timestamp.date() == day and WORK_START <= w.timestamp.hour <= WORK_END:
                 scientific = schedule(w, site, _veteran(), cat)
-                banned = calendar_ban.is_banned(site.country, w.timestamp, scientific.wbgt_c)
+                banned = calendar_ban.is_block_banned(
+                    site.country, w.timestamp, wbgt_c=scientific.wbgt_c
+                )
                 # Compliance exports are operational records — never log unauthorized WORK.
                 clog.append(
                     legal_precedence.effective_advisory(scientific, banned, ban_desc),
@@ -401,9 +406,25 @@ def _default_intensity(site_key: str) -> MetabolicCategory:
     return MetabolicCategory.HEAVY
 
 
+def _longest_run(hours: list[int]) -> tuple[int, int] | None:
+    """``(start, end)`` of the longest stretch of consecutive hours; ``end`` is exclusive."""
+    best: tuple[int, int] | None = None
+    start = previous = None
+    for h in hours:
+        if previous is None or h != previous + 1:
+            start = h
+        previous = h
+        if best is None or h + 1 - start > best[1] - best[0]:
+            best = (start, h + 1)
+    return best
+
+
 def forecast_timeline(site_key: str) -> dict:
-    """Hourly forecast with HeatGuard signals and a recommended shift window."""
-    from .datasets import load_manifest
+    """Hour-by-hour signals over the forecast, for one worker of each kind.
+
+    The recommended window is the longest unbroken run of lawful WORK hours on one day,
+    today. :mod:`heatguard.planner` builds whole shifts.
+    """
     from .observability.tracing import (
         ATTR_HORIZON_HOURS,
         ATTR_ROWS,
@@ -414,18 +435,19 @@ def forecast_timeline(site_key: str) -> dict:
 
     with span("service.forecast_timeline", **{ATTR_SITE_KEY: site_key}) as sp:
         site = get_site(site_key)
-        cfg = load_manifest()["weather"]["forecast"]
         cat = _default_intensity(site_key)
         veteran, newcomer = _veteran(), _newcomer()
-        rows = fetch_forecast(
-            site,
-            forecast_days=int(cfg["forecast_days"]),
-            past_days=int(cfg["past_days"]),
-        )
-        work_rows = [w for w in rows if WORK_START <= w.timestamp.hour <= WORK_END]
+        feed = LIVE.forecast(site)
+        rows = to_hour_means(list(feed.samples))
+        issued = feed.today
+        work_rows = [
+            w for w in rows
+            if WORK_START <= w.timestamp.hour <= WORK_END
+            and math.isfinite(w.tdb_c) and math.isfinite(w.rh_pct)
+        ]
         timeline_rows: list[dict] = []
-        danger_hours = 0
-        work_hour_labels: list[str] = []
+        danger_hours = work_hours = 0
+        lawful_today: list[int] = []
 
         decision_pairs: list[tuple[str, str]] = []
         for w in work_rows:
@@ -433,14 +455,16 @@ def forecast_timeline(site_key: str) -> dict:
             an = schedule(w, site, newcomer, cat)
             decision_pairs.append((av.signal.value, av.wbgt_source))
             decision_pairs.append((an.signal.value, an.wbgt_source))
-            banned = calendar_ban.is_banned(site.country, w.timestamp, av.wbgt_c)
+            banned = calendar_ban.is_block_banned(site.country, w.timestamp, wbgt_c=av.wbgt_c)
             ban_desc = calendar_ban.describe(site.country)
             av_eff = legal_precedence.effective_advisory(av, banned, ban_desc)
             an_eff = legal_precedence.effective_advisory(an, banned, ban_desc)
             if av.signal in _PROTECTIVE:
                 danger_hours += 1
             if av_eff.signal is Signal.WORK:
-                work_hour_labels.append(w.timestamp.strftime("%H:%M"))
+                work_hours += 1
+                if w.timestamp.date() == issued:
+                    lawful_today.append(w.timestamp.hour)
             timeline_rows.append({
                 "hour": w.timestamp.hour,
                 "time": w.timestamp.strftime("%H:%M"),
@@ -461,31 +485,34 @@ def forecast_timeline(site_key: str) -> dict:
 
         observe_engine_decisions_batch(decision_pairs)
 
-        shift_start = work_hour_labels[0] if work_hour_labels else None
-        shift_end = work_hour_labels[-1] if work_hour_labels else None
-        horizon = int(cfg["forecast_days"]) * 24 + int(cfg["past_days"]) * 24
-        set_attrs(
-            sp,
-            **{ATTR_ROWS: len(timeline_rows), ATTR_HORIZON_HOURS: horizon},
-        )
+        window = _longest_run(lawful_today)
+        start, end = (f"{h:02d}:00" for h in window) if window else (None, None)
+        dates = sorted({w.timestamp.date() for w in rows})
+        set_attrs(sp, **{ATTR_ROWS: len(timeline_rows), ATTR_HORIZON_HOURS: len(rows)})
 
         return {
             "site": {"key": site_key, "name": site.name, "country": site.country},
             "intensity": cat.value,
             "source": "open-meteo-forecast",
-            "forecast_days": int(cfg["forecast_days"]),
-            "past_days": int(cfg["past_days"]),
+            "weather": {
+                "source": feed.source,
+                "as_of": feed.as_of.isoformat(),
+                "attribution": ATTRIBUTION,
+            },
+            "forecast_days": sum(d >= issued for d in dates),
+            "past_days": sum(d < issued for d in dates),
             "rows": timeline_rows,
             "summary": {
                 "total_work_hours": len(work_rows),
                 "danger_hours": danger_hours,
-                "work_hours_permitted": len(work_hour_labels),
-                "recommended_shift_start": shift_start,
-                "recommended_shift_end": shift_end,
+                "work_hours_permitted": work_hours,
+                "plan_date": str(issued),
+                "recommended_shift_start": start,
+                "recommended_shift_end": end,
                 "headline": (
-                    f"Start outdoor work at {shift_start}, finish by {shift_end}."
-                    if shift_start and shift_end
-                    else "No safe full-work hours in the forecast window — plan rest/shade blocks."
+                    f"{issued:%A}: the longest lawful stretch inside heat limits is {start} to {end}."
+                    if window
+                    else f"{issued:%A}: no hour allows mostly working. Plan rest and shade blocks."
                 ),
             },
         }
