@@ -1,5 +1,5 @@
 {
-  "note": "Illustrative, conservative, and TUNABLE assumptions for the HeatGuard business case. All USD. These exist to make the productivity + compliance economics explicit for a pitch; every figure is labelled and adjustable, and the headline ROI is shown on a conservative subset (productivity + AKI + fines + recovered safe work) that excludes the death and turnover terms.",
+  "note": "Assumptions behind the June 2026 hackathon business case. All USD. Kept for the record, not for quoting: none was measured at a Gulf employer, and the headline leaves out the lawful hours the signals stop. See docs/ROI_AND_CLAIMS.md.",
   "daily_value_per_worker_usd": 30.0,
   "daily_value_note": "Loaded value of a worker-day to the contractor (wage + overhead + output), deliberately conservative for low-wage Gulf construction labour.",
   "work_hours_per_day": 8.0,

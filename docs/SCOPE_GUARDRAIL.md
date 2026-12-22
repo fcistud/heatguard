@@ -2,13 +2,13 @@
 
 **Status:** Normative for current-stage deployments (public demo, pilot, production without regulator authorization).  
 **Audience:** Product, engineering, docs, demos, compliance review.  
-**Related:** [ROI_AND_CLAIMS.md](ROI_AND_CLAIMS.md) (evidence tags), [calendar_ban.py](../src/heatguard/calendar_ban.py) (legal rules).
+**Related:** [ROI_AND_CLAIMS.md](ROI_AND_CLAIMS.md) (what we may claim), [calendar_ban.py](../src/heatguard/calendar_ban.py) (legal rules).
 
 ---
 
 ## 1. Purpose
 
-HeatGuard is a **decision-support and evidence system** for Work–Rest–Shade (WRS) heat safety. It helps supervisors plan safer work under real conditions and produce auditable records of protective actions.
+HeatGuard is a **decision-support and evidence system** for Work–Rest–Shade (WRS) heat safety. It helps supervisors plan safer work under real conditions and keeps an auditable record of what was advised.
 
 At this stage HeatGuard must **strengthen compliance posture**. It must not create legal exposure by appearing to authorize work that local law prohibits.
 
@@ -162,6 +162,14 @@ Timeline rows include `veteran` / `newcomer` (scientific) plus `veteran_effectiv
 - “HeatGuard permits work during banned hours”
 - “Legally compliant by default”
 - “Zero legal risk”
+- “lives saved” (withdrawn December 2026, as are the phrases below: see [ROI_AND_CLAIMS.md](ROI_AND_CLAIMS.md))
+- “compliance shield”
+- “liability shield”
+- “proof of protection”
+- “replaces the Gulf's”
+- “replacing the Gulf's”
+- “week payback”
+- “productivity-positive”
 
 ### Demo guardrail line (required)
 
@@ -171,4 +179,4 @@ Timeline rows include `veteran` / `newcomer` (scientific) plus `veteran_effectiv
 
 ## One-line executive summary
 
-**HeatGuard advises safer WRS execution and proves protective action — but at this stage it never tells users to work when local law says they cannot.**
+**HeatGuard plans safer work and rest and records what it advised. It never tells users to work when local law says they cannot.**

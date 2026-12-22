@@ -12,7 +12,7 @@ and Qatar bans end at 15:30, so an hourly grid cannot place work around them exa
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -212,19 +212,3 @@ def conditions_at(slots: SlotSeries, load: HeatLoad, i: int, cat: MetabolicCateg
         site=slots.site, weather=weather, wbgt_c=float(load.wbgt_c[i]), wbgt_source="liljegren",
         globe_c=float(load.globe_c[i]), met_category=cat,
     )
-
-
-def day_slice(slots: SlotSeries, load: HeatLoad, keep: np.ndarray) -> tuple[SlotSeries, HeatLoad]:
-    """Restrict a series and its load to the slots in ``keep``."""
-    idx = np.flatnonzero(keep)
-    fields = ("tdb_c", "rh_pct", "wind_ms", "pressure_hpa", "shortwave_wm2", "direct_wm2", "cossza")
-    sub = replace(
-        slots,
-        starts=tuple(slots.starts[i] for i in idx),
-        **{f: getattr(slots, f)[idx] for f in fields},
-    )
-    cut = replace(
-        load,
-        **{f: getattr(load, f)[idx] for f in ("wbgt_c", "globe_c", "wind_ms", "tdb_c", "rh_pct", "valid")},
-    )
-    return sub, cut

@@ -8,7 +8,7 @@
 - **Scope:** Outdoor work in direct sunlight during the prohibited period
 - **WBGT condition:** None — the rule is calendar- and clock-based only
 
-## Enforcement (published figures used in ROI model)
+## Enforcement (published figures)
 
 - Fine of **AED 5,000 per affected worker**
 - Maximum aggregate fine **AED 50,000** per violation event

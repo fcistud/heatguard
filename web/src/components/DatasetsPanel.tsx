@@ -219,13 +219,13 @@ export function DatasetsPanel() {
                 </div>
               </li>
               <li className="px-3 py-2 text-sm text-slate-600">
-                <div className="font-medium text-slate-800">Nicaragua WRS intervention (backtest)</div>
+                <div className="font-medium text-slate-800">Nicaraguan sugar mill results (not Gulf crews)</div>
                 <div className="mt-0.5 text-xs text-slate-500">
                   <MonoPath path={intervention.path.replace(/^data\//, "")} />
                 </div>
               </li>
               <li className="px-3 py-2 text-sm text-slate-600">
-                <div className="font-medium text-slate-800">ROI economics assumptions</div>
+                <div className="font-medium text-slate-800">June 2026 cost assumptions (not for quoting)</div>
                 <div className="mt-0.5 text-xs text-slate-500">
                   <MonoPath path={economics.path.replace(/^data\//, "")} /> · {economics.type}
                 </div>

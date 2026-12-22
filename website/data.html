@@ -32,10 +32,10 @@
         <ul class="nav">
           <li><a href="index.html"><span class="ico">🏠</span> Overview</a></li>
           <li><a href="problem.html"><span class="ico">🔥</span> The problem</a></li>
-          <li><a href="solution.html"><span class="ico">🛡️</span> The solution</a></li>
+          <li><a href="solution.html"><span class="ico">🦺</span> What it does</a></li>
           <li><a href="science.html"><span class="ico">🔬</span> How it works</a></li>
           <li><a class="active" href="data.html"><span class="ico">📊</span> Data &amp; research</a></li>
-          <li><a href="roi.html"><span class="ico">💰</span> Impact, ROI &amp; claims</a></li>
+          <li><a href="roi.html"><span class="ico">📏</span> What we claim</a></li>
           <li><a href="faq.html"><span class="ico">❓</span> FAQ</a></li>
           <li><a href="roadmap.html"><span class="ico">🗺️</span> Roadmap</a></li>
           <li><a href="glossary.html"><span class="ico">📖</span> Glossary</a></li>
@@ -46,7 +46,7 @@
           <span class="tt-icon" data-theme-icon>☀️</span>
           <span data-theme-label>Light mode</span>
         </button>
-        <a class="ext-link" href="http://localhost:5173" target="_blank" rel="noopener">▶ Live demo</a>
+        <a class="ext-link" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">▶ Run it</a>
         <a class="ext-link" href="https://github.com/fcistud/heatguard" target="_blank" rel="noopener">★ GitHub</a>
       </div>
     </aside>
@@ -56,10 +56,9 @@
         <p class="eyebrow">Data &amp; research</p>
         <h1>What it runs on — and what is missing</h1>
         <p class="lead">
-          The <em>physics</em> runs on free, open code plus free reanalysis weather. The
-          <em>standards</em> that define the science are mostly paywalled (but reimplemented in
-          open libraries). And granular Gulf worker exposure and health data is essentially a
-          public void — the single biggest gap, which HeatGuard names rather than hides.
+          The weather and the code are open. The standards are mostly paywalled, though open
+          libraries implement them. The big gap is people: almost nobody has published how much
+          heat Gulf workers are exposed to, or what it does to them.
         </p>
         <div class="callout info">
           <div class="callout-title">ℹ️ How sources are tagged</div>
@@ -68,8 +67,8 @@
             <span class="tag reg">free+reg</span> (free with registration/licence)
             <span class="tag paid">paid</span>
             <span class="tag restricted">restricted</span> (no usable open access). Findings were
-            gathered by web research and then <strong>adversarially verified</strong>; corrections
-            that survived are folded in and genuine uncertainties are flagged.
+            gathered by web research, mostly from abstracts and press releases. Read the source
+            itself before you quote it.
           </p>
         </div>
 
@@ -85,12 +84,13 @@
               <tr><td><code>riyadh_2024-06-01_2024-09-15.json</code></td><td>Riyadh archive (demo)</td><td>committed</td></tr>
               <tr><td><code>abu_dhabi_2025-05-01_2025-09-15.json</code></td><td>Abu Dhabi archive (demo)</td><td>committed</td></tr>
               <tr><td><code>doha_2024-06-01_2024-09-15.json</code></td><td>Doha archive (demo)</td><td>committed</td></tr>
+              <tr><td><code>kuwait_city_2024-06-01_2024-09-15.json</code>, <code>muscat_2024-06-01_2024-09-15.json</code>, <code>manama_2024-06-01_2024-09-15.json</code></td><td>Kuwait City, Muscat and Manama archives</td><td>committed</td></tr>
               <tr><td><code>*_forecast_2d_past1d.json</code></td><td>Forecast caches for dubai, riyadh, abu_dhabi, doha (offline demos)</td><td>committed</td></tr>
               <tr><td><code>data/cache/CHECKSUMS.json</code></td><td>SHA-256 digests + row counts for every committed cache file</td><td>committed</td></tr>
               <tr><td>Variables per row</td><td><code>temperature_2m</code>, <code>relative_humidity_2m</code>, <code>wind_speed_10m</code>, <code>shortwave_radiation</code>, <code>direct_radiation</code>, <code>dew_point_2m</code>, <code>surface_pressure</code></td><td>—</td></tr>
               <tr><td><code>data/locales.json</code></td><td>7 demo sites (lat/lon/elevation/tz/country)</td><td>committed</td></tr>
-              <tr><td><code>data/nicaragua_baseline.json</code></td><td>Intervention effect sizes + cost items</td><td>committed</td></tr>
-              <tr><td><code>data/economics.json</code></td><td>ROI assumptions</td><td>committed</td></tr>
+              <tr><td><code>data/nicaragua_baseline.json</code></td><td>What the Nicaraguan studies reported, with a note on what we got wrong in June 2026</td><td>committed</td></tr>
+              <tr><td><code>data/economics.json</code></td><td>Assumptions behind the withdrawn June 2026 business case, kept for the record</td><td>committed</td></tr>
               <tr><td>In-code standards</td><td>ACGIH TLV/Action-Limit WBGT tables; ISO 8996 metabolic categories; NIOSH acclimatization ramp</td><td>hard-coded</td></tr>
             </tbody>
           </table>
@@ -127,7 +127,8 @@
         </div>
         <p>
           Open-Meteo's free tier is <strong>non-commercial only</strong>, rate-limited under
-          CC-BY 4.0 — a paid subscription is required if HeatGuard is ever commercialised.
+          CC-BY 4.0. A business needs a paid plan, and past summers need the Professional one. HeatGuard
+          takes a paid key in <code>HEATGUARD_OPENMETEO_API_KEY</code>.
         </p>
 
         <h2 id="standards">Physiological standards &amp; software libraries <a class="anchor" href="#standards">#</a></h2>
@@ -166,9 +167,10 @@
 
         <h2 id="nicaragua">The Nicaragua intervention evidence <a class="anchor" href="#nicaragua">#</a></h2>
         <p>
-          HeatGuard's impact model rests on the La Isla Network <strong>Adelante Initiative</strong>
-          at Ingenio San Antonio (ISA), Nicaragua. The effect sizes are real and peer-reviewed —
-          but <strong>more specific than a flat multiplier implies</strong>.
+          The best evidence that rest, shade and water protect people comes from the La Isla
+          Network's work at Ingenio San Antonio, a sugar mill in Nicaragua. The results are
+          peer-reviewed. They are also narrow: one mill, one crop, and a programme that supervisors
+          ran on site every day. HeatGuard has not repeated them.
         </p>
         <div class="table-wrap">
           <table>
@@ -176,11 +178,11 @@
               <tr><th>Source</th><th>Use</th><th>Notes</th></tr>
             </thead>
             <tbody>
-              <tr><td>Hansson et al. 2025, <em>OEM</em> (kidney)</td><td>uses-now</td><td>~1,044 cane workers. The <strong>"94%"</strong> is the decline in incident kidney injury among the <strong>highest-risk subgroup</strong> (burned cane cutters), harvest 1 → 3/4 — not a whole-workforce effect. The narrower AKI rate fell ~60% (20→8 per 1,000 worker-months).</td></tr>
-              <tr><td>Hansson et al. 2024, <em>Ann. Work Exp. Health</em> (productivity)</td><td>uses-now</td><td>The <strong>10–20%</strong> band rounds subgroup gains (~9% burned cane cutters, ~19% seed cutters), measured harvest-over-harvest.</td></tr>
-              <tr><td>Schlader et al. 2025, <em>Ann. Global Health</em> (economics)</td><td>uses-now</td><td>⚠️ Documented mill-hospital AKI treatment cost = <strong>$253.48</strong> (our <code>economics.json</code> uses $1,200). ROI framings: $1.02/$1 5-yr average, negative in years 1–2.</td></tr>
-              <tr><td>ILO — <em>Heat at work</em> (2024)</td><td>uses-now</td><td>Secondary repackaging of the LIN studies (the 94% / 10–20% are not independent of the papers above).</td></tr>
-              <tr><td>Butler-Dawson et al. 2019 — Guatemala</td><td>could-use</td><td>Cross-shift/biochemical AKI runs far higher than clinical AKI — frames our <code>baseline_aki_incidence</code>.</td></tr>
+              <tr><td>Hansson et al. 2025, <em>OEM</em> (kidney)</td><td>reference</td><td>~1,044 cane workers. New kidney injury among burned-cane cutters, the group at highest risk, fell from 21% to 1% between the first and third harvest. That is the "94%" people quote. It is not an effect on the whole workforce. Acute kidney injury fell by more than half.</td></tr>
+              <tr><td>Hansson et al. 2024, <em>Ann. Work Exp. Health</em> (productivity)</td><td>reference</td><td>Output rose about 9% for burned-cane cutters and 19% for seed cutters. The mill changed how it cut cane in the same years, so rest was not the only cause. Output fell about 3% for each extra degree of WBGT.</td></tr>
+              <tr><td>Schlader et al. 2025, <em>Ann. Global Health</em> (economics)</td><td>reference</td><td>$1.02 back for each $1.00 on average over five years, after losses in the first two. Treating one case of acute kidney injury at the mill hospital cost $253.48. Our withdrawn model used $1,200.</td></tr>
+              <tr><td>ILO — <em>Heat at work</em> (2024)</td><td>reference</td><td>Repeats the studies above. It is not separate evidence.</td></tr>
+              <tr><td>Butler-Dawson et al. 2019 — Guatemala</td><td>could-use</td><td>Kidney injury found by blood test across a shift is far more common than injury that reaches a clinic. The two can't be compared.</td></tr>
             </tbody>
           </table>
         </div>
@@ -193,8 +195,9 @@
 
         <h2 id="gcc-bans">The GCC ban specifications <a class="anchor" href="#gcc-bans">#</a></h2>
         <p>
-          Every GCC ban window/season encoded in <code>calendar_ban.py</code> was verified against
-          official or authoritative secondary sources.
+          These are the rules for summer 2026, as set in <code>calendar_ban.py</code>. We checked
+          them against law-firm notes and press reports, not the ministries' own texts. Check the
+          dates again each year.
         </p>
         <div class="table-wrap">
           <table>
@@ -206,14 +209,15 @@
               <tr><td>UAE</td><td>Min. Resolution 44 of 2022 (MOHRE)</td><td>12:30–15:00, 15 Jun–15 Sep</td><td>AED 5,000/worker, max 50,000 ✓</td></tr>
               <tr><td>Kuwait</td><td>Admin Resolution 535/2015 (PAM)</td><td>11:00–16:00, 1 Jun–31 Aug</td><td>not disclosed</td></tr>
               <tr><td>Oman</td><td>MoL Decision 286/2008</td><td>12:30–15:30, 1 Jun–31 Aug</td><td>figures vary</td></tr>
-              <tr><td>Bahrain</td><td>Min. Res. 3/2013 (amended 11/2025)</td><td>12:00–16:00, 15 Jun–31 Aug</td><td>up to BHD 1,000 + up to 3 months prison (reported)</td></tr>
+              <tr><td>Bahrain</td><td>Resolution 5 of 2026</td><td>12:00–16:00, 15 Jun–31 Aug</td><td>up to BHD 1,000 + up to 3 months prison (reported)</td></tr>
               <tr><td>Qatar</td><td>Ministerial Decision 17 of 2021</td><td>10:00–15:30, 1 Jun–15 Sep <strong>+ WBGT &gt; 32.1 °C</strong> year-round stop</td><td>—</td></tr>
             </tbody>
           </table>
         </div>
         <p>
           Qatar is the <strong>only</strong> GCC state with a WBGT trigger; 32.1 °C is widely
-          argued to be too high. Bahrain's season is a moving target year to year. Advocacy and
+          argued to be too high. Bahrain's season ran to 15 September in 2025 and ends on 31 August
+          in 2026. Advocacy and
           documentation (HRW, FairSquare / Vital Signs, Amnesty International) are all free
           syntheses with no measurement datasets.
         </p>
@@ -235,18 +239,18 @@
           </ul>
         </div>
 
-        <h2 id="provenance">Provenance caveats on the tunable assumptions <a class="anchor" href="#provenance">#</a></h2>
-        <p>Where shipped numbers are illustrative rather than directly sourced — the honest accounting:</p>
+        <h2 id="provenance">The guesses in the withdrawn business case <a class="anchor" href="#provenance">#</a></h2>
+        <p>The June 2026 business case is <a href="roi.html#withdrawn">withdrawn</a>. These were its weakest inputs:</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr><th>Assumption</th><th>Shipped value</th><th>Status</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>aki_case_cost_usd</code></td><td>$1,200</td><td>The peer-reviewed ISA mill-hospital AKI treatment cost is <strong>$253.48</strong>. Our figure is a higher proxy for medical + lost-time + replacement; not the cited clinical cost.</td></tr>
-              <tr><td><code>baseline_aki_incidence</code></td><td>0.10 / worker-season</td><td>Definition-dependent: cross-shift biochemical AKI runs 45–98%/season; clinical AKI is far rarer. 0.10 is a conservative midpoint, shown as a sensitivity range in the app.</td></tr>
-              <tr><td><code>heat_death_cost_usd</code> / <code>heat_death_per_aki_case</code></td><td>$150,000 / 0.005</td><td>Not grounded in a Gulf-specific source. Excluded from the headline ROI.</td></tr>
-              <tr><td>AKI "−94%"</td><td>effect size</td><td>A highest-risk-subgroup, harvest-over-harvest figure — not whole-workforce.</td></tr>
+              <tr><td><code>aki_case_cost_usd</code></td><td>$1,200</td><td>The peer-reviewed ISA mill-hospital AKI treatment cost is <strong>$253.48</strong>. Our figure was a guess at the full cost of a case, not a clinical bill.</td></tr>
+              <tr><td><code>baseline_aki_incidence</code></td><td>0.10 / worker-season</td><td>Definition-dependent: cross-shift biochemical AKI runs 45–98%/season; clinical AKI is far rarer. 0.10 was a guess between the two.</td></tr>
+              <tr><td><code>heat_death_cost_usd</code> / <code>heat_death_per_aki_case</code></td><td>$150,000 / 0.005</td><td>No Gulf source.</td></tr>
+              <tr><td>Kidney injury "−94%"</td><td>effect size</td><td>True only of the group at highest risk, at one mill.</td></tr>
               <tr><td>Effect-size transfer</td><td>Nicaragua → Gulf</td><td>All hard effect-size and cost data are Central-American sugarcane; transfer to Gulf construction carries real uncertainty.</td></tr>
             </tbody>
           </table>
@@ -267,19 +271,17 @@
               <tr><td>Worker population scaling</td><td>ILO, ILOSTAT, KNOMAD</td><td>✅ solid</td></tr>
               <tr><td>Worker anthropometry (male)</td><td>DHS</td><td>⚠️ thin for adult men</td></tr>
               <tr><td>Gulf worker heat exposure (individual)</td><td>—</td><td>❌ near-total void</td></tr>
-              <tr><td>Intervention effect sizes</td><td>La Isla / Adelante</td><td>✅ real, but subgroup-specific</td></tr>
+              <tr><td>Intervention effect sizes</td><td>La Isla / Adelante</td><td>⚠️ one mill in Nicaragua</td></tr>
               <tr><td>Gulf AKI/heat-death incidence &amp; cost</td><td>—</td><td>❌ not available</td></tr>
-              <tr><td>GCC ban regulations</td><td>Official + HRW/FairSquare</td><td>✅ verified</td></tr>
+              <tr><td>GCC ban regulations</td><td>Law firms and press; ministry texts are hard to reach</td><td>✅ for 2026</td></tr>
             </tbody>
           </table>
         </div>
         <div class="callout note">
           <div class="callout-title">Bottom line</div>
           <p>
-            The science and the weather are free and open; the worker-side ground truth for the
-            Gulf is the gap — which is exactly why HeatGuard pairs an estimate with a
-            <em>measured</em> WBGT path and treats its impact assumptions as tunable,
-            sensitivity-tested inputs rather than settled facts.
+            We can work out the heat and the limits for any hour. We can't say what they do to a
+            Gulf crew, because nobody has measured it. That is what a pilot is for.
           </p>
         </div>
 
@@ -290,7 +292,7 @@
           </a>
           <a class="next" href="roi.html">
             <span class="pn-dir">Next →</span>
-            <span class="pn-title">Impact, ROI &amp; claims</span>
+            <span class="pn-title">What we claim</span>
           </a>
         </nav>
 

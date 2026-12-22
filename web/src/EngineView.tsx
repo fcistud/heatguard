@@ -20,8 +20,6 @@ import { BanVsAdaptiveTimeline } from "./components/BanVsAdaptiveTimeline";
 import { AcclimatizationTracker } from "./components/AcclimatizationTracker";
 import { ComplianceFeed } from "./components/ComplianceFeed";
 import { ImpactPanel } from "./components/ImpactPanel";
-import { ScalePanel } from "./components/ScalePanel";
-import { EconomicsPanel } from "./components/EconomicsPanel";
 import { WhatIfPanel } from "./components/WhatIfPanel";
 import { PolicyPanel } from "./components/PolicyPanel";
 import { ForecastPanel } from "./components/ForecastPanel";
@@ -53,9 +51,7 @@ function ApiDownBanner({ message }: { message: string }) {
       <div className="mt-4 rounded-lg bg-slate-900 px-4 py-3 text-left font-mono text-xs text-slate-100">
         # from the repo root
         <br />
-        pip install -e .
-        <br />
-        uvicorn heatguard.api:app
+        scripts/run_demo.sh
       </div>
       <p className="mt-3 text-xs text-slate-400">
         The dashboard reads <code>VITE_API_BASE</code> (default{" "}
@@ -512,22 +508,14 @@ export default function EngineView() {
                   </p>
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">4 · What it's worth</div>
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">4 · Why the shift moves</div>
                   <p className="mt-1 text-slate-500 dark:text-slate-400">
-                    The impact and business-case panels total the season vs the calendar ban, then scale
-                    it to a whole workforce — danger averted, lives saved, and ROI.
+                    Stopping work whenever it is too hot protects people and costs most of the working
+                    day. The season panel shows how much. The shift plan tab moves the work to cooler
+                    hours instead.
                   </p>
                 </div>
               </div>
-            </Card>
-
-            {/* 1b. Danger & scale — why this matters beyond one crew. */}
-            <Card
-              title="The danger & the scale"
-              subtitle="what this prevents, projected to a workforce"
-              className="border-rose-200"
-            >
-              <ScalePanel siteKey={siteKey} fetchScale={api.scale} />
             </Card>
 
             {/* 2-3. Hero row: signal tile + gauge */}
@@ -758,33 +746,16 @@ export default function EngineView() {
 
             {/* 7. Impact panel */}
             <Card
-              title="Season impact"
-              subtitle={`crew of ${impact.crew_size} · vs the calendar ban`}
+              title="Season against the calendar ban"
+              subtitle="same working hours, heavy work, people used to the heat"
             >
               <ImpactPanel impact={impact} />
             </Card>
 
-            {/* 7b. Business case / ROI panel */}
-            {demo.economics && (
-              <Card
-                title="Business case & ROI"
-                subtitle={`crew of ${demo.economics.crew_size} · conservative, tunable assumptions`}
-              >
-                <EconomicsPanel
-                  economics={demo.economics}
-                  sensitivity={demo.sensitivity}
-                  siteKey={siteKey}
-                  crew={crew}
-                  fetchEconomics={api.economics}
-                  fetchSensitivity={api.sensitivity}
-                />
-              </Card>
-            )}
-
             {/* 6. Worker protection record (tamper-evident compliance log) */}
             <Card
               title="Worker protection record"
-              subtitle="tamper-evident proof of protection — for the worker and the employer"
+              subtitle="tamper-evident record of what was advised each hour. It shows advice, not what the crew did"
             >
               <ComplianceFeed
                 compliance={demo.compliance}
@@ -795,7 +766,7 @@ export default function EngineView() {
             {/* 8. What-if */}
             <Card
               title="What-if — live engine"
-              subtitle="POST /decide · proves the engine is live, not canned"
+              subtitle="POST /decide · one hour, any conditions"
             >
               <WhatIfPanel siteKey={siteKey} />
             </Card>

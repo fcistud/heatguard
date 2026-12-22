@@ -1,8 +1,9 @@
-"""Build (and execute) notebooks/heatguard_validation.ipynb from source cells.
+"""Write notebooks/heatguard_validation.ipynb from source cells.
 
 Run:  python notebooks/build_validation_notebook.py
       python notebooks/build_validation_notebook.py --output /tmp/out.ipynb
-This keeps the narrated validation notebook reproducible from version control.
+
+To fill in the outputs, run the notebook afterwards (``jupyter nbconvert --execute --inplace``).
 """
 from __future__ import annotations
 
@@ -33,207 +34,180 @@ cells: list = []
 
 
 def md(text: str) -> None:
-    cells.append(nbf.v4.new_markdown_cell(text.strip("\n")))
+    cells.append(nbf.v4.new_markdown_cell(text.strip("\n"), id=f"cell-{len(cells):02d}"))
 
 
 def code(src: str) -> None:
-    cells.append(nbf.v4.new_code_cell(src.strip("\n")))
+    cells.append(nbf.v4.new_code_cell(src.strip("\n"), id=f"cell-{len(cells):02d}"))
 
 
 md(r"""
-# HeatGuard — Validation & Demo
+# How HeatGuard gets its numbers
 
-**Adaptive WBGT-driven work-rest-hydration scheduling for outdoor labour crews in the Gulf.**
+This notebook goes from one hour of weather to a whole shift, then to a summer in seven cities, on
+recorded Gulf weather that comes with the repository. It needs no network.
 
-Every Gulf state runs a *calendar-based* midday work ban (Saudi: 12:00–15:00, 15 Jun–15 Sep).
-It ignores actual conditions, work intensity, and acclimatization. HeatGuard replaces it with a
-condition-responsive schedule built on published standards — ISO 7243 / ACGIH work-rest tables and
-the ISO 7933 Predicted Heat Strain model (`pythermalcomfort`) — plus a tamper-evident audit trail
-and an impact estimator grounded in the La Isla / Adelante (Nicaragua) effect sizes.
-
-This notebook validates the engine and reproduces the demo narrative on **real Gulf weather**.
-
-> Prereq: `pip install -e .` and `heatguard fetch-demo` (caches Open-Meteo data into `data/cache/`).
+It shows that the software does what we say. It does not show that a shift planned this way works on a
+site. Nobody has tested that yet. See [what we claim](../docs/ROI_AND_CLAIMS.md).
 """)
 
 code(r"""
-import warnings; warnings.simplefilter("ignore")
-import matplotlib.pyplot as plt
-import numpy as np
+import json
+import logging
+import os
+import sys
 from datetime import date
+from pathlib import Path
 
-from heatguard import service
-from heatguard.types import Signal
+ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pyproject.toml").exists())
+sys.path.insert(0, str(ROOT / "src"))
+os.environ["HEATGUARD_LIVE_WEATHER"] = "0"
+logging.disable(logging.CRITICAL)
 
-SIGNAL_COLOR = {"WORK": "#16a34a", "REST_IN_SHADE": "#f59e0b", "DRINK_NOW": "#0ea5e9", "STOP": "#dc2626"}
-plt.rcParams["figure.dpi"] = 110
+import matplotlib.pyplot as plt
+
+from heatguard import planning, service
+
+USUAL, MOVED, BAN, INK, GRID = "#64748b", "#2563eb", "#e2e8f0", "#0f172a", "#e2e8f0"
+plt.rcParams.update({
+    "figure.dpi": 110, "font.size": 10, "text.color": INK, "axes.edgecolor": GRID,
+    "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+    "axes.titleweight": "bold", "axes.titlelocation": "left",
+})
+
+def clock(minute):
+    return f"{minute // 60:02d}:{minute % 60:02d}"
 """)
 
 md(r"""
-## 1. A single decision — the engine
+## 1. One hour
 
-WBGT in → ACGIH work-rest cycle + ISO 7933 hydration target out, with an acclimatization ramp for
-new arrivals. Below: the same hot humid morning for an acclimatized veteran vs a day-0 newcomer.
+Seven in the morning, 33 °C and humid, for someone used to the heat and for someone on their first day. The advice
+is the strictest of three limits: the ACGIH table, the build-up for new arrivals and the ISO 7933 body
+model.
 """)
 
 code(r"""
-for label, new in [("Veteran (acclimatized)", False), ("New worker, day 0", True)]:
-    r = service.decide_one("riyadh", tdb=39, rh=35, solar=720, hour=9, intensity="heavy",
+for who, new in [("Used to the heat", False), ("First day", True)]:
+    r = service.decide_one("riyadh", tdb=33, rh=40, solar=300, hour=7, intensity="heavy",
                            days_on_job=0 if new else 120, acclimatized=not new)
     a = r["advisory"]
-    print(f"{label:24s} -> {a['signal']:14s}  WBGT {a['wbgt_c']:.1f}C ({a['wbgt_source']})  "
-          f"work {a['cycle']['work_min_per_hour']}/{a['cycle']['rest_min_per_hour']}min  "
-          f"{a['hydration']['cups_250ml_per_h']:.1f} cups/h  ban={'BANNED' if r['banned'] else 'permitted'}")
-    print("   ", a["rationale"])
+    print(f"{who}: {a['cycle']['work_min_per_hour']} min work, {a['cycle']['rest_min_per_hour']} min rest "
+          f"at {a['wbgt_c']:.1f} °C WBGT")
+    print("  ", a["rationale"])
 """)
 
 md(r"""
-## 2. The calendar-ban-vs-adaptive gap on real data
+## 2. One day, hour by hour
 
-We replay the demo focus day and mark every hour where HeatGuard called protection
-(STOP / REST_IN_SHADE) that the fixed calendar ban did **not** cover.
+Heavy work in Dubai on two days in 2025. In May there is no midday ban. In July there is, but the limits
+stop heavy work well before it starts.
 """)
 
 code(r"""
-def plot_day(site_key, worker="veteran"):
-    demo = service.build_demo(site_key)
-    tl = demo["timeline"]
-    rows = tl["rows"]
-    hours = [r["hour"] for r in rows]
-    wbgt = [r["wbgt_c"] for r in rows]
-    air = [r["tdb_c"] for r in rows]
-    sig = [r[worker]["signal"] for r in rows]
-    banned = [r["banned"] for r in rows]
-    gap = [r["gap"] for r in rows]
-
-    fig, (ax0, ax1) = plt.subplots(2, 1, figsize=(11, 5.2), height_ratios=[3, 1], sharex=True)
-    ax0.plot(hours, air, "--", color="#9ca3af", label="Air temp °C")
-    ax0.plot(hours, wbgt, "-o", color="#b45309", label="WBGT °C")
-    for h, s in zip(hours, sig):
-        ax0.axvspan(h - 0.5, h + 0.5, color=SIGNAL_COLOR[s], alpha=0.16)
-    for h, g in zip(hours, gap):
-        if g:
-            ax0.axvspan(h - 0.5, h + 0.5, facecolor="none", edgecolor="#dc2626", lw=1.6)
-    ax0.set_title(f"{demo['site']['name']} {tl['date']} — HeatGuard ({worker}) signal shading; "
-                  f"red outline = danger the ban MISSED ({tl['gap_hours']} h)")
-    ax0.set_ylabel("°C"); ax0.legend(loc="upper left", fontsize=8)
-
-    ax1.broken_barh([(h - 0.5, 1) for h, b in zip(hours, banned) if b], (0, 1), color="#1f2937")
-    ax1.set_yticks([0.5]); ax1.set_yticklabels(["Calendar ban"]); ax1.set_ylim(0, 1)
-    ax1.set_xlabel("hour of day")
-    plt.tight_layout(); plt.show()
-    print(f"Ban: {demo['ban']['description']}")
-
-plot_day("dubai", "veteran")
+days = {"16 May 2025": date(2025, 5, 16), "15 July 2025": date(2025, 7, 15)}
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.4), sharey=True)
+for ax, (title, day) in zip(axes, days.items()):
+    rows = service.timeline_for_day("dubai", day, intensity="heavy")["rows"]
+    work = [r["veteran"]["cycle"]["work_min_per_hour"] for r in rows]
+    if any(r["banned"] for r in rows):
+        ax.axvspan(12.5, 15, color=BAN, zorder=0)
+        ax.text(13.75, 57, "Midday\nban", ha="center", va="top", fontsize=9)
+    ax.bar([r["hour"] + 0.5 for r in rows], work, width=0.86, color=USUAL)
+    ax.set_title(title)
+    ax.set_xticks(range(6, 21, 2), [f"{h:02d}:00" for h in range(6, 21, 2)])
+    ax.set_yticks([0, 15, 30, 45, 60])
+    ax.grid(axis="y", color=GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0)
+axes[0].set_ylabel("Minutes of heavy work an hour")
+fig.suptitle("Heavy work that fits inside the limits, Dubai", x=0.01, ha="left", fontsize=12, fontweight="bold")
+plt.tight_layout()
+plt.show()
 """)
 
 md(r"""
-The Dubai focus day is in **May — before the 15 June ban begins** — so the calendar lane is empty
-all day while HeatGuard is calling rest and stops. Now Riyadh in-season, viewed for the **new worker**:
-the ban "protects" 12:00–15:00 but the unacclimatized newcomer is already in danger mid-morning.
+## 3. One shift
+
+The planner takes the site's usual shift, how far it can move and the jobs. It finds the start, break and
+job order that fit the most work, and never uses banned hours. Here is 15 July 2025.
 """)
 
 code(r"""
-plot_day("riyadh", "newcomer")
+question = {
+    "site": {"key": "dubai", "name": ""},
+    "usual": {"start_min": 360, "end_min": 1080, "break_start_min": 660, "break_min": 240},
+    "limits": {"earliest_min": 240, "latest_min": 1200, "split_ok": True},
+    "tasks": [
+        {"name": "Rebar and formwork", "intensity": "heavy", "place": "sun", "hours": 3},
+        {"name": "Blockwork", "intensity": "moderate", "place": "sun", "hours": 3},
+        {"name": "Snagging", "intensity": "light", "place": "sun", "hours": 2},
+    ],
+    "crew": {"size": 20, "new_arrivals": 0, "new_arrival_day": 0},
+    "replay_from": "2025-07-15",
+}
+answer = planning.plan(planning.PlanQuestion.model_validate(question))
+day = answer["days"][0]
+print(answer["legal"]["description"])
+print(f"Usual shift: {day['usual']['inside_h']} h of work inside the limits, out of {day['usual']['scheduled_h']:.0f}")
+print(f"Plan: {', '.join(clock(b['start_min']) + ' to ' + clock(b['end_min']) for b in day['blocks'])}, "
+      f"{day['inside_h']} h of work inside the limits\n")
+print(f"{'Start':<7}{'Job':<20}{'Work':>6}{'Rest':>6}{'WBGT':>8}")
+for s in day["slots"]:
+    print(f"{clock(s['start_min']):<7}{s['task']:<20}{s['work_min']:>6}{s['rest_min']:>6}{s['wbgt_c']:>8}")
+print(f"\nHighest core temperature in the model: {day['strain']['peak_core_c']} °C (limit 38)")
 """)
 
 md(r"""
-## 3. Nicaragua back-test — the validity backbone
+## 4. One summer in seven cities
 
-Our impact numbers rest on a real intervention. The model reproduces the documented La Isla /
-Adelante outcomes (AKI −94%, productivity +10–20%) — a guard that fails loudly if an effect size
-is ever altered.
+These are the figures we publish. `scripts/public_numbers.py` writes them and
+`tests/test_public_numbers.py` checks them against the engine.
 """)
 
 code(r"""
-bt = service.backtest()
-print(f"reproduced AKI reduction : {bt['reproduced_aki_reduction']:.0%} (expected {bt['expected_aki_reduction']:.0%})")
-print(f"productivity band        : {bt['productivity_band']} (expected {bt['expected_productivity_band']})")
-print(f"PASSED                   : {bt['passed']}")
-assert bt["passed"]
+cities = json.loads((ROOT / "data" / "public_numbers.json").read_text(encoding="utf-8"))["cities"]
+rows = sorted(cities.values(), key=lambda c: c["fits_moved_h_per_day"])
+fig, ax = plt.subplots(figsize=(9, 4.4))
+for i, c in enumerate(rows):
+    for dy, key, colour, label in [(0.19, "fits_moved_h_per_day", MOVED, "Shift moved"),
+                                   (-0.19, "fits_today_h_per_day", USUAL, "At today's times")]:
+        ax.barh(i + dy, c[key], height=0.34, color=colour, label=label if i == 0 else None)
+        ax.text(c[key] + 0.08, i + dy, f"{c[key]} h", va="center", fontsize=9)
+ax.set_yticks(range(len(rows)), [f"{c['city']}, {c['summer']}" for c in rows])
+ax.set_xlim(0, 8)
+ax.set_xticks(range(0, 9, 2), [f"{h} h" for h in range(0, 9, 2)])
+ax.grid(axis="x", color=GRID, lw=0.8)
+ax.set_axisbelow(True)
+ax.tick_params(length=0)
+ax.set_title("Hours of work a day that fit inside the limits, out of 8 scheduled")
+ax.legend(loc="lower right", frameon=False)
+plt.tight_layout()
+plt.show()
+""")
+
+code(r"""
+d = cities["dubai"]
+print(f"Dubai, summer {d['summer']}, per person")
+print(f"  scheduled                       {d['scheduled_h']:>6,} h")
+print(f"  fits at today's times           {d['fits_today_h']:>6,} h")
+print(f"  same times, hard jobs first     {d['fits_reordered_h']:>6,} h")
+print(f"  shift moved                     {d['fits_moved_h']:>6,} h")
+print(f"  past the limits at today's times{d['hours_past_limits']:>6,} h, "
+      f"{d['hours_past_limits_before_ban_season']} of them before the ban season")
 """)
 
 md(r"""
-## 4. Season impact projection
+A site that already stops for the heat gains the difference between the second line and the fourth. A site
+that works through it loses hours by keeping to the limits, and loses fewer with the shift moved.
 
-Applying the (coverage-scaled, mechanistic) effect sizes across the whole replayed season.
-""")
+## 5. What this leaves out
 
-code(r"""
-labels = ["dubai", "riyadh"]
-imps = {k: service.season_impact(k, crew=100) for k in labels}
-for k, imp in imps.items():
-    print(f"\n{k.title()} (crew 100, {imp['season_days']} days):")
-    print(f"  danger hours the ban MISSED      : {imp['danger_hours_caught_vs_ban']:,}  "
-          f"(ban covered {imp['ban_coverage_pct']:.0f}% of danger)")
-    print(f"  hours ban needlessly stopped work: {imp['ban_only_safe_hours']:,}")
-    print(f"  AKI cases averted vs the ban     : {imp['aki_cases_averted_vs_ban']:.1f} "
-          f"of {imp['aki_cases_baseline']:.0f} baseline")
-    print(f"  cost per worker                  : ${imp['cost_per_worker_usd']:.0f}")
-""")
-
-code(r"""
-fig, ax = plt.subplots(figsize=(8, 4))
-x = np.arange(len(labels)); w = 0.35
-caught = [imps[k]["danger_hours_caught_vs_ban"] for k in labels]
-overrestrict = [imps[k]["ban_only_safe_hours"] for k in labels]
-ax.bar(x - w/2, caught, w, label="Danger hours the ban MISSED", color="#dc2626")
-ax.bar(x + w/2, overrestrict, w, label="Safe hours the ban needlessly STOPPED", color="#6b7280")
-ax.set_xticks(x); ax.set_xticklabels([l.title() for l in labels])
-ax.set_ylabel("worker-hours / season"); ax.set_title("The calendar ban is wrong in both directions")
-ax.legend(); plt.tight_layout(); plt.show()
-""")
-
-md(r"""
-## 5. The business case — why a contractor switches it on
-
-The intervention is *productivity-positive* and a *compliance shield*. Monetising the impact (all
-assumptions conservative, labelled, and tunable in `data/economics.json`) gives the pitch its
-headline ROI — deliberately computed on a conservative benefit subset (productivity + recovered safe
-work + AKI averted + fines avoided), with death-risk and turnover reported separately.
-""")
-
-code(r"""
-from heatguard import economics
-for k in labels:
-    rep = service.season_impact_report(k, crew=100)
-    bc = economics.business_case(rep)
-    print(f"{k.title():7s}: ROI {bc.roi_multiple_lo:.1f}x-{bc.roi_multiple_hi:.1f}x  "
-          f"payback ~{bc.payback_days:.0f}d  cost ${bc.program_cost_usd:,.0f}  "
-          f"headline benefit ${bc.headline_benefit_lo:,.0f}-${bc.headline_benefit_hi:,.0f}")
-
-# benefit breakdown + AKI sensitivity for the focus site
-rep = service.season_impact_report("riyadh", 100)
-bc = economics.business_case(rep)
-sens = service.impact_sensitivity("riyadh", 100)
-
-fig, (axb, axs) = plt.subplots(1, 2, figsize=(12, 4))
-items = ["Productivity\n(low)", "Recovered\nsafe work", "AKI\naverted", "Fines\navoided"]
-vals = [bc.productivity_value_lo, bc.recovered_safe_work_value, bc.aki_value, bc.fines_avoided_value]
-axb.bar(items, vals, color=["#16a34a", "#0ea5e9", "#b45309", "#6366f1"])
-axb.axhline(bc.program_cost_usd, color="#dc2626", ls="--", label=f"program cost ${bc.program_cost_usd:,.0f}")
-axb.set_title("Riyadh — headline benefit vs cost (USD/season, crew 100)"); axb.legend(fontsize=8)
-
-inc = [s["baseline_aki_incidence"] * 100 for s in sens]
-av = [s["aki_cases_averted_vs_ban"] for s in sens]
-axs.plot(inc, av, "-o", color="#b45309")
-axs.set_xlabel("baseline AKI incidence (% per worker-season)")
-axs.set_ylabel("AKI cases averted vs ban")
-axs.set_title("Sensitivity — the biggest assumption, as a range")
-plt.tight_layout(); plt.show()
-""")
-
-md(r"""
-## 6. Honest limitations
-
-- **WBGT estimation is approximate** without an on-site black-globe sensor (we use the validated
-  Liljegren model from reanalysis, with a Stull fallback at night). The production system measures
-  directly with a ~$300 meter — the engine already accepts a `measured` reading that bypasses estimation.
-- **Effect sizes transfer** from Mesoamerican agriculture to Gulf construction with uncertainty;
-  the baseline AKI incidence is a tunable assumption, surfaced in `impact.EffectSizes`.
-- **Work intensity** is a supervisor input (light/moderate/heavy/very-heavy), per ISO 8996.
-- The hard problem is **adoption**, which is why HeatGuard leads with the productivity and
-  compliance-shield framing — the technology is the cheap, proven part.
+- **The heat is an estimate.** The weather is modelled, and nobody has compared our figure with a meter on
+  a Gulf site.
+- **The limits are for groups** of healthy people. They don't cover someone who is ill or on some medicines.
+- **Nothing here is a health or money result.** An earlier version of this notebook reported injuries
+  avoided and a return on investment. We have [withdrawn both](../docs/ROI_AND_CLAIMS.md#what-weve-withdrawn).
 """)
 
 nb["cells"] = cells
@@ -241,5 +215,5 @@ nb["metadata"] = {
     "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
     "language_info": {"name": "python"},
 }
-OUT.write_text(nbf.writes(nb))
+OUT.write_text(nbf.writes(nb), encoding="utf-8")
 print(f"wrote {OUT}")

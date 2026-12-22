@@ -167,84 +167,6 @@ export interface ImpactReport {
   assumptions: Record<string, unknown>;
 }
 
-export interface BusinessCase {
-  crew_size: number;
-  season_days: number;
-  // benefit items (USD, crew + season)
-  productivity_value_lo: number;
-  productivity_value_hi: number;
-  recovered_safe_work_value: number;
-  aki_value: number;
-  fines_avoided_value: number;
-  death_averted_value: number;
-  turnover_value: number;
-  // roll-ups
-  headline_benefit_lo: number;
-  headline_benefit_hi: number;
-  total_benefit_lo: number;
-  total_benefit_hi: number;
-  program_cost_usd: number;
-  net_benefit_lo: number;
-  net_benefit_hi: number;
-  roi_multiple_lo: number;
-  roi_multiple_hi: number;
-  payback_days: number;
-  assumptions: {
-    daily_value_per_worker_usd: number;
-    aki_case_cost_usd: number;
-    fine_per_worker_usd: number;
-    fine_probability_per_season: number;
-    deaths_averted_estimate: number;
-    headline_excludes: string[];
-    note: string;
-  };
-}
-
-export interface SensitivityRow {
-  baseline_aki_incidence: number;
-  aki_cases_baseline: number;
-  aki_cases_averted_vs_ban: number;
-  aki_cases_averted_heatguard: number;
-}
-
-export interface ScaleProjection {
-  workforce: number;
-  season_days: number;
-  danger_hours_protected: number; // worker-hours of danger the ban missed
-  aki_cases_averted: number;
-  lives_saved: number; // illustrative (AKI averted x severity ratio)
-  productivity_worker_hours_lo: number;
-  productivity_worker_hours_hi: number;
-  value_usd_lo: number;
-  value_usd_hi: number;
-  program_cost_usd: number;
-  cost_per_worker_usd: number;
-  assumptions: {
-    basis: string;
-    lives_saved_model: string;
-    value: string;
-    note: string;
-  };
-}
-
-export interface ScaleResponse {
-  projection: ScaleProjection;
-  presets: {
-    contractor: number;
-    megaproject: number;
-    gulf_outdoor: number;
-  };
-  context: {
-    arab_states_migrant_workers: number;
-    migrant_share_pct: number;
-    gulf_summer_peak_c: number;
-    migrant_deaths_per_year: number;
-    deaths_caveat: string;
-    ban_blind_spots: string;
-    gulf_studies_note: string;
-  };
-}
-
 export interface DemoPayload {
   site: { key: string; name: string; country: string; lat: number; lon: number };
   headline: string;
@@ -256,19 +178,6 @@ export interface DemoPayload {
   timeline: Timeline;
   compliance: Compliance;
   impact: ImpactReport;
-  economics?: BusinessCase;
-  sensitivity?: SensitivityRow[];
-}
-
-export interface Backtest {
-  crew_reference: unknown;
-  aki_cases_baseline: number;
-  aki_cases_averted: number;
-  reproduced_aki_reduction: number; // 0..1
-  expected_aki_reduction: number;
-  productivity_band: [number, number];
-  expected_productivity_band: [number, number];
-  passed: boolean;
 }
 
 export interface DecideRequest {

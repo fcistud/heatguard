@@ -38,6 +38,25 @@ def test_business_case_positive_roi():
     assert bc.payback_days > 0
 
 
+def test_the_hours_the_signals_stop_are_costed():
+    """Eight lawful hours stopped, 100 people, $30 for an 8-hour day: $3,000 the headline leaves out."""
+    bc = business_case(_report())
+    assert bc.hours_given_up_value == 3000
+    assert bc.net_if_crew_works_through_lo == bc.net_benefit_lo - 3000
+    assert bc.net_if_crew_works_through_hi == bc.net_benefit_hi - 3000
+    assert "hours_given_up_value" in bc.assumptions["headline_excludes"]
+
+
+def test_a_gulf_crew_that_works_through_loses_more_than_the_headline_claims():
+    """Why the business case is withdrawn: in every demo city the lost hours outweigh the benefit."""
+    from heatguard.service import DEMOS, season_impact_report
+
+    for site in DEMOS:
+        bc = business_case(season_impact_report(site, 100))
+        assert bc.hours_given_up_value > bc.headline_benefit_hi, site
+        assert bc.net_if_crew_works_through_hi < 0, site
+
+
 def test_headline_excludes_death_and_turnover():
     bc = business_case(_report())
     assert bc.total_benefit_lo >= bc.headline_benefit_lo

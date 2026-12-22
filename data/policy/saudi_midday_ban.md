@@ -11,7 +11,7 @@
 
 Same structural limitations as other GCC calendar bans: fixed season dates, fixed noon window, no acclimatization differentiation.
 
-HeatGuard's **Riyadh demo** (Open-Meteo archive, focus day 15 July 2024) illustrates humid **morning** danger hours the ban misses while **needlessly stopping** some safe noon hours.
+HeatGuard's **Riyadh demo** (Open-Meteo archive, focus day 15 July 2024) shows hours past the heat limits outside the ban. It also counts, for analysis only, banned hours that were inside them.
 
 ## References
 

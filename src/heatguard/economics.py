@@ -1,13 +1,12 @@
-"""Business case / ROI — the pitch's killer argument made explicit.
+"""The June 2026 hackathon business case, kept for the record. Do not quote it.
 
-The intervention is *productivity-positive* and a *compliance shield*. This module
-monetises the impact (from ``impact.ImpactReport``) into a defensible ROI, with
-all assumptions loaded from ``data/economics.json`` and fully tunable.
+It counts benefits (output, kidney injuries, fines) and leaves out the largest cost: the
+lawful hours that hour-by-hour signals stop. ``hours_given_up_value`` states that cost, and
+``net_if_crew_works_through_*`` is what is left for a site that works through the heat today.
+It is far below zero in the Gulf, which is why the product now plans shifts instead
+(``planner.py``) and shows each site its own hours (``season_check.py``).
 
-To stay credible the **headline** ROI uses only the conservative benefit subset —
-productivity gain, AKI cases averted, fines avoided, and recovered safe work the
-blunt ban would have stopped. The (sensitive) death-averted and turnover terms are
-computed and reported *separately*, never folded into the headline.
+``docs/ROI_AND_CLAIMS.md`` lists what may be said in public.
 """
 from __future__ import annotations
 
@@ -77,6 +76,10 @@ class BusinessCase:
     roi_multiple_lo: float              # headline benefit / cost
     roi_multiple_hi: float
     payback_days: float                 # days for headline benefit to cover cost
+    # what the headline leaves out
+    hours_given_up_value: float         # lawful hours the signals stop, at the same hourly value
+    net_if_crew_works_through_lo: float
+    net_if_crew_works_through_hi: float
     assumptions: dict
 
     def to_dict(self) -> dict:
@@ -100,13 +103,17 @@ def business_case(report: ImpactReport, assumptions: EconomicAssumptions | None 
     deaths_averted = report.aki_cases_averted_vs_ban * a.heat_death_per_aki_case
     death_value = deaths_averted * a.heat_death_cost_usd
 
-    # Compliance shield: expected fines avoided.
+    # Expected fines avoided. The probability is a guess.
     fines = a.fine_per_worker_usd * crew * a.fine_probability_per_season
 
     # Turnover reduction.
     turnover = a.turnover_cost_per_worker_usd * crew * a.turnover_reduction
 
     cost = report.capital_cost_usd + report.recurring_cost_usd
+
+    given_up = max(
+        0.0, report.calendar_work_hours_per_worker - report.heatguard_work_hours_per_worker
+    ) * crew * a.hourly_value_usd
 
     headline_lo = prod_lo + recovered + aki_value + fines
     headline_hi = prod_hi + recovered + aki_value + fines
@@ -139,13 +146,17 @@ def business_case(report: ImpactReport, assumptions: EconomicAssumptions | None 
         roi_multiple_lo=round(roi_lo, 1),
         roi_multiple_hi=round(roi_hi, 1),
         payback_days=round(payback, 1),
+        hours_given_up_value=round(given_up, 0),
+        net_if_crew_works_through_lo=round(headline_lo - cost - given_up, 0),
+        net_if_crew_works_through_hi=round(headline_hi - cost - given_up, 0),
         assumptions={
             "daily_value_per_worker_usd": a.daily_value_per_worker_usd,
             "aki_case_cost_usd": a.aki_case_cost_usd,
             "fine_per_worker_usd": a.fine_per_worker_usd,
             "fine_probability_per_season": a.fine_probability_per_season,
             "deaths_averted_estimate": round(deaths_averted, 3),
-            "headline_excludes": ["death_averted_value", "turnover_value"],
-            "note": "Illustrative, conservative, tunable (data/economics.json). Headline ROI excludes the death and turnover terms.",
+            "headline_excludes": ["death_averted_value", "turnover_value", "hours_given_up_value"],
+            "note": "Withdrawn from public use. The headline leaves out the lawful hours the signals "
+                    "stop, which cost more than every benefit here. See docs/ROI_AND_CLAIMS.md.",
         },
     )

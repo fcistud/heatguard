@@ -1,75 +1,101 @@
-# HeatGuard 🌡️
+# HeatGuard
+
 [![CI](https://github.com/fcistud/heatguard/actions/workflows/ci.yml/badge.svg)](https://github.com/fcistud/heatguard/actions/workflows/ci.yml)
 
-**An adaptive, WBGT-driven work–rest–hydration scheduler that replaces the Gulf's blunt calendar-based midday work ban with a condition-responsive, standards-based, and *provable* heat-safety system for outdoor labour crews.**
+**Plan the shift around the heat.** HeatGuard moves outdoor work to the cooler hours of the day, puts
+the hard jobs first and tells the crew when to rest. It keeps to the midday work bans in all six Gulf
+states.
 
-### 🌐 Live Demos
-* **Landing Page:** [HeatGuard Marketing Site](https://heatguard-psv77gylf-mariamihabmo-3393s-projects.vercel.app/)
-* **Live Product Dashboard:** [Interactive Demo App](https://heatguard-5ysoalxi5q-uc.a.run.app/dashboard/)
-* **Project Documentation:** [HeatGuard Docs](https://heatguard-6vdkm4nrc-mariamihabmo-3393s-projects.vercel.app/index.html) 
+![Tomorrow's shift for a Dubai crew: working hours, job order and rest for each hour](docs/img/plan.png)
 
----
+[Try the demo](https://heatguard-5ysoalxi5q-uc.a.run.app/dashboard/) · [What we claim, and what we don't](docs/ROI_AND_CLAIMS.md) · [Scope guardrail](docs/SCOPE_GUARDRAIL.md)
 
-## 📸 The Platform
+## What it does
 
-HeatGuard takes live or replayed weather, computes the heat-stress index, and outputs the *actual* mandated work-rest cycle and hydration schedule for current conditions.
+- **Shift plan.** Give it a site, the usual hours and the jobs. It reads the forecast and returns the
+  hours to work, which job goes where and how long to rest in each hour. New arrivals get a shorter day
+  that builds up over their first five.
+- **Crew card.** The same plan on one page, to print or send. English is ready. Arabic, Hindi, Urdu,
+  Bengali and Nepali are drafts that a fluent speaker still has to check.
+- **Last summer at your site.** The same question asked of a whole recorded summer: how much of the
+  usual shift was past published heat limits, and how much more would have fitted with the shift moved.
+- **Hour by hour.** The engine behind it all, with the calculations open to inspection.
 
-### Adaptive Timeline
-![Dashboard Timeline](docs/img/03_timeline.png)
-*The system preemptively halts work on dangerous mornings missed by the calendar ban, and recovers safe working hours when it's cool.*
+It needs no wearables and tracks no one.
 
-### Machine Learning Personal Risk Profiling
-![Personal Risk ML](docs/img/09_riyadh_newcomer.png)
-*A Gradient Boosting model dynamically maps age, weight, and comorbidities against WBGT, flagging high-risk workers for shade rest without stopping the entire site.*
+## What it finds
 
----
+Hours of work inside published heat limits, per person per day, from a shift of 8 hours that already
+avoids the midday ban:
 
-## 🛠️ The Tech Stack
+<!-- public-numbers:start -->
+| City, summer | Usual shift | Fits at today's times | Fits with the shift moved |
+|---|---|---:|---:|
+| Dubai, 2025 | 06:00–11:00, 15:00–18:00 | 2.7 h | 4.6 h |
+| Abu Dhabi, 2025 | 06:00–11:00, 15:00–18:00 | 2.5 h | 4.0 h |
+| Riyadh, 2024 | 06:00–11:00, 15:00–18:00 | 5.9 h | 6.8 h |
+| Doha, 2024 | 05:00–10:00, 15:30–18:30 | 3.0 h | 3.8 h |
+| Kuwait City, 2024 | 06:00–11:00, 16:00–19:00 | 4.8 h | 5.5 h |
+| Muscat, 2024 | 06:00–11:00, 15:30–18:30 | 2.8 h | 4.2 h |
+| Manama, 2024 | 06:00–11:00, 16:00–19:00 | 2.2 h | 3.1 h |
+<!-- public-numbers:end -->
 
-HeatGuard is built as one pure, deterministic **Python engine** deployed via a serverless **FastAPI** backend to a **Vite + React** frontend. 
+These are calculations on recorded weather, not results from a crew.
+[How they are worked out](docs/ROI_AND_CLAIMS.md#hours-of-work-that-fit-inside-the-limits).
 
-1. **Datasets (Open-Meteo):** Fetches **Open-Meteo** archive and forecast APIs (ERA5-class reanalysis + hourly forecast). Committed caches under `data/cache/` keep demos offline; swappable for direct ERA5/CDS or a national met feed later.
-2. **Deterministic Core:** Outdoor WBGT uses the **Liljegren** model via `thermofeel` (Stull wet-bulb fallback at night). **ISO 7933 PHS** and hydration limits run through `pythermalcomfort`; ACGIH TLV metabolic tables and the NIOSH acclimatization ramp are in code.
-3. **AI Personalisation:** A Gradient Boosting classifier (`scikit-learn`, offline) trains on **real cached Gulf weather** with **PHS-derived labels** over a grid of representative worker profiles. It sits *on top* of the deterministic engine and never overrides the regulatory signal.
-4. **Compliance Auditor:** A fully local TF-IDF retrieval-and-extraction system indexes GCC laws (like UAE Ministerial Resolution No. 44) and returns cited excerpts directly from the committed corpus (no LLM generation).
+## Where it stands
 
-> **Legal precedence:** HeatGuard never instructs work during active calendar or condition-based bans. See [`docs/SCOPE_GUARDRAIL.md`](docs/SCOPE_GUARDRAIL.md).
+This is a prototype. No site has used it yet, and the heat estimate has not been compared with a meter
+on a Gulf site. It gives advice. It is not certified safety equipment or legal advice.
 
----
+## Run it
 
-## 🚀 Quick Start (Local Setup)
+You need Python 3.12 with [uv](https://docs.astral.sh/uv/) and Node 24.
 
 ```bash
-# Python 3.12 + uv (authoritative lock).
 uv sync --frozen --extra api --extra ml --extra dev
-# Or: pip install -r requirements.txt && pip install -e ".[api,ml,dev]"
-pytest -q                 # full suite incl. API, policy retrieval, and ML overlay
-heatguard fetch-datasets  # cache weather + forecasts
-heatguard fetch-demo      # cache the two demo archives
-# Dashboard needs Node 24 / npm 11 (see web/package.json engines)
-scripts/run_demo.sh       # API + dashboard in one command  →  http://localhost:5173
 ```
-
-### Deck & validation notebook (optional extras)
 
 ```bash
-uv sync --frozen --extra deck --extra notebook
-python scripts/build_deck.py --dry-run
-python notebooks/build_validation_notebook.py --output /tmp/heatguard_validation.ipynb
+npm ci --prefix web
 ```
 
-> 📖 **New here?** The [**Handbook**](docs/HANDBOOK.md) explains everything (plain-language + technical), with an FAQ and a detailed roadmap.
+```bash
+uv run scripts/run_demo.sh
+```
 
----
+Open <http://localhost:5173/dashboard/>. Last summer works offline for seven Gulf cities, and the shift
+plan has a sample forecast for four of them. Set `HEATGUARD_LIVE_WEATHER=1` for live forecasts and any
+other location.
 
-## 🏢 The Business Case & Innovation
+```bash
+uv run pytest -q
+```
 
-Our core innovation isn't just the thermal physics: it's the **Compliance Shield**. 
+## How it works
 
-By enforcing strict Work-Rest-Shade (WRS) protocols, we ground our impact in the La Isla Network 'Adelante Initiative', which proved a **94% reduction in Acute Kidney Injury** and a **10-20% increase in productivity**. HeatGuard generates a tamper-evident, cryptographic audit log that proves to inspectors and courts that a contractor's dynamic schedule exceeded international ACGIH safety standards—shielding them from massive negligence fines.
+1. **Weather.** Hourly temperature, humidity, wind and sun from [Open-Meteo](https://open-meteo.com).
+   One reading from a meter on site can correct it.
+2. **Heat stress.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
+3. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
+   the person is used to the heat. ISO 7933 checks body temperature and water loss over the shift.
+4. **Law.** Each country's midday ban is a hard limit. No plan uses banned hours.
+5. **Plan.** A search over start times, breaks and job order for the pattern that fits the most work
+   inside those limits.
 
-It is a Tier-1 intervention. No expensive wearables required on Day 1. It rides on a single site WBGT meter and a supervisor's phone.
+The plan comes from rules and an exact search. No AI decides when anyone works. The engine is Python
+(`src/heatguard`), served by FastAPI, with a React dashboard (`web/`).
 
----
+## Documents
 
-*(See `docs/` for the complete technical breakdown, ROI calculation proofs, and architecture schemas.)*
+| | |
+|---|---|
+| [What we claim](docs/ROI_AND_CLAIMS.md) | Every public figure, what it rests on, and what we have withdrawn |
+| [Scope guardrail](docs/SCOPE_GUARDRAIL.md) | Law first: what the product must never say or do |
+| [Data](docs/DATA.md) and [datasets.md](datasets.md) | Weather, borders and evidence, with licences |
+| [Handbook](docs/HANDBOOK.md) | How the code fits together and how to change it |
+| [Testing](docs/TESTING.md) | Test suite, golden files and gates |
+| [Deploy](docs/DEPLOY_GCP.md), [runbooks](docs/RUNBOOKS.md), [observability](docs/OBSERVABILITY.md) | Running it on Google Cloud |
+
+Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). Its free service is for
+non-commercial use. MIT licence.

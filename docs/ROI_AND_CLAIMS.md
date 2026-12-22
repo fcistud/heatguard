@@ -1,181 +1,102 @@
-# ROI & Claims — methodology and provenance
+# What we claim, and what we don't
 
-Every ROI figure and every landing-page claim, with **how it's calculated, where the
-numbers come from, and how certain they are.** This is the honesty backbone: it
-separates *standards/measured facts* from *model-derived results* from *illustrative,
-assumption-dependent projections*.
+This page is the rule for anything we publish: the landing page, the docs, a deck, an email to a
+customer. If a figure isn't here, don't quote it.
 
-Confidence tags used below:
-- **[STANDARD]** — a published standard, regulation, or peer-reviewed effect size.
-- **[CONTEXT]** — an external statistic, cited (see `datasets.md` for sources).
-- **[DERIVED]** — computed by the HeatGuard engine on **real Open-Meteo weather**; reproducible.
-- **[ILLUSTRATIVE]** — depends on tunable, deliberately conservative assumptions; directional, not a promise.
+It replaces the June 2026 version, which reported a return of 3–10× and about 1,900 lives saved.
+Neither holds up. Both are withdrawn, and the reasons are below.
 
-All ROI logic lives in `src/heatguard/economics.py`; all assumptions in
-`data/economics.json`; the impact inputs in `src/heatguard/impact.py`; the scale
-projection in `src/heatguard/scale.py`. The numbers below regenerate with
-`heatguard roi dubai` / `heatguard roi riyadh`.
+## What we say
 
----
-
-## Part 1 — How the ROI is calculated
-
-### 1.1 The assumptions (`data/economics.json`) — all **[ILLUSTRATIVE]**, all tunable
-
-| Assumption | Value | Meaning / basis |
+| Claim | What it rests on | Always add |
 |---|---|---|
-| `daily_value_per_worker_usd` | **$30** | Loaded value of a worker-day to the contractor (wage + overhead + output). Deliberately conservative for low-wage Gulf labour. |
-| `work_hours_per_day` | **8** | → hourly value = 30 / 8 = **$3.75 / worker-hour**. |
-| `aki_case_cost_usd` | **$1,200** | Cost of one acute-kidney-injury case avoided (medical + lost time + replacement). ⚠️ The peer-reviewed Nicaragua **mill-hospital AKI treatment cost is $253.48** (Schlader 2025); $1,200 is a higher proxy for total burden, not the clinical bill. |
-| `fine_per_worker_usd` | **$1,361** | AED 5,000 (the UAE midday-ban fine per worker) in USD. **[STANDARD]** |
-| `fine_probability_per_season` | **0.03** | Expected per-season probability of a fine the tamper-evident log helps avoid. |
-| `heat_death_cost_usd` | **$150,000** | Settlement + investigation + reputational cost per heat death. **Not grounded in a Gulf-specific source** → excluded from the headline. |
-| `heat_death_per_aki_case` | **0.005** | Deaths per AKI case (severity ratio). Conservative; also drives "lives saved". |
-| `turnover_cost_per_worker_usd` / `turnover_reduction` | **$150 / 10%** | Recruitment cost and the share reduced by better conditions. Excluded from the headline. |
+| In Dubai in summer 2025, an ordinary shift put each person past published heat limits for **720 of 1,096 scheduled hours**. None of them were banned hours. | Our engine on recorded weather | The city, the summer, the shift and the kind of work |
+| Moving that shift to cooler hours fits **4.6 hours a day inside the limits instead of 2.7**. | Our engine on recorded weather | "Of 8 scheduled", and that it is a calculation, not a trial |
+| HeatGuard never plans work in banned hours. | The code, and tests that fail if it does | Nothing |
+| New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
+| Rest, shade and water can protect kidneys. At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters fell from 21% to 1% over three harvests. | [Hansson et al. 2025](https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/) | One mill, the group at highest risk, and a programme that supervisors ran on site |
+| Heat slows people down: seed-cane cutters at the same mill cut about 3% less for each extra degree of WBGT. | [Hansson et al. 2024](https://academic.oup.com/annweh/article/68/4/366/7609938) | That it is sugarcane, not construction |
 
-The **baseline AKI incidence** (`data/nicaragua_baseline.json`, default **0.10/worker-season**)
-is the single biggest lever; it is shown as a *range* (5%–20%) in the sensitivity chart, not a point.
+We read these studies through abstracts and press releases, not in full. Read the paper before you put
+a figure in a grant application or a customer's board pack.
 
-### 1.2 The impact inputs (`impact.py`) — **[DERIVED]** on real weather
+## Hours of work that fit inside the limits
 
-For a 100-worker crew over the replayed season, the engine produces:
-- `danger_hours_caught_vs_ban` — hours HeatGuard called STOP/REST that the calendar ban missed.
-- `aki_cases_averted_vs_ban` = `0.94 × baseline_cases × (danger missed by ban / total danger)`
-  — the **mechanistic** AKI model. `baseline_cases = 0.10 × crew = 10`. The 0.94 is the Nicaragua effect size. **[STANDARD × DERIVED]**
-- `productivity_worker_hours_lo/hi` = `(0.10 … 0.20) × heat-exposed worker-hours`.
-- `ban_only_safe_work_hours` — safe work the ban needlessly stopped (fraction-weighted).
+Per person, per day, averaged over one summer. Every shift is 8 hours and avoids the midday ban.
 
-**Legal precedence note:** `ban_only_safe_*` metrics are **analytic/scenario** comparisons
-(scientific assessment vs calendar baseline). They do **not** imply permission to work during
-legal ban windows. Operational behaviour is defined in [`SCOPE_GUARDRAIL.md`](SCOPE_GUARDRAIL.md).
+<!-- public-numbers:start -->
+| City, summer | Usual shift | Fits at today's times | Fits with the shift moved |
+|---|---|---:|---:|
+| Dubai, 2025 | 06:00–11:00, 15:00–18:00 | 2.7 h | 4.6 h |
+| Abu Dhabi, 2025 | 06:00–11:00, 15:00–18:00 | 2.5 h | 4.0 h |
+| Riyadh, 2024 | 06:00–11:00, 15:00–18:00 | 5.9 h | 6.8 h |
+| Doha, 2024 | 05:00–10:00, 15:30–18:30 | 3.0 h | 3.8 h |
+| Kuwait City, 2024 | 06:00–11:00, 16:00–19:00 | 4.8 h | 5.5 h |
+| Muscat, 2024 | 06:00–11:00, 15:30–18:30 | 2.8 h | 4.2 h |
+| Manama, 2024 | 06:00–11:00, 16:00–19:00 | 2.2 h | 3.1 h |
+<!-- public-numbers:end -->
 
-### 1.3 The benefit terms (`economics.business_case`)
+- **The work** is 3 hours heavy, 3 moderate and 2 light, all in the sun, by people used to the heat.
+- **"Fits"** means the work that published hourly limits allow (ACGIH), with a body-temperature check on
+  the whole shift (ISO 7933).
+- **The moved shift** may start as early as 04:00, end as late as 20:00 and split in two. Many sites
+  can't do that because of lighting, noise rules, transport or pours. The dashboard takes a site's own
+  limits.
+- **The ban** is the 2026 rule, applied to the recorded summer.
+- **The weather** is one recorded summer from Open-Meteo, which is modelled, not measured on a site. We
+  have not compared our heat estimate with a meter on a Gulf site.
 
-```
-hourly_value      = daily_value_per_worker / work_hours_per_day            = $3.75
+`scripts/public_numbers.py` writes the table. A test fails if the engine stops agreeing with it.
 
-productivity_value      = productivity_worker_hours   × hourly_value
-recovered_safe_work     = ban_only_safe_work_hours × crew × hourly_value
-aki_value               = aki_cases_averted_vs_ban  × aki_case_cost
-fines_avoided           = fine_per_worker × crew × fine_probability_per_season
+## What it costs an employer
 
-# reported SEPARATELY, EXCLUDED from the headline (avoid over-claiming):
-death_averted           = aki_cases_averted_vs_ban × heat_death_per_aki_case × heat_death_cost
-turnover                = turnover_cost_per_worker × crew × turnover_reduction
+On the Gulf coast, published limits and a full summer shift don't both fit. In Dubai even the best plan
+fits 4.6 of 8 hours. What that means depends on what a site does today:
 
-headline_benefit = productivity_value + recovered_safe_work + aki_value + fines_avoided
-program_cost     = capital ($55/worker) + recurring ($40/worker)            = $95/worker
-ROI              = headline_benefit / program_cost
-payback_days     = program_cost / (headline_benefit_lo / season_days)
-```
+- **A site that already stops for the heat gains hours.** In Dubai, 253 per person over the summer
+  (376 to 629).
+- **A site that works through the heat loses hours.** Keeping to the limits at today's times costs 720
+  hours per person. With the shift moved it costs 467.
 
-Program cost itemisation (`data/nicaragua_baseline.json`): hats/thermos/shade-share $45 +
-training $10 (capital) + electrolyte solution $15 + program staff $25 (recurring) = **$95/worker**.
+We don't know how many sites are in each group. Never show the first figure to a site in the second
+group as if it were a saving.
 
-### 1.4 Worked example — Dubai (crew 100, 138-day season)
+## What we've withdrawn
 
-| Term | Calculation | Value |
-|---|---|---|
-| Productivity (lo–hi) | 4,927.5 … 9,855.0 worker-hrs × $3.75 | **$18,478 – $36,956** |
-| Recovered safe work | 0 hrs (Dubai ban is out of season in May) × … | **$0** |
-| AKI value | 7.67 cases × $1,200 | **$9,204** |
-| Fines avoided | $1,361 × 100 × 0.03 | **$4,083** |
-| **Headline benefit** | sum of the four above | **$31,765 – $50,243** |
-| Program cost | $95 × 100 | **$9,500** |
-| **Net benefit** | headline − cost | **$22,265 – $40,743** |
-| **ROI** | 31,765 / 9,500 … 50,243 / 9,500 | **3.3× – 5.3×** |
-| **Payback** | 9,500 / (31,765 / 138) | **~41 days** |
-| *Excluded upside* | death-averted $5,752 + turnover $1,500 | *(not in headline)* |
-
-### 1.5 Worked example — Riyadh (crew 100, 107-day season)
-
-Riyadh runs **higher** because the ban is *in season*, so it also **destroys safe work** that
-HeatGuard recovers (`ban_only_safe_work_hours = 82.8`/worker → $31,050):
-
-| Term | Value |
+| Don't say | Why |
 |---|---|
-| Productivity | $29,826 – $59,651 |
-| Recovered safe work | **$31,050** |
-| AKI value | $4,296 (3.58 cases × $1,200) |
-| Fines avoided | $4,083 |
-| **Headline benefit** | **$69,255 – $99,080** |
-| Program cost | $9,500 |
-| **ROI** | **7.3× – 10.4×**, payback **~15 days** |
+| "1,900 lives saved", "100,000 kidney injuries averted", "2 lives per 5,000 workers" | Three guesses multiplied: an assumed injury rate, an effect from Nicaraguan cane cutters and an assumed death rate per injury. For 5 million workers it comes to about nine in ten of all the deaths from any cause that our own source implies in a year. |
+| "3–10× return", "pays back in six weeks" | It counted benefits and left out the hours that the signals stop. For 100 people in Dubai those hours are worth $538,000 at the model's own rate, against a claimed benefit of $28,000–44,000. |
+| "Productivity up 10–20%" | This rounds +9% and +19% at one mill, which also changed how it cut cane in those years. Nobody has measured output on a Gulf site. |
+| "94% fewer kidney injuries" | True only of the group at highest risk at one mill. Acute kidney injury there fell by more than half. |
+| "Validated against Nicaragua" | We gave the model the Nicaraguan figures and it returned them. That checks the code, not the claim. |
+| "Compliance shield", "proof for inspectors and courts" | The log shows what was advised, not what the crew did, and whoever holds it can rebuild it. We have no evidence that an authority accepts one. |
+| "Replaces the midday ban" | The ban is the law. We plan around it. See the [scope guardrail](SCOPE_GUARDRAIL.md). |
+| "AI personal risk scores" | The model learned from the output of ISO 7933, so it adds no evidence. Health data about migrant workers in their employer's hands can also be used against them. |
 
-### 1.6 Why it's conservative
-- The headline **excludes** the two most dramatic terms (death-averted, turnover).
-- Recovered work is **fraction-weighted** (credits actual productive hours, accounting for breaks).
-- The worker-day value ($30) is low for the region.
-- AKI averted scales **mechanistically** with the coverage gap, not a flat 94%.
-- The biggest assumption (baseline AKI incidence) is shown as a range.
+The old cost model is still in the code so that earlier material can be traced (`heatguard roi dubai`).
+It now prints the cost it used to leave out.
 
-### 1.7 Honest limitations
-The ROI is **[ILLUSTRATIVE]**: it depends on the tunable cost/value assumptions, the
-$1,200 AKI-cost proxy (vs the $253.48 clinical figure), and the transfer of the Nicaragua
-sugarcane effect sizes to Gulf construction. It is a credible *direction and order of
-magnitude*, not a guaranteed return.
+The same sugar mill has a published economic analysis: $1.02 back for each $1.00 on average over five
+years, after losses in the first two, and $1.60 in 2022
+([Schlader et al. 2025](https://annalsofglobalhealth.org/articles/10.5334/aogh.4753)). If someone asks
+for a return, that is the honest comparison.
 
----
+## What would let us say more
 
-## Part 2 — Every landing-page claim
+A pilot on a Gulf site that measures:
 
-### 2.1 The danger & scale (context strip)
+1. Heat on site with a WBGT meter, against our estimate for the same hours.
+2. Hours worked and output per hour, before and after the shift moves.
+3. Whether the crew took the rest that was planned.
+4. Sick calls, clinic visits and stopped work, with new arrivals counted separately.
 
-| Claim | Source | Tag |
-|---|---|---|
-| **24,000,000** migrant workers in the Arab States | ILO Global Estimates on Migrant Workers (2021, ref. 2019) | **[CONTEXT]** |
-| **41.4%** — highest migrant-worker share of any region | same ILO source | **[CONTEXT]** |
-| **~50 °C** Gulf summers | station records (reanalysis ~46–47 °C) | **[CONTEXT]** |
-| **~10,000** migrant deaths/year, >50% uncertified | FairSquare / Vital Signs (all-cause; heat a hidden contributor) | **[CONTEXT]** |
-| **1 of 19** worker-heat studies from the Gulf | 2025 systematic review (a near-total evidence void) | **[CONTEXT]** |
-| The calendar ban (Saudi 12:00–15:00, 15 Jun–15 Sep) misses May/Sep heat, humid mornings, newcomers | GCC regulations + HRW reporting | **[STANDARD]** |
+Until something has been measured, we don't claim it.
 
-> The "~10,000" is **all-cause** migrant deaths, *not* heat deaths specifically — stated as such. Heat-attributable mortality is genuinely unknown because deaths are largely uncertified.
-
-### 2.2 Impact — per 100-worker crew, one Dubai season
-
-| Claim | How it's computed | Tag |
-|---|---|---|
-| **1,237** danger-hours the ban missed | engine, real Open-Meteo Dubai season; hours HeatGuard protected that the ban didn't cover | **[DERIVED]** |
-| **7.7** AKI cases averted vs ban | `0.94 × 10 baseline × (danger missed / total danger)` | **[STANDARD × DERIVED]** |
-| **3.3–5.3×** ROI · **~41-day** payback | Part 1.4 | **[ILLUSTRATIVE]** |
-| **~$95/worker** | program cost itemisation (§1.3) | **[ILLUSTRATIVE]** |
-| productivity **+10–20%** | Nicaragua effect-size band applied to heat-exposed work | **[STANDARD]** |
-
-### 2.3 Impact at scale (`scale.py`)
-
-Scaling reduces the per-crew result to **per worker**, then multiplies by the workforce:
-- `lives_saved = (aki_averted_vs_ban / crew) × heat_death_per_aki_case × workforce`
-- `aki_cases_averted = (aki_averted_vs_ban / crew) × workforce`
-- value = `(headline_benefit / crew) × workforce`
-
-| Claim (Dubai season) | Workforce | Tag |
-|---|---|---|
-| ~38 lives · 7,670 AKI averted · $32–50M value | 100,000 (megaproject) | **[ILLUSTRATIVE]** |
-| ~1,900 lives · ~383,500 AKI averted · $1.6–2.5B value | 5,000,000 (regional slice) | **[ILLUSTRATIVE]** |
-
-> "Lives saved" is the most assumption-laden number: it is AKI-cases-averted × a 0.005
-> death-per-AKI severity ratio. It is labelled *illustrative/conservative* everywhere it appears.
-
-### 2.4 Credibility claims
-
-| Claim | Basis | Tag |
-|---|---|---|
-| Reproduces **AKI −94%, productivity +10–20%** (La Isla / Adelante, Nicaragua) | `heatguard backtest` asserts the model reproduces the documented outcome; the "94%" is a highest-risk-subgroup (burned cane cutters) figure | **[STANDARD]** |
-| Built on **ISO 7243, ISO 7933, ACGIH, NIOSH**; WBGT via the validated **Liljegren** model | implemented in code; see README §4 | **[STANDARD]** |
-| **79 tests + green CI** | `pytest` + GitHub Actions | **[DERIVED]** |
-| "A prototype, not certified safety equipment" | disclaimer | — |
-
----
-
-## Reproduce everything
+## Check it yourself
 
 ```bash
-heatguard roi dubai      # full benefit breakdown + ROI + payback
-heatguard roi riyadh
-heatguard backtest       # the 94% / 10–20% reproduction
-heatguard demo dubai     # the 1,237 danger-hours, gap, AKI
-curl 'localhost:8011/scale/dubai?workforce=5000000'   # the scale / lives-saved projection
+python scripts/public_numbers.py     # the hours table
+heatguard roi dubai                  # the withdrawn cost model, with the missing cost
+pytest tests/test_public_numbers.py  # the published figures still match the engine
 ```
-
-See `datasets.md` for the full source list and the provenance caveats on each assumption.

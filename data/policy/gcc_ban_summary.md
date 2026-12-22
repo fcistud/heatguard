@@ -17,10 +17,10 @@ Summary of calendar-based midday work bans across Gulf Cooperation Council state
 2. **Fixed clock window** — Humid mornings and evenings outside the ban can exceed safe WBGT while work is permitted.
 3. **No acclimatization** — New arrivals receive the same calendar protection as 10-year veterans.
 4. **Direct-sun framing** — Shaded high-humidity work is largely unaddressed.
-5. **Over-restriction** — Safe workable hours inside the ban window are still prohibited.
+5. **Fixed cost** — Some banned hours are inside published heat limits. They stay prohibited; HeatGuard counts them for analysis only.
 
 ## HeatGuard comparison
 
-HeatGuard replaces the calendar with **hourly WBGT** (ISO 7243 work-rest cycles), **worker acclimatization** (NIOSH ramp), and a **tamper-evident compliance log**. The demo quantifies *gap hours* — dangerous conditions HeatGuard flags that the calendar ban misses.
+HeatGuard works inside the ban and adds what the calendar leaves out: **hourly WBGT** (ISO 7243 work-rest cycles), **worker acclimatization** (NIOSH ramp), and a **tamper-evident log** of the advice given. It never permits work in banned hours. The demo counts *gap hours*: dangerous conditions outside the ban.
 
 **Source:** Published GCC occupational health regulations; see per-country notes in sibling files in this directory.

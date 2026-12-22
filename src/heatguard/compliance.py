@@ -1,14 +1,15 @@
-"""Tamper-evident protection record — worker-protective first, compliance shield second.
+"""Tamper-evident record of the advice given each hour.
 
-An append-only, SHA-256 hash-chained record of every WBGT reading, work-rest
-call, drink prompt, water-availability attestation, and STOP. Any later edit or
-deletion breaks the chain, so the export is cryptographically verifiable proof
-that conditions were monitored and breaks/water were provided.
+An append-only, SHA-256 hash-chained record of every WBGT value, work-rest call,
+drink prompt, water-availability attestation, and STOP. A later edit or deletion
+breaks the chain.
 
-It is **dual-purpose**: it gives the *worker* an immutable record that they were
-protected (their own heat-safety history, usable in a health or grievance claim),
-and the *employer* a defence against heat-safety fines (e.g. AED 5,000/worker in
-the UAE) and liability.
+Two limits, which anything written about it must respect:
+
+- It records what was **advised**, not what the crew did. It is not proof that breaks
+  were taken or water was provided, and it is no defence against a fine.
+- Whoever holds the log can rebuild the whole chain. It only shows that nothing changed
+  if the head hash was given to someone else (a worker representative, a client) at the time.
 
 **Privacy by design** (see ``ComplianceLog.summary()['privacy']``): the log records
 site CONDITIONS and protective ACTIONS, not individual surveillance — no location

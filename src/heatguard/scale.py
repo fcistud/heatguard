@@ -1,10 +1,9 @@
-"""Project the per-crew impact to a workforce — the 'danger & scale / lives saved' story.
+"""The June 2026 hackathon projection of one crew to a workforce. Do not quote it.
 
-Turns HeatGuard's per-crew season impact into workforce-scale figures (danger-hours
-protected, AKI cases averted, lives saved, productivity, value) for a landing page,
-a pitch deck, or a dashboard panel. The scale *context* numbers are grounded (sources
-in datasets.md); the projection multipliers come from the same effect sizes the impact
-model uses, so the big numbers trace back to the per-crew result.
+``lives_saved`` multiplies a kidney-injury rate assumed for Gulf crews by an effect size from
+Nicaraguan sugarcane and by an assumed death rate per injury. None of the three has been
+measured on a Gulf site, so the product of them is not an estimate of anything. It is kept
+so that earlier material can be traced. See docs/ROI_AND_CLAIMS.md.
 """
 from __future__ import annotations
 
@@ -92,7 +91,7 @@ def project(
             "lives_saved_model": "AKI cases averted x heat-death-per-AKI severity ratio "
                                  f"({econ.heat_death_per_aki_case})",
             "value": "conservative headline benefit (productivity + recovered safe work + AKI + fines)",
-            "note": "Illustrative; the effect sizes transfer from Nicaragua sugarcane to Gulf "
-                    "construction with uncertainty (see datasets.md).",
+            "note": "Withdrawn from public use: three assumed rates multiplied together. "
+                    "See docs/ROI_AND_CLAIMS.md.",
         },
     )

@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from heatguard import service
-from heatguard.types import MetabolicCategory, Signal
+from heatguard.types import MetabolicCategory
 
 SIGNAL_COLOR = {
     "WORK": "#16a34a",
@@ -31,11 +31,6 @@ def get_demo(site_key: str, crew: int) -> dict:
 @st.cache_data(show_spinner=False)
 def get_timeline(site_key: str, day: str, intensity: str, newcomer_days: int) -> dict:
     return service.timeline_for_day(site_key, date.fromisoformat(day), intensity, newcomer_days)
-
-
-@st.cache_data(show_spinner=False)
-def get_backtest() -> dict:
-    return service.backtest()
 
 
 def signal_badge(sig: str) -> str:
@@ -142,53 +137,20 @@ with right:
             st.warning(f"The signal changes from {adv['signal']} to {a2['signal']} with the measured value.")
 
 # ---- impact ----------------------------------------------------------------
-st.subheader(f"Season impact — {demo['site']['name']}, crew {crew}")
+st.subheader(f"The season against the calendar ban: {demo['site']['name']}")
 imp = demo["impact"]
-m = st.columns(4)
-m[0].metric("Danger hours the ban MISSED", f"{imp['danger_hours_caught_vs_ban']:,}",
-            help=f"Ban covered only {imp['ban_coverage_pct']:.0f}% of dangerous hours")
-m[1].metric("Hours ban needlessly stopped safe work", f"{imp['ban_only_safe_hours']:,}")
-m[2].metric("AKI cases averted vs ban", f"{imp['aki_cases_averted_vs_ban']:.1f}",
-            help=f"of {imp['aki_cases_baseline']:.0f} baseline; HeatGuard averts {imp['aki_cases_averted_heatguard']:.1f}")
-m[3].metric("Cost per worker", f"${imp['cost_per_worker_usd']:.0f}", help="mostly one-time capital")
-st.caption(f"Productivity maintained/raised **{int(imp['productivity_gain_lo']*100)}–{int(imp['productivity_gain_hi']*100)}%** "
-           f"(~{imp['productivity_worker_hours_lo']:,.0f}–{imp['productivity_worker_hours_hi']:,.0f} worker-hours). "
-           f"Mechanistic AKI model: reduction × baseline × (1 − ban_coverage).")
-
-bt = get_backtest()
-st.success(f"✅ Validity backbone — back-test reproduces the Nicaragua (La Isla / Adelante) outcomes: "
-           f"AKI reduction {bt['reproduced_aki_reduction']:.0%} (expected {bt['expected_aki_reduction']:.0%}), "
-           f"productivity band {bt['productivity_band']}. Passed: {bt['passed']}.")
-
-# ---- business case ---------------------------------------------------------
-st.subheader("Business case — why a contractor says yes")
-eco = demo["economics"]
-e = st.columns(4)
-e[0].metric("ROI (headline)", f"{eco['roi_multiple_lo']:.1f}×–{eco['roi_multiple_hi']:.1f}×",
-            help="Conservative subset: productivity + recovered safe work + AKI + fines avoided")
-e[1].metric("Payback", f"~{eco['payback_days']:.0f} days")
-e[2].metric("Program cost", f"${eco['program_cost_usd']:,.0f}")
-e[3].metric("Net benefit", f"${eco['net_benefit_lo']:,.0f}–${eco['net_benefit_hi']:,.0f}")
-bcol, scol = st.columns(2)
-with bcol:
-    bd = pd.DataFrame({
-        "Benefit": ["Productivity", "Recovered safe work", "AKI averted", "Fines avoided"],
-        "USD": [eco["productivity_value_lo"], eco["recovered_safe_work_value"], eco["aki_value"], eco["fines_avoided_value"]],
-    }).set_index("Benefit")
-    st.bar_chart(bd, height=240)
-    st.caption(f"Additional upside **excluded** from the headline: ${eco['death_averted_value']:,.0f} death-risk "
-               f"averted + ${eco['turnover_value']:,.0f} turnover. _{eco['assumptions']['note']}_")
-with scol:
-    sens = pd.DataFrame(demo["sensitivity"])
-    sens["Baseline AKI incidence %"] = sens["baseline_aki_incidence"] * 100
-    st.line_chart(sens.set_index("Baseline AKI incidence %")[["aki_cases_averted_vs_ban"]], height=240)
-    st.caption("AKI cases averted vs the ban across the (uncertain) baseline-incidence assumption — "
-               "shown as a range, not a point. Default 10%.")
+m = st.columns(3)
+m[0].metric("Danger hours the ban missed", f"{imp['danger_hours_caught_vs_ban']:,}",
+            help=f"The fixed ban covered {imp['ban_coverage_pct']:.0f}% of the hours past limits")
+m[1].metric("Work hours per person, ban only", f"{imp['calendar_work_hours_per_worker']:,.0f}")
+m[2].metric("Work hours per person, every hour past limits stopped",
+            f"{imp['heatguard_work_hours_per_worker']:,.0f}")
+st.caption("Stopping whenever it is too hot protects people and costs most of the working day. "
+           "The shift plan in the main dashboard moves the work to cooler hours instead.")
 
 # ---- compliance ------------------------------------------------------------
 st.subheader("Worker protection record")
-st.caption("Tamper-evident proof of protection — for the **worker** (their own heat-safety history) "
-           "and the **employer** (a fines/liability shield).")
+st.caption("A tamper-evident record of what was advised each hour. It shows the advice, not what the crew did.")
 comp = demo["compliance"]["summary"]
 cc = st.columns(3)
 cc[0].metric("Records", comp["records"])

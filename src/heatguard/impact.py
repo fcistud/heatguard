@@ -1,5 +1,9 @@
-"""Health & productivity impact, grounded in the La Isla / Adelante (Nicaragua)
-effect sizes (AKI -94%, productivity +10-20%).
+"""Hours past the limits against the calendar ban, and the June 2026 health model.
+
+The hour counts are measured on recorded weather and can be quoted with their baseline. The
+kidney-injury and productivity figures cannot: they apply results from one Nicaraguan sugar
+mill (La Isla / Adelante: -94% in its highest-risk group, output +10-20%) to Gulf crews, where
+nobody has measured either. See docs/ROI_AND_CLAIMS.md.
 
 The AKI estimate is **mechanistic**, not a flat multiplier: HeatGuard delivers
 water-rest-shade during *every* dangerous hour, while the calendar ban only
@@ -130,7 +134,8 @@ def estimate_impact(
     aki_averted_hg = effects.aki_reduction * aki_baseline if has_danger else 0.0
     aki_averted_vs_ban = effects.aki_reduction * aki_baseline * danger_missed_fraction
 
-    hg_work = sum(a.cycle.work_fraction for a, _ in hourly)
+    # The ban always holds, so banned time inside the limits is not work anyone can do.
+    hg_work = sum(a.cycle.work_fraction * (1.0 - float(banned)) for a, banned in hourly)
     cal_work = sum(1.0 - float(banned) for _, banned in hourly)
 
     heat_exposed_worker_hours = hg_work * crew_size
@@ -168,7 +173,7 @@ def estimate_impact(
             "productivity_band": [effects.productivity_gain_lo, effects.productivity_gain_hi],
             "danger_hour_def": "HeatGuard signal is STOP or REST_IN_SHADE",
             "aki_model": "mechanistic: reduction * baseline * (1 - ban_coverage)",
-            "source": "La Isla / Adelante (Nicaragua), 2024 ILO report; effect sizes transfer with uncertainty",
+            "source": "La Isla / Adelante, one Nicaraguan sugar mill. Not measured on Gulf crews.",
         },
     )
 
@@ -199,7 +204,9 @@ def sensitivity(
 
 
 def backtest_nicaragua(effects: EffectSizes | None = None, tol: float = 1e-6) -> dict:
-    """Reproduce the documented Nicaragua outcomes from the wired model.
+    """Check that the model returns the Nicaragua effect sizes it was given.
+
+    This guards the wiring. It does not validate the model: the inputs are the outputs.
 
     Nicaragua had no calendar ban (coverage = 0), so the intervention should
     avert ~94% of baseline AKI and deliver a 10-20% productivity band. Returns a

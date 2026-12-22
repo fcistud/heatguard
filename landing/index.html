@@ -3,963 +3,396 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link rel="icon" type="image/svg+xml" href="favicon.svg" />
-<title>HeatGuard — Adaptive heat-safety scheduling for outdoor crews</title>
-<meta name="description" content="HeatGuard replaces the Gulf's blunt midday work ban with a condition-responsive, WBGT-driven, standards-based work-rest-hydration scheduler. Provable lives saved, kidney injuries averted, and positive ROI." />
-<meta property="og:title" content="HeatGuard — Adaptive heat-safety scheduling" />
-<meta property="og:description" content="A condition-responsive, provable replacement for the Gulf's blunt midday work ban." />
+<title>HeatGuard: plan the shift around the heat</title>
+<meta name="description" content="HeatGuard moves outdoor work to the cooler hours, puts the hard jobs first and tells the crew when to rest. It keeps to the midday work bans in all six Gulf states." />
+<meta property="og:title" content="HeatGuard: plan the shift around the heat" />
+<meta property="og:description" content="Shift planning for outdoor crews in the Gulf. It keeps to the midday ban, and needs no wearables." />
 <meta property="og:type" content="website" />
+<!-- Set this to an address you read. The "Talk to us" links stay hidden until you do. -->
+<meta name="contact" content="" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    /* Base — deep slate / charcoal (DARK is the default theme) */
-    --bg:        #0b1016;
-    --bg-2:      #0f1620;
-    --panel:     #141d29;
-    --panel-2:   #18222f;
-    --border:    #25323f;
-    --ink:       #eef3f8;
-    --ink-soft:  #aebccb;
-    --ink-dim:   #7d8da0;
-
-    /* Theme-dependent surfaces (formerly hard-coded dark values) */
-    --nav-bg:        rgba(11,16,22,.78);
-    --strip-bg:      linear-gradient(180deg, #1a0b06, #120a0a);
-    --danger-bg:     linear-gradient(180deg, var(--bg), #130b0b 70%, var(--bg));
-    --hstat-bg:      linear-gradient(160deg, var(--panel), #1a131a);
-    --hstat-lives:   linear-gradient(160deg, #1d0f12, #160d10);
-    --hstat-aki:     linear-gradient(160deg, #1a130c, #15110b);
-    --stack-bg:      rgba(66,133,244,.12);
-    --stack-border:  rgba(66,133,244,.3);
-    --stack-ink:     #9cc0ff;
-    --on-accent:     #fff;          /* text that sits on orange/red accents */
-    --lives-ink:     #ff6b6b;       /* "lives saved" figure tint */
-
-    /* Hero / section gradients (overridable per theme) */
-    --hero-bg:
-      radial-gradient(1100px 520px at 78% -8%, rgba(255,90,31,.30), transparent 60%),
-      radial-gradient(900px 480px at 8% 8%, rgba(220,38,38,.18), transparent 58%),
-      linear-gradient(180deg, var(--bg-2), var(--bg));
-    --impact-bg: radial-gradient(900px 500px at 50% -10%, rgba(255,90,31,.16), transparent 60%), var(--bg-2);
-    --final-bg:  radial-gradient(700px 400px at 50% 0%, rgba(255,90,31,.25), transparent 65%), var(--bg-2);
-
-    /* Heat accents — IDENTICAL in both themes */
-    --heat-red:    #dc2626;
-    --heat-orange: #ff7a18;
-    --heat-amber:  #f59e0b;
-    --heat-glow:   #ff5a1f;
-
-    /* Deck palette nods */
-    --blue: #4285F4;
-    --orange: #FFAB40;
-    --teal: #0097A7;
-
-    /* Signal colors — IDENTICAL in both themes */
-    --sig-work:  #16a34a;
-    --sig-rest:  #f59e0b;
-    --sig-drink: #0ea5e9;
-    --sig-stop:  #dc2626;
-
-    --maxw: 1140px;
-    --radius: 16px;
-    --shadow: 0 24px 60px -20px rgba(0,0,0,.6);
-  }
-
-  /* ---------- Light theme overrides ---------- */
-  :root[data-theme="light"] {
-    --bg:        #ffffff;
-    --bg-2:      #f8fafc;
-    --panel:     #ffffff;
-    --panel-2:   #f1f5f9;
-    --border:    #e2e8f0;
-    --ink:       #0f172a;
-    --ink-soft:  #475569;
-    --ink-dim:   #64748b;
-
-    --nav-bg:        rgba(255,255,255,.82);
-    --strip-bg:      linear-gradient(180deg, #fff4ec, #fdeee6);
-    --danger-bg:     linear-gradient(180deg, var(--bg), #fdf2f2 70%, var(--bg));
-    --hstat-bg:      linear-gradient(160deg, #ffffff, #f6f1f5);
-    --hstat-lives:   linear-gradient(160deg, #fff5f5, #fdecee);
-    --hstat-aki:     linear-gradient(160deg, #fff8ef, #fdf2e0);
-    --stack-bg:      rgba(66,133,244,.10);
-    --stack-border:  rgba(66,133,244,.28);
-    --stack-ink:     #1d4ed8;
-    --lives-ink:     #dc2626;
-
-    --hero-bg:
-      radial-gradient(1100px 520px at 78% -8%, rgba(255,90,31,.16), transparent 60%),
-      radial-gradient(900px 480px at 8% 8%, rgba(220,38,38,.10), transparent 58%),
-      linear-gradient(180deg, var(--bg-2), var(--bg));
-    --impact-bg: radial-gradient(900px 500px at 50% -10%, rgba(255,90,31,.10), transparent 60%), var(--bg-2);
-    --final-bg:  radial-gradient(700px 400px at 50% 0%, rgba(255,90,31,.14), transparent 65%), var(--bg-2);
-
-    --shadow: 0 24px 60px -24px rgba(15,23,42,.18);
-  }
-
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
-  }
-  h1, h2, h3, .display { font-family: "Space Grotesk", "Inter", system-ui, sans-serif; }
-  a { color: inherit; }
-  img { max-width: 100%; display: block; }
-
-  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
-  .eyebrow {
-    text-transform: uppercase;
-    letter-spacing: .18em;
-    font-size: .72rem;
-    font-weight: 700;
-    color: var(--heat-amber);
-    margin: 0 0 14px;
-  }
-  .section-title {
-    font-size: clamp(1.7rem, 3.4vw, 2.6rem);
-    line-height: 1.15;
-    margin: 0 0 16px;
-    font-weight: 700;
-    letter-spacing: -.01em;
-  }
-  .lede { font-size: 1.12rem; color: var(--ink-soft); max-width: 70ch; }
-
-  section { padding: 86px 0; position: relative; }
-  .divider { border: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent); margin: 0; }
-
-  /* ---------- Top nav ---------- */
-  header.nav {
-    position: sticky; top: 0; z-index: 50;
-    background: var(--nav-bg);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-  }
-  .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-family: "Space Grotesk", sans-serif; font-size: 1.15rem; }
-  .brand .logo {
-    width: 34px; height: 34px; border-radius: 9px;
-    background: radial-gradient(circle at 32% 28%, #ffd27a, var(--heat-orange) 45%, var(--heat-red) 92%);
-    box-shadow: 0 0 22px -2px var(--heat-glow);
-    display: grid; place-items: center; font-size: 1.05rem;
-  }
-  .brand b { color: var(--heat-orange); }
-  .nav-links { display: flex; align-items: center; gap: 26px; font-size: .92rem; font-weight: 500; }
-  .nav-links a { color: var(--ink-soft); text-decoration: none; transition: color .2s; }
-  .nav-links a:hover { color: var(--ink); }
-  .nav-cta {
-    background: var(--heat-orange); color: #1a0d00 !important; font-weight: 700;
-    padding: 9px 16px; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,122,24,.35);
-  }
-  @media (max-width: 760px) { .nav-links a:not(.nav-cta) { display: none; } }
-
-  /* Theme toggle button */
-  .theme-toggle {
-    display: grid; place-items: center;
-    width: 38px; height: 38px; padding: 0;
-    border-radius: 10px; cursor: pointer;
-    background: var(--panel); color: var(--ink-soft);
-    border: 1px solid var(--border);
-    transition: color .2s, border-color .2s, background .2s;
-    flex: 0 0 auto;
-  }
-  .theme-toggle:hover { color: var(--ink); border-color: var(--heat-orange); }
-  .theme-toggle:focus-visible { outline: 2px solid var(--heat-orange); outline-offset: 2px; }
-  .theme-toggle svg { width: 18px; height: 18px; display: block; }
-  /* Show the icon for the theme you'd switch TO */
-  .theme-toggle .icon-sun  { display: none; }
-  .theme-toggle .icon-moon { display: block; }
-  :root[data-theme="light"] .theme-toggle .icon-sun  { display: block; }
-  :root[data-theme="light"] .theme-toggle .icon-moon { display: none; }
-
-  /* ---------- Hero ---------- */
-  .hero {
-    position: relative;
-    padding: 96px 0 70px;
-    overflow: hidden;
-    background: var(--hero-bg);
-  }
-  .heat-haze {
-    position: absolute; inset: 0; pointer-events: none; opacity: .5;
-    background: repeating-linear-gradient(115deg, rgba(255,171,64,.05) 0 2px, transparent 2px 22px);
-    mask-image: radial-gradient(60% 70% at 70% 0%, #000, transparent 75%);
-  }
-  .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 52px; align-items: center; }
-  @media (max-width: 920px) { .hero-grid { grid-template-columns: 1fr; gap: 36px; } }
-
-  .hero h1 {
-    font-size: clamp(2.5rem, 6vw, 4.3rem);
-    line-height: 1.02; letter-spacing: -.02em; margin: 14px 0 18px; font-weight: 700;
-  }
-  .hero h1 .grad {
-    background: linear-gradient(100deg, #ffd27a, var(--heat-orange) 42%, var(--heat-red));
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .hero p.tag { font-size: 1.18rem; color: var(--ink-soft); max-width: 56ch; margin: 0 0 30px; }
-  .hero-badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 30px; }
-  .pill {
-    font-size: .76rem; font-weight: 600; letter-spacing: .02em;
-    padding: 6px 12px; border-radius: 999px;
-    border: 1px solid var(--border); background: var(--panel); color: var(--ink-soft);
-  }
-  .pill .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-
-  .cta-row { display: flex; flex-wrap: wrap; gap: 14px; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 9px;
-    padding: 14px 24px; border-radius: 12px; font-weight: 700; font-size: 1rem;
-    text-decoration: none; transition: transform .15s ease, box-shadow .2s ease; cursor: pointer;
-  }
-  .btn:hover { transform: translateY(-2px); }
-  .btn-primary {
-    background: linear-gradient(100deg, var(--heat-orange), var(--heat-red));
-    color: #fff; box-shadow: 0 14px 34px -10px rgba(255,90,31,.65);
-  }
-  .btn-ghost { background: var(--panel); color: var(--ink); border: 1px solid var(--border); }
-  .btn-ghost:hover { border-color: var(--heat-orange); }
-
-  /* Signal demo card in hero */
-  .signal-demo {
-    background: linear-gradient(180deg, var(--panel), var(--panel-2));
-    border: 1px solid var(--border); border-radius: var(--radius);
-    box-shadow: var(--shadow); padding: 22px; position: relative;
-  }
-  .signal-demo .sd-head { display: flex; justify-content: space-between; align-items: center; color: var(--ink-dim); font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; margin-bottom: 16px; }
-  .signal-big {
-    border-radius: 12px; padding: 22px 22px 18px; color: #fff;
-    background: linear-gradient(135deg, var(--sig-work), #0f7a37);
-    transition: background .6s ease;
-  }
-  .signal-big.work  { background: linear-gradient(135deg, #1fae5a, #0f7a37); }
-  .signal-big.rest  { background: linear-gradient(135deg, #fbb236, #c9760a); }
-  .signal-big.drink { background: linear-gradient(135deg, #29b6f6, #0277bd); }
-  .signal-big.stop  { background: linear-gradient(135deg, #ef4444, #991b1b); }
-  .signal-big .lbl { font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; opacity: .85; font-weight: 700; }
-  .signal-big .word { font-family: "Space Grotesk", sans-serif; font-size: 2.6rem; font-weight: 700; line-height: 1; margin: 6px 0 14px; }
-  .signal-big .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .signal-big .cell { background: rgba(255,255,255,.16); border-radius: 8px; padding: 8px 10px; }
-  .signal-big .cell small { display: block; font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
-  .signal-big .cell span { font-weight: 700; font-size: .95rem; }
-  .sd-foot { display: flex; gap: 7px; margin-top: 14px; flex-wrap: wrap; }
-  .sd-chip { font-size: .68rem; font-weight: 700; letter-spacing: .04em; padding: 5px 9px; border-radius: 7px; color: #06121d; }
-  .sd-chip.work  { background: var(--sig-work); color: #eafff1; }
-  .sd-chip.rest  { background: var(--sig-rest); color: #2b1a00; }
-  .sd-chip.drink { background: var(--sig-drink); color: #04222e; }
-  .sd-chip.stop  { background: var(--sig-stop); color: #fff; }
-
-  /* ---------- Marquee stat strip ---------- */
-  .strip {
-    background: var(--strip-bg);
-    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
-    padding: 30px 0;
-  }
-  .strip-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; text-align: center; }
-  @media (max-width: 760px) { .strip-grid { grid-template-columns: 1fr 1fr; gap: 28px 16px; } }
-  .strip .num { font-family: "Space Grotesk", sans-serif; font-size: clamp(1.7rem, 4vw, 2.5rem); font-weight: 700; color: var(--heat-orange); line-height: 1; }
-  .strip .num.red { color: var(--heat-red); }
-  .strip .lab { font-size: .82rem; color: var(--ink-soft); margin-top: 8px; }
-
-  /* ---------- Danger section ---------- */
-  .danger { background: var(--danger-bg); }
-  .danger-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px; }
-  @media (max-width: 900px) { .danger-cards { grid-template-columns: 1fr; } }
-  .dcard {
-    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 26px; position: relative; overflow: hidden;
-  }
-  .dcard::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--heat-red); }
-  .dcard .big { font-family: "Space Grotesk", sans-serif; font-size: 2.4rem; font-weight: 700; color: var(--ink); line-height: 1; }
-  .dcard .unit { color: var(--heat-amber); font-size: 1.1rem; font-weight: 600; }
-  .dcard h3 { margin: 8px 0 8px; font-size: 1.04rem; }
-  .dcard p { margin: 0; color: var(--ink-soft); font-size: .94rem; }
-
-  /* Ban-fails callout */
-  .ban-fail {
-    margin-top: 42px;
-    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
-    border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
-  }
-  @media (max-width: 760px) { .ban-fail { grid-template-columns: 1fr; } }
-  .ban-fail > div { padding: 26px 28px; }
-  .ban-fail .miss { background: linear-gradient(180deg, rgba(220,38,38,.12), transparent); border-right: 1px solid var(--border); }
-  .ban-fail .over { background: linear-gradient(180deg, rgba(245,158,11,.10), transparent); }
-  @media (max-width: 760px) { .ban-fail .miss { border-right: 0; border-bottom: 1px solid var(--border); } }
-  .ban-fail h4 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; gap: 9px; }
-  .ban-fail h4 .tagx { font-size: .62rem; padding: 3px 8px; border-radius: 6px; font-weight: 800; letter-spacing: .05em; }
-  .tag-miss { background: var(--heat-red); color: #fff; }
-  .tag-over { background: var(--heat-amber); color: #2b1a00; }
-  .ban-fail ul { margin: 0; padding-left: 20px; color: var(--ink-soft); font-size: .94rem; }
-  .ban-fail li { margin-bottom: 7px; }
-
-  /* ---------- Solution ---------- */
-  .sol-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 42px; }
-  @media (max-width: 900px) { .sol-grid { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 540px) { .sol-grid { grid-template-columns: 1fr; } }
-  .scard { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
-  .scard .ic { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; font-size: 1.3rem; margin-bottom: 14px; background: rgba(255,122,24,.13); border: 1px solid rgba(255,122,24,.3); }
-  .scard h3 { margin: 0 0 7px; font-size: 1.06rem; }
-  .scard p { margin: 0; color: var(--ink-soft); font-size: .92rem; }
-  .scard .step-n { font-size: .7rem; font-weight: 800; letter-spacing: .14em; color: var(--heat-amber); text-transform: uppercase; }
-
-  /* ---------- Screenshot showcase ---------- */
-  .shot {
-    margin-top: 40px; border-radius: var(--radius); overflow: hidden;
-    border: 1px solid var(--border); box-shadow: var(--shadow);
-    background: var(--panel);
-  }
-  .shot img { width: 100%; }
-  .shot .cap { padding: 14px 20px; font-size: .88rem; color: var(--ink-soft); border-top: 1px solid var(--border); background: var(--panel-2); }
-  .shot .cap b { color: var(--ink); }
-  .shot-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
-  @media (max-width: 820px) { .shot-2 { grid-template-columns: 1fr; } }
-  .shot-2 .shot { margin-top: 0; }
-
-  /* ---------- Impact (the emotional centerpiece) ---------- */
-  .impact { background: var(--impact-bg); }
-  .hero-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 44px; }
-  @media (max-width: 760px) { .hero-stats { grid-template-columns: 1fr; } }
-  .hstat {
-    border-radius: 20px; padding: 38px 34px; position: relative; overflow: hidden;
-    border: 1px solid var(--border);
-    background: var(--hstat-bg);
-  }
-  .hstat.lives { background: var(--hstat-lives); border-color: rgba(220,38,38,.4); }
-  .hstat.aki   { background: var(--hstat-aki); border-color: rgba(245,158,11,.4); }
-  .hstat .glow { position: absolute; width: 220px; height: 220px; border-radius: 50%; filter: blur(70px); opacity: .5; right: -40px; top: -60px; }
-  .hstat.lives .glow { background: var(--heat-red); }
-  .hstat.aki .glow { background: var(--heat-amber); }
-  .hstat .k { position: relative; font-size: .76rem; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; color: var(--ink-soft); }
-  .hstat .v { position: relative; font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(3.2rem, 8vw, 5rem); line-height: .95; margin: 8px 0 6px; }
-  .hstat.lives .v { color: var(--lives-ink); }
-  .hstat.aki .v { color: var(--heat-amber); }
-  .hstat .sub { position: relative; color: var(--ink-soft); font-size: .98rem; }
-
-  .scale-tabs { display: flex; gap: 8px; margin: 40px 0 22px; flex-wrap: wrap; }
-  .scale-tab {
-    border: 1px solid var(--border); background: var(--panel); color: var(--ink-soft);
-    padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: .9rem; cursor: pointer;
-    transition: all .18s ease; font-family: inherit;
-  }
-  .scale-tab[aria-selected="true"] { background: linear-gradient(100deg, var(--heat-orange), var(--heat-red)); color: #fff; border-color: transparent; }
-  .scale-tab:hover { color: var(--ink); }
-
-  .scale-panel { display: none; }
-  .scale-panel.active { display: block; }
-  .scale-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-  @media (max-width: 820px) { .scale-grid { grid-template-columns: 1fr 1fr; } }
-  .mini {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
-  }
-  .mini .mv { font-family: "Space Grotesk", sans-serif; font-size: 1.9rem; font-weight: 700; line-height: 1; }
-  .mini.lives .mv { color: var(--lives-ink); }
-  .mini.aki .mv { color: var(--heat-amber); }
-  .mini.hrs .mv { color: var(--heat-orange); }
-  .mini.val .mv { color: var(--teal); }
-  .mini .ml { color: var(--ink-soft); font-size: .82rem; margin-top: 7px; }
-
-  .crew100 { margin-top: 40px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 30px; }
-  .crew100 h3 { margin: 0 0 4px; font-size: 1.25rem; }
-  .crew100 .sub { color: var(--ink-soft); font-size: .9rem; margin-bottom: 22px; }
-  .crew-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
-  @media (max-width: 820px) { .crew-grid { grid-template-columns: 1fr 1fr; } }
-  .cg { text-align: left; }
-  .cg .v { font-family: "Space Grotesk", sans-serif; font-size: 1.7rem; font-weight: 700; color: var(--heat-orange); }
-  .cg .l { color: var(--ink-soft); font-size: .8rem; margin-top: 4px; }
-
-  .illus-note { font-size: .8rem; color: var(--ink-dim); margin-top: 18px; font-style: italic; }
-
-  /* ---------- ROI ---------- */
-  .roi-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
-  @media (max-width: 880px) { .roi-grid { grid-template-columns: 1fr; } }
-  .roi-num { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(3rem, 9vw, 5.4rem); line-height: .9; background: linear-gradient(100deg, var(--heat-amber), var(--heat-orange), var(--heat-red)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .roi-bullets { list-style: none; padding: 0; margin: 24px 0 0; }
-  .roi-bullets li { display: flex; gap: 12px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--border); }
-  .roi-bullets li:last-child { border-bottom: 0; }
-  .roi-bullets .b { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 1.25rem; color: var(--heat-orange); min-width: 110px; }
-  .roi-bullets .t { color: var(--ink-soft); }
-
-  /* ---------- Credibility ---------- */
-  .cred-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px; }
-  @media (max-width: 900px) { .cred-grid { grid-template-columns: 1fr; } }
-  .ccard { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
-  .ccard h3 { margin: 0 0 10px; font-size: 1.05rem; display: flex; align-items: center; gap: 9px; }
-  .ccard p { margin: 0; color: var(--ink-soft); font-size: .92rem; }
-  .ccard .chk { color: var(--sig-work); }
-  .std-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
-  .std { font-size: .8rem; font-weight: 600; padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--ink-soft); }
-  .honest { margin-top: 32px; background: var(--panel-2); border: 1px dashed var(--border); border-radius: var(--radius); padding: 22px 26px; }
-  .honest h4 { margin: 0 0 8px; font-size: .98rem; color: var(--heat-amber); }
-  .honest p { margin: 0; color: var(--ink-soft); font-size: .9rem; }
-
-  /* ---------- How it works pipeline ---------- */
-  .pipe { display: flex; align-items: stretch; gap: 0; margin-top: 40px; flex-wrap: wrap; }
-  .pstep {
-    flex: 1 1 0; min-width: 150px;
-    background: var(--panel); border: 1px solid var(--border);
-    padding: 20px 18px; position: relative;
-  }
-  .pstep:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-  .pstep:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
-  @media (max-width: 820px) { .pstep { flex-basis: 47%; border-radius: 12px !important; } }
-  .pstep .n { font-size: .68rem; font-weight: 800; letter-spacing: .12em; color: var(--heat-amber); }
-  .pstep h4 { margin: 8px 0 5px; font-size: .98rem; }
-  .pstep p { margin: 0; color: var(--ink-soft); font-size: .82rem; }
-  .pstep .arr { position: absolute; right: -11px; top: 50%; transform: translateY(-50%); z-index: 2; color: var(--heat-orange); font-size: 1.2rem; }
-  @media (max-width: 820px) { .pstep .arr { display: none; } }
-  .stack-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-  .stack { font-size: .82rem; font-weight: 600; padding: 8px 14px; border-radius: 999px; background: var(--stack-bg); border: 1px solid var(--stack-border); color: var(--stack-ink); }
-
-  /* ---------- Final CTA ---------- */
-  .final {
-    text-align: center;
-    background: var(--final-bg);
-    border-top: 1px solid var(--border);
-  }
-  .final h2 { font-size: clamp(2rem, 5vw, 3.2rem); margin: 0 0 16px; }
-  .final p { color: var(--ink-soft); font-size: 1.1rem; max-width: 60ch; margin: 0 auto 30px; }
-  .final .cta-row { justify-content: center; }
-
-  /* ---------- Footer ---------- */
-  footer { padding: 44px 0; border-top: 1px solid var(--border); background: var(--bg); }
-  .foot-inner { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
-  footer .note { color: var(--ink-dim); font-size: .86rem; }
-  footer a { color: var(--heat-orange); text-decoration: none; }
-  footer a:hover { text-decoration: underline; }
-  .disclaimer { margin-top: 14px; color: var(--ink-dim); font-size: .8rem; }
-
-  .count { font-variant-numeric: tabular-nums; }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 <script>
-  /* Set the theme as early as possible to avoid a flash of the wrong theme.
-     Saved preference (hg-theme) wins; otherwise fall back to the OS setting;
-     default to dark when there's no signal. */
+  // Same key as the dashboard, so the choice carries over.
   (function () {
-    try {
-      var saved = localStorage.getItem("hg-theme");
-      var theme = saved
-        || (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-      document.documentElement.setAttribute("data-theme", theme);
-    } catch (e) {
-      document.documentElement.setAttribute("data-theme", "dark");
-    }
+    var t = null;
+    try { t = localStorage.getItem("heatguard-theme"); } catch (e) { /* private mode */ }
+    if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
   })();
 </script>
+<style>
+  :root {
+    --page: #ffffff; --band: #f6f8fa; --line: #dfe5ec;
+    --ink: #0f172a; --ink-2: #475569; --ink-3: #64748b;
+    --accent: #257de0; --accent-ink: #1f6cc4; --usual: #738198; --ban: #475569;
+    --track: #e8edf3; --button: #0f172a; --button-ink: #ffffff;
+    --heat-0: #fff4ea; --heat-1: #ffdab6; --heat-2: #fcbd86; --heat-3: #f79950;
+    --heat-4: #e87722; --heat-5: #c1570d; --heat-6: #863906;
+    --orange: #ff7a18;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --page: #0b1220; --band: #0f192a; --line: #22304a;
+    --ink: #f1f5f9; --ink-2: #b6c2d2; --ink-3: #94a3b8;
+    --accent: #338ced; --accent-ink: #7db6f5; --usual: #8b99ae; --ban: #cbd5e1;
+    --track: #22304a; --button: #f1f5f9; --button-ink: #0f172a;
+    --heat-0: #2c2019; --heat-1: #462a19; --heat-2: #6d3a12; --heat-3: #9b4e0d;
+    --heat-4: #cc6714; --heat-5: #f28535; --heat-6: #ffb47c;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 400 1.0625rem/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .brand { font-family: "Space Grotesk", Inter, system-ui, sans-serif; letter-spacing: -.015em; line-height: 1.15; text-wrap: balance; }
+  h1 { font-size: clamp(2.4rem, 5.4vw, 3.9rem); line-height: 1.04; margin: 0 0 1.25rem; }
+  h2 { font-size: clamp(1.65rem, 3.2vw, 2.35rem); margin: 0 0 1rem; }
+  h3 { font-size: 1.2rem; margin: 0 0 .5rem; }
+  p { margin: 0 0 1rem; max-width: 62ch; }
+  a { color: var(--accent-ink); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  img { display: block; max-width: 100%; height: auto; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .soft { color: var(--ink-2); }
+  .small { font-size: .9rem; color: var(--ink-3); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  section { padding: clamp(56px, 8vw, 96px) 0; }
+  .band { background: var(--band); border-block: 1px solid var(--line); }
+
+  header { position: sticky; top: 0; z-index: 10; background: var(--page); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--ink); text-decoration: none; margin-right: auto; }
+  .brand i { width: 30px; height: 30px; border-radius: 8px; background: radial-gradient(circle at 32% 28%, #ffd27a, #ff7a18 45%, #dc2626 92%); }
+  .brand b { color: var(--orange); font-weight: 700; }
+  header nav { display: flex; gap: 24px; }
+  header nav a { color: var(--ink-2); text-decoration: none; font-size: .95rem; font-weight: 500; }
+  header nav a:hover { color: var(--ink); }
+  @media (max-width: 820px) { header nav { display: none; } header .wrap { gap: 10px; } }
+  @media (max-width: 420px) { .wrap { padding: 0 18px; } header .btn.slim { padding: 9px 11px; font-size: .88rem; } }
+  .theme { width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 1px solid var(--line); border-radius: 10px; color: var(--ink-2); cursor: pointer; }
+  .theme svg { width: 18px; height: 18px; }
+  .theme .moon, :root[data-theme="dark"] .theme .sun { display: block; }
+  .theme .sun, :root[data-theme="dark"] .theme .moon { display: none; }
+
+  .btn { display: inline-block; padding: 13px 18px; border-radius: 10px; font-weight: 600; font-size: .97rem; white-space: nowrap; text-decoration: none; border: 1px solid var(--line); color: var(--ink); }
+  .btn:hover { border-color: var(--ink-3); }
+  .btn.main { background: var(--button); border-color: var(--button); color: var(--button-ink); }
+  .btn.main:hover { opacity: .88; }
+  .btn.slim { padding: 9px 14px; font-size: .92rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 1.75rem 0 1rem; }
+
+  .hero { padding-top: clamp(40px, 6vw, 76px); }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
+  .hero .lead { font-size: 1.2rem; color: var(--ink-2); }
+  @media (max-width: 940px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); } }
+
+  .day { border: 1px solid var(--line); border-radius: 16px; padding: 22px 22px 20px; background: var(--page); }
+  .day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-weight: 600; margin-bottom: 32px; }
+  .day select { font: inherit; color: var(--ink); background: var(--band); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .plot { position: relative; }
+  .strip { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; height: 46px; }
+  .strip span { border-radius: 3px; }
+  .ban { position: absolute; top: -6px; height: 58px; border: 2px solid var(--ban); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--page), 0 0 0 1px var(--page); }
+  .ban em { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%); font-style: normal; font-size: .75rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  .ticks { position: relative; height: 20px; margin-top: 8px; font-size: .75rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span:first-child { transform: none; } .ticks span:last-child { transform: translateX(-100%); }
+  .shift { margin-top: 16px; }
+  .shift dt { font-size: .95rem; color: var(--ink-2); } .shift dt span { display: inline-block; white-space: nowrap; }
+  .shift .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .shift dd { margin: 0; white-space: nowrap; font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .bar { position: relative; height: 14px; margin-top: 6px; background: var(--track); border-radius: 4px; }
+  .bar span { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--usual); }
+  .bar.moved span { background: var(--accent); }
+  .key { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--ink-3); margin-top: 10px; }
+  .key i { display: flex; gap: 2px; } .key i b { width: 14px; height: 10px; border-radius: 2px; }
+  .day .small { margin: 18px 0 0; }
+
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: start; }
+  @media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+  .ladder { margin: 0; display: grid; gap: 18px; }
+  .ladder .row { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+  .ladder dt { color: var(--ink-2); font-size: .98rem; } .ladder dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .98rem; }
+  th, td { text-align: left; padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+  th { font-size: .85rem; font-weight: 600; color: var(--ink-3); }
+  td.n, th.n { text-align: right; padding-right: 0; padding-left: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.n:last-child { font-weight: 700; }
+  @media (max-width: 620px) { .shift-col { display: none; } }
+
+  .feature h3 { font-size: 1.45rem; } #product h2 { margin-bottom: 40px; }
+  .feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+  .feature + .feature { margin-top: clamp(48px, 7vw, 88px); }
+  .feature:nth-of-type(even) .shot { order: -1; }
+  .feature:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  @media (max-width: 860px) { .feature, .feature:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); } .feature:nth-of-type(even) .shot { order: 0; } }
+  .shot { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+  @media (max-width: 620px) { .shot.wide img { width: 160%; max-width: none; } }
+
+  .steps { list-style: none; counter-reset: s; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+  .steps li { counter-increment: s; border-top: 2px solid var(--ink); padding-top: 14px; }
+  .steps li::before { content: counter(s); font: 700 .95rem "Space Grotesk", sans-serif; color: var(--ink-3); }
+  .steps h3 { margin-top: 4px; } .steps p { font-size: .98rem; color: var(--ink-2); margin: 0; }
+  @media (max-width: 900px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+
+  .faq { margin: 0; } .faq dt { font-weight: 600; margin-top: 1.4rem; } .faq dt:first-child { margin-top: 0; }
+  .faq dd { margin: .25rem 0 0; color: var(--ink-2); max-width: 62ch; }
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; font-size: .92rem; color: var(--ink-3); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+  footer p { flex-basis: 100%; margin: 0; max-width: none; } footer a { color: var(--ink-2); }
+  [data-contact] { display: none; }
+</style>
 </head>
 <body>
 
-<!-- ===================== NAV ===================== -->
-<header class="nav">
-  <div class="wrap nav-inner">
-    <div class="brand"><span class="logo">🌡️</span><span class="wm">Heat<b>Guard</b></span></div>
-    <nav class="nav-links">
-      <a href="#danger">The danger</a>
-      <a href="#solution">Solution</a>
-      <a href="#impact">Impact</a>
-      <a href="#credible">Evidence-based</a>
-      <a class="nav-cta" href="/dashboard/">Live dashboard</a>
-      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">
-        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-      </button>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top"><i aria-hidden="true"></i><span>Heat<b>Guard</b></span></a>
+    <nav aria-label="Page">
+      <a href="#problem">The problem</a>
+      <a href="#product">What you get</a>
+      <a href="#how">How it works</a>
+      <a href="#limits">Limits</a>
     </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark">
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+    <a class="btn main slim" href="/dashboard/#season">Check your site</a>
   </div>
 </header>
 
-<!-- ===================== HERO ===================== -->
-<section class="hero" style="padding-top:96px;">
-  <div class="heat-haze"></div>
-  <div class="wrap hero-grid">
+<main id="top">
+<section class="hero">
+  <div class="wrap">
     <div>
-      <p class="eyebrow">Adaptive occupational heat safety</p>
-      <h1>Stop scheduling <span class="grad">heat safety</span> by the calendar.</h1>
-      <p class="tag">HeatGuard reads the on-site heat-stress conditions and gives the supervisor one clear instruction each hour — replacing the Gulf's blunt midday work-ban with a responsive, standards-based system that also proves workers were protected.</p>
-      <div class="hero-badges">
-        <span class="pill"><span class="dot" style="background:var(--sig-work)"></span>WORK</span>
-        <span class="pill"><span class="dot" style="background:var(--sig-rest)"></span>REST IN SHADE</span>
-        <span class="pill"><span class="dot" style="background:var(--sig-drink)"></span>DRINK NOW</span>
-        <span class="pill"><span class="dot" style="background:var(--sig-stop)"></span>STOP</span>
+      <h1>Plan the shift around the heat</h1>
+      <p class="lead">HeatGuard moves outdoor work to the cooler hours, puts the hard jobs first and tells the crew when to rest. It keeps to the midday work bans in all six Gulf states.</p>
+      <div class="actions">
+        <a class="btn main" href="/dashboard/#season">Check last summer at your site</a>
+        <a class="btn" href="/dashboard/#plan">Plan tomorrow's shift</a>
       </div>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="/dashboard/">▶ Live dashboard</a>
-        <a class="btn btn-ghost" href="https://github.com/fcistud/heatguard">★ GitHub</a>
-      </div>
+      <p class="small">No sign-up. No wearables. No tracking of individual workers.</p>
     </div>
 
-    <!-- live-ish signal card -->
-    <div class="signal-demo">
-      <div class="sd-head"><span>Live signal · Dubai · 08:00</span><span>WBGT 26.4 °C</span></div>
-      <div class="signal-big work" id="signalBig">
-        <div class="lbl" id="sigLbl">Acclimatized worker · moderate</div>
-        <div class="word" id="sigWord">WORK</div>
-        <div class="row3">
-          <div class="cell"><small>Work / Rest</small><span id="sigCycle">60 min · 0 min</span></div>
-          <div class="cell"><small>Hydration</small><span id="sigHyd">2.0 cups / h</span></div>
-          <div class="cell"><small>Max continuous</small><span id="sigMax">364 min</span></div>
+    <figure class="day" style="margin:0" aria-labelledby="day-title">
+      <figcaption class="day-head">
+        <label id="day-title" for="city">A July day in</label>
+        <select id="city"></select>
+      </figcaption>
+      <div aria-hidden="true">
+        <div class="plot">
+          <div class="strip" id="strip"></div>
+          <div class="ban" id="ban"><em>Midday ban</em></div>
         </div>
+        <div class="ticks" id="ticks"></div>
+        <div class="key">No rest needed <i id="key"></i> All rest</div>
       </div>
-      <div class="sd-foot">
-        <span class="sd-chip work">WORK</span>
-        <span class="sd-chip rest">REST IN SHADE</span>
-        <span class="sd-chip drink">DRINK NOW</span>
-        <span class="sd-chip stop">STOP</span>
-      </div>
-    </div>
+      <dl style="margin:0" aria-live="polite">
+        <div class="shift">
+          <div class="row"><dt>Ordinary shift <span id="usual-times"></span></dt><dd id="usual-h"></dd></div>
+          <div class="bar" id="usual-bar" aria-hidden="true"></div>
+        </div>
+        <div class="shift">
+          <div class="row"><dt>Shift moved <span id="moved-times"></span></dt><dd id="moved-h"></dd></div>
+          <div class="bar moved" id="moved-bar" aria-hidden="true"></div>
+        </div>
+      </dl>
+      <p class="small">Hours of work that fit inside published heat limits, per person, out of 8 scheduled. Colour shows the rest that heavy work in the sun needs in each hour. July <span id="year"></span>, recorded weather.</p>
+      <noscript><p class="small">This picture needs JavaScript. The table below has the same figures for the whole summer.</p></noscript>
+    </figure>
   </div>
 </section>
 
-<!-- ===================== SCALE STRIP ===================== -->
-<div class="strip">
-  <div class="wrap strip-grid">
-    <div>
-      <div class="num count" data-target="24" data-suffix="M">0</div>
-      <div class="lab">migrant workers in the Arab States — 41.4%, the highest share of any world region</div>
-    </div>
-    <div>
-      <div class="num red">50&nbsp;°C+</div>
-      <div class="lab">Gulf summers, with WBGT routinely past the limits of human thermoregulation</div>
-    </div>
-    <div>
-      <div class="num red count" data-target="10000" data-suffix="">0</div>
-      <div class="lab">migrant deaths per year (all-cause); &gt;50% certified with no underlying cause</div>
-    </div>
-    <div>
-      <div class="num">1 of 19</div>
-      <div class="lab">migrant-worker heat studies worldwide came from the Gulf — a near-total evidence void</div>
-    </div>
-  </div>
-</div>
-
-<!-- ===================== THE DANGER ===================== -->
-<section class="danger" id="danger">
+<section class="band" id="problem">
   <div class="wrap">
-    <p class="eyebrow">The danger &amp; the scale</p>
-    <h2 class="section-title">A heat crisis hidden behind a blunt clock</h2>
-    <p class="lede">Millions of people do heavy outdoor labour where the heat now exceeds what a human body can shed. The only widespread control is a fixed calendar ban — and it is wrong in both directions.</p>
-
-    <div class="danger-cards">
-      <div class="dcard">
-        <div class="big">24<span class="unit">M</span></div>
-        <h3>Workers in harm's way</h3>
-        <p>Migrant workers across the Arab States — the highest migrant-worker share of any region on Earth (41.4%).</p>
+    <div class="two">
+      <div>
+        <h2>The ban covers midday. The heat starts much earlier.</h2>
+        <p>Take an ordinary Dubai summer shift: 06:00 to 11:00 and 15:00 to 18:00, clear of the midday ban. In summer 2025 that put each person past published heat limits for <strong><span data-figure="dubai.hours_past_limits">720</span> of <span data-figure="dubai.scheduled_h">1,096</span> scheduled hours</strong>. None of those were banned hours. <span data-figure="dubai.hours_past_limits_before_ban_season">173</span> of them came before 15 June, when the ban starts.</p>
+        <p class="soft">A site can stop and lose the hours, or work on and put people at risk. Moving the shift is the third option. It fits about two thirds more work inside the limits.</p>
+        <p class="soft">New arrivals are at the highest risk. In the United States, 50–70% of outdoor heat deaths happen in the first few days of working in the heat, <a href="https://www.osha.gov/heat">according to OSHA</a>.</p>
       </div>
-      <div class="dcard">
-        <div class="big">~10,000<span class="unit">/yr</span></div>
-        <h3>Deaths, cause hidden</h3>
-        <p>All-cause migrant deaths per year. Over half are certified with no underlying cause — so heat-attributable mortality stays invisible.</p>
-      </div>
-      <div class="dcard">
-        <div class="big">1<span class="unit">&nbsp;of 19</span></div>
-        <h3>An evidence void</h3>
-        <p>Only one of nineteen migrant-worker heat studies worldwide came from the Gulf. The danger is unmeasured where it's worst.</p>
+      <div>
+        <h3>One person's summer in Dubai, 2025</h3>
+        <dl class="ladder" id="ladder">
+          <div><div class="row"><dt>Hours scheduled</dt><dd><span data-figure="dubai.scheduled_h">1,096</span> h</dd></div><div class="bar" data-bar="scheduled_h"></div></div>
+          <div><div class="row"><dt>Fit inside the limits at today's times</dt><dd><span data-figure="dubai.fits_today_h">376</span> h</dd></div><div class="bar" data-bar="fits_today_h"></div></div>
+          <div><div class="row"><dt>Same times, hard jobs first</dt><dd><span data-figure="dubai.fits_reordered_h">418</span> h</dd></div><div class="bar" data-bar="fits_reordered_h"></div></div>
+          <div><div class="row"><dt>Shift moved to the cooler hours</dt><dd><span data-figure="dubai.fits_moved_h">629</span> h</dd></div><div class="bar moved" data-bar="fits_moved_h"></div></div>
+        </dl>
       </div>
     </div>
 
-    <div class="ban-fail">
-      <div class="miss">
-        <h4><span class="tagx tag-miss">TOO PERMISSIVE</span> It misses real danger</h4>
-        <ul>
-          <li>Starts too late — extreme heat now arrives in <b>May</b>, before any ban is in force.</li>
-          <li>Misses humid mornings &amp; evenings outside the noon window — WBGT can be lethal at 9 a.m.</li>
-          <li>Ignores the worker — an unacclimatized newcomer gets the same protection as a veteran.</li>
-        </ul>
-      </div>
-      <div class="over">
-        <h4><span class="tagx tag-over">TOO RESTRICTIVE</span> It stops safe work</h4>
-        <ul>
-          <li>A cool, breezy noon is banned even when conditions are genuinely workable.</li>
-          <li>It needlessly destroys safe, productive hours — which is why employers resent and evade it.</li>
-          <li>A fixed rule can't be both safe and efficient: the risk isn't fixed (e.g. Saudi 12:00–15:00, 15 Jun–15 Sep).</li>
-        </ul>
-      </div>
+    <h3 style="margin-top:56px">Hours a day inside the limits, out of 8 scheduled</h3>
+    <div class="table">
+      <table>
+        <thead><tr><th>City, summer</th><th class="shift-col">Ordinary shift</th><th class="n">At today's times</th><th class="n">Shift moved</th></tr></thead>
+        <tbody id="city-rows"><tr><td>Dubai, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.7 h</td><td class="n">4.6 h</td></tr><tr><td>Abu Dhabi, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.5 h</td><td class="n">4.0 h</td></tr><tr><td>Riyadh, 2024</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">5.9 h</td><td class="n">6.8 h</td></tr><tr><td>Doha, 2024</td><td class="shift-col">05:00–10:00, 15:30–18:30</td><td class="n">3.0 h</td><td class="n">3.8 h</td></tr><tr><td>Kuwait City, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">4.8 h</td><td class="n">5.5 h</td></tr><tr><td>Muscat, 2024</td><td class="shift-col">06:00–11:00, 15:30–18:30</td><td class="n">2.8 h</td><td class="n">4.2 h</td></tr><tr><td>Manama, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">2.2 h</td><td class="n">3.1 h</td></tr></tbody>
+      </table>
     </div>
+    <p class="small" style="margin-top:16px">For 3 hours of heavy, 3 of moderate and 2 of light work in the sun, by people used to the heat. The moved shift may start at 04:00 and end at 20:00. These are calculations on recorded weather, not results from a crew. <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">How we work them out</a>.</p>
   </div>
 </section>
 
-<hr class="divider" />
-
-<!-- ===================== THE SOLUTION ===================== -->
-<section id="solution">
+<section id="product">
   <div class="wrap">
-    <p class="eyebrow">The solution</p>
-    <h2 class="section-title">Sense the conditions. Schedule the work. Prove it happened.</h2>
-    <p class="lede">A site-level, WBGT-driven work–rest–hydration scheduler for the supervisor — not a wearable. One sensor per site, near-zero cost per worker, riding on infrastructure crews already have.</p>
-
-    <div class="sol-grid">
-      <div class="scard">
-        <div class="ic">🌡️</div>
-        <div class="step-n">01 · Sense</div>
-        <h3>Read the real heat</h3>
-        <p>Estimate WBGT from weather, or take one on-site reading from a ~$300 meter — per ISO 7243.</p>
+    <h2>What you get</h2>
+    <div class="feature">
+      <div>
+        <h3>A plan for tomorrow's shift</h3>
+        <p class="soft">Enter the site, the usual hours and the jobs. You get the hours to work, which job goes where, and how many minutes to rest in each hour.</p>
+        <p class="soft">If your site can't start before six or can't split the shift, say so. The plan works inside your limits and shows what each one costs you.</p>
+        <p><a href="/dashboard/#plan">Plan a shift</a></p>
       </div>
-      <div class="scard">
-        <div class="ic">📋</div>
-        <div class="step-n">02 · Schedule</div>
-        <h3>The actual cycle</h3>
-        <p>Outputs the real ACGIH/ISO 7243 work-rest cycle + ISO 7933 hydration target for these conditions and this job.</p>
-      </div>
-      <div class="scard">
-        <div class="ic">📣</div>
-        <div class="step-n">03 · Signal</div>
-        <h3>One clear order</h3>
-        <p>Broadcasts a single signal everyone understands: <b>WORK · REST IN SHADE · DRINK NOW · STOP</b>. Plus a NIOSH ramp for new arrivals.</p>
-      </div>
-      <div class="scard">
-        <div class="ic">🔒</div>
-        <div class="step-n">04 · Verify</div>
-        <h3>Provable record</h3>
-        <p>Logs every decision to a tamper-evident, hash-chained, privacy-by-design worker-protection record — a compliance shield.</p>
-      </div>
+      <div class="shot wide"><img src="img/plan.png" width="1764" height="1288" alt="A shift plan for a Dubai crew, with working hours, job order and minutes of rest for each hour" /></div>
     </div>
-
-    <!-- centerpiece screenshot -->
-    <div class="shot">
-      <img src="img/03_timeline.png" alt="HeatGuard timeline: the fixed calendar ban (grey) versus HeatGuard's hour-by-hour adaptive signal (green WORK, amber REST, red STOP), showing the gap hours the ban missed." loading="lazy" />
-      <div class="cap"><b>Calendar ban vs HeatGuard.</b> The grey ban window is blind to conditions; HeatGuard's coloured row schedules each hour to the real WBGT and the worker — catching the danger hours the ban misses.</div>
+    <div class="feature">
+      <div>
+        <h3>A card the crew can read</h3>
+        <p class="soft">The plan on one page, to print for the site board or send to a phone. It says when to work, when to rest, how much to drink, and what to do if someone falls ill.</p>
+        <p class="soft">English is ready. Arabic, Hindi, Urdu, Bengali and Nepali are drafts that we are still having checked.</p>
+      </div>
+      <div class="shot"><img src="img/card.png" width="1240" height="1110" loading="lazy" alt="The crew card: work and rest times for the day, water, and what to do in an emergency" /></div>
     </div>
-
-    <div class="shot-2">
-      <div class="shot">
-        <img src="img/02_top.png" alt="HeatGuard dashboard: a green WORK signal tile with work/rest cycle and hydration, beside a WBGT gauge reading 26.4 with air temperature and humidity." loading="lazy" />
-        <div class="cap"><b>The live signal + WBGT gauge.</b> Dubai, May 2025 — extreme heat arrived before the calendar ban even started.</div>
+    <div class="feature">
+      <div>
+        <h3>A report on last summer at your site</h3>
+        <p class="soft">See how much of your usual shift was past heat limits in each month, and how much more would have fitted with the shift moved. Print it for a programme review or a client meeting.</p>
+        <p><a href="/dashboard/#season">Check your site</a></p>
       </div>
-      <div class="shot">
-        <img src="img/10_measured.png" alt="HeatGuard dashboard with the Estimated to Measured toggle, showing an on-site meter reading driving the same engine." loading="lazy" />
-        <div class="cap"><b>Estimated ⟷ Measured.</b> Swap in a real on-site meter reading and watch the same engine recompute the signal — the approximation is never hidden.</div>
-      </div>
+      <div class="shot wide"><img src="img/season.png" width="1764" height="1504" loading="lazy" alt="The summer report: hours inside heat limits at today's times and with the shift moved, month by month" /></div>
     </div>
   </div>
 </section>
 
-<hr class="divider" />
-
-<!-- ===================== IMPACT ===================== -->
-<section class="impact" id="impact">
+<section class="band" id="how">
   <div class="wrap">
-    <p class="eyebrow">Impact</p>
-    <h2 class="section-title">The headline isn't dollars. It's people.</h2>
-    <p class="lede">Modelled on a real intervention (La Isla / Adelante, Nicaragua): acute kidney injury down ~94%, productivity up 10–20%. Below: a regional slice of the Dubai season — <em>illustrative, conservative</em>.</p>
-
-    <div class="hero-stats">
-      <div class="hstat lives">
-        <div class="glow"></div>
-        <div class="k">Lives saved (regional slice)</div>
-        <div class="v count" data-target="1900" data-prefix="~" data-suffix="">~0</div>
-        <div class="sub">across a 5,000,000-worker regional slice for one Dubai season — illustrative / conservative.</div>
-      </div>
-      <div class="hstat aki">
-        <div class="glow"></div>
-        <div class="k">Kidney-injury (AKI) cases averted</div>
-        <div class="v count" data-target="383500" data-prefix="~" data-suffix="">~0</div>
-        <div class="sub">acute kidney injuries prevented across the same regional slice — the disease this hidden epidemic is built on.</div>
-      </div>
-    </div>
-
-    <!-- per-crew: the verifiable unit -->
-    <div class="crew100">
-      <h3>Per 100-worker crew · one Dubai season</h3>
-      <div class="sub">The verifiable unit the whole model scales from.</div>
-      <div class="crew-grid">
-        <div class="cg"><div class="v count" data-target="1237" data-suffix="">0</div><div class="l">danger-hours the ban missed</div></div>
-        <div class="cg"><div class="v">7.7</div><div class="l">AKI cases averted vs ban</div></div>
-        <div class="cg"><div class="v">3.3–5.3×</div><div class="l">return on investment</div></div>
-        <div class="cg"><div class="v count" data-target="41" data-suffix="">0</div><div class="l">day payback</div></div>
-        <div class="cg"><div class="v">+10–20%</div><div class="l">productivity maintained / raised</div></div>
-      </div>
-    </div>
-
-    <!-- impact screenshot -->
-    <div class="shot">
-      <img src="img/04_impact.png" alt="HeatGuard season impact and ROI panel: danger-hours protected, AKI cases averted, and the business case with an AKI sensitivity range." loading="lazy" />
-      <div class="cap"><b>Season impact &amp; the business case</b>, computed from real Open-Meteo weather — with the uncertain baseline shown as a sensitivity range, not a single point.</div>
-    </div>
-
-    <!-- impact at scale tabs -->
-    <h3 style="margin:54px 0 0; font-size:1.4rem;">Impact at scale <span style="color:var(--ink-dim); font-size:.9rem; font-weight:400;">(Dubai season, illustrative / conservative)</span></h3>
-    <div class="scale-tabs" role="tablist" aria-label="Impact at scale">
-      <button class="scale-tab" role="tab" aria-selected="true" data-scale="0">Large contractor · 5,000</button>
-      <button class="scale-tab" role="tab" aria-selected="false" data-scale="1">Gulf megaproject · 100,000</button>
-      <button class="scale-tab" role="tab" aria-selected="false" data-scale="2">Regional slice · 5,000,000</button>
-    </div>
-
-    <div class="scale-panel active" data-panel="0">
-      <div class="scale-grid">
-        <div class="mini lives"><div class="mv">~2</div><div class="ml">lives saved</div></div>
-        <div class="mini aki"><div class="mv">384</div><div class="ml">AKI cases averted</div></div>
-        <div class="mini hrs"><div class="mv">6.2M</div><div class="ml">danger-hours protected</div></div>
-        <div class="mini val"><div class="mv">$1.6–2.5M</div><div class="ml">value created</div></div>
-      </div>
-    </div>
-    <div class="scale-panel" data-panel="1">
-      <div class="scale-grid">
-        <div class="mini lives"><div class="mv">~38</div><div class="ml">lives saved</div></div>
-        <div class="mini aki"><div class="mv">7,670</div><div class="ml">AKI cases averted</div></div>
-        <div class="mini hrs"><div class="mv">124M</div><div class="ml">danger-hours protected</div></div>
-        <div class="mini val"><div class="mv">$32–50M</div><div class="ml">value created</div></div>
-      </div>
-    </div>
-    <div class="scale-panel" data-panel="2">
-      <div class="scale-grid">
-        <div class="mini lives"><div class="mv">~1,900</div><div class="ml">lives saved</div></div>
-        <div class="mini aki"><div class="mv">~383,500</div><div class="ml">AKI cases averted</div></div>
-        <div class="mini hrs"><div class="mv">—</div><div class="ml">danger-hours protected</div></div>
-        <div class="mini val"><div class="mv">$1.6–2.5B</div><div class="ml">value created</div></div>
-      </div>
-    </div>
-    <p class="illus-note">Scale figures are illustrative and conservative, extrapolated from the per-crew model on real weather. The per-100-crew unit and the Nicaragua back-test are the verifiable backbone. <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md" style="color:var(--heat-orange);text-decoration:underline;">See exactly how every number on this page is calculated →</a></p>
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><h3>Weather</h3><p>Hourly temperature, humidity, wind and sun at your site, forecast or recorded. One reading from a heat meter on site can correct it.</p></li>
+      <li><h3>Heat stress</h3><p>Converted to wet-bulb globe temperature, the measure that ISO, ACGIH and Qatar's heat law use.</p></li>
+      <li><h3>Limits</h3><p>Published work and rest times for each hour, by how hard the job is. New arrivals build up over five days. A body-temperature model checks the whole shift.</p></li>
+      <li><h3>Law</h3><p>Each country's midday ban is fixed. The plan never uses banned hours, whatever the forecast says.</p></li>
+    </ol>
+    <p class="soft" style="margin-top:36px">Then it tries the possible start times, breaks and job orders, and keeps the one that fits the most work. The method is published and <a href="https://github.com/fcistud/heatguard">the code is open</a>.</p>
   </div>
 </section>
 
-<hr class="divider" />
-
-<!-- ===================== ROI ===================== -->
-<section>
-  <div class="wrap roi-grid">
+<section id="limits">
+  <div class="wrap two">
     <div>
-      <p class="eyebrow">The business case</p>
-      <h2 class="section-title">Not a safety cost. A productivity gain with a 6-week payback.</h2>
-      <p class="lede">The headline benefit deliberately <b>excludes</b> the lives-saved and turnover terms, so it can't be accused of inflation — and it still pays for itself fast, plus a compliance shield against fines.</p>
-      <div class="std-row" style="margin-top:26px;">
-        <span class="std">Productivity value</span>
-        <span class="std">Recovered safe work</span>
-        <span class="std">AKI value</span>
-        <span class="std">Fines avoided</span>
-      </div>
+      <h2>What it won't do</h2>
+      <p><strong>It won't make a Gulf summer day eight hours long.</strong> <span class="soft">On the humid coast only three to five of eight hours fit inside the limits, even with the best plan. A site that works through the heat today will lose hours by following it.</span></p>
+      <p><strong>It hasn't been proved on a site.</strong> <span class="soft">This is a prototype. Our heat estimate comes from weather models and has not yet been compared with a meter on a Gulf site.</span></p>
+      <p><strong>It doesn't show that anyone rested.</strong> <span class="soft">It gives advice and keeps a record of that advice. It is not certified safety equipment, and it is not legal advice.</span></p>
     </div>
     <div>
-      <div class="roi-num">3.3–5.3×</div>
-      <ul class="roi-bullets">
-        <li><span class="b">~41 days</span><span class="t">payback on a Dubai crew of 100</span></li>
-        <li><span class="b">~$95</span><span class="t">program cost per worker, per season</span></li>
-        <li><span class="b">+10–20%</span><span class="t">productivity maintained or raised, despite breaks</span></li>
-      </ul>
+      <h2>Questions</h2>
+      <dl class="faq">
+        <dt>Does it replace the midday ban?</dt>
+        <dd>No. The ban is the law, and every plan keeps to it. HeatGuard deals with the hours around it.</dd>
+        <dt>What if we can't start at four in the morning?</dt>
+        <dd>Set your own earliest start and latest finish. Any shift that reaches cooler hours helps.</dd>
+        <dt>What happens to people's pay?</dt>
+        <dd>HeatGuard plans hours, not wages. A shorter day outdoors can mean less pay for people on hourly rates or overtime. Settle that with the crew before you change the shift.</dd>
+        <dt>What do you need from us?</dt>
+        <dd>A location, the usual hours and the jobs. No names and no health data.</dd>
+      </dl>
     </div>
   </div>
 </section>
 
-<hr class="divider" />
-
-<!-- ===================== NEWCOMER DANGER ===================== -->
-<section style="background:var(--bg-2);">
-  <div class="wrap roi-grid">
-    <div>
-      <p class="eyebrow">The deadliest group</p>
-      <h2 class="section-title">Newcomers die first. HeatGuard ramps them in safely.</h2>
-      <p class="lede">A newly-arrived, unacclimatized worker is the group that actually dies — and the cheapest to protect, because it is pure scheduling. HeatGuard applies the NIOSH graded re-entry ramp and screens against the stricter Action-Limit table while a new worker acclimatizes, then relaxes as they adapt.</p>
-    </div>
-    <div class="shot" style="margin-top:0;">
-      <img src="img/09_riyadh_newcomer.png" alt="HeatGuard with a new-worker (day 0) selected: the acclimatization tracker caps the work cycle and the timeline tightens to protect the unacclimatized newcomer." loading="lazy" />
-      <div class="cap"><b>New worker, day 0.</b> The acclimatization tracker caps exposure and the schedule tightens — protection the calendar ban can't give an individual.</div>
-    </div>
-  </div>
-</section>
-
-<hr class="divider" />
-
-<!-- ===================== WHY CREDIBLE ===================== -->
-<section id="credible">
+<section class="band">
   <div class="wrap">
-    <p class="eyebrow">Evidence-based</p>
-    <h2 class="section-title">Standards-based, back-tested, and honest about its limits.</h2>
-    <div class="cred-grid">
-      <div class="ccard">
-        <h3><span class="chk">✓</span> Built on published standards</h3>
-        <p>ISO 7243, ISO 7933, ACGIH and NIOSH — WBGT via the validated Liljegren model. Nothing invented; the science is the cheap, proven part.</p>
-      </div>
-      <div class="ccard">
-        <h3><span class="chk">✓</span> Reproduces a real intervention</h3>
-        <p>The impact model reproduces the La Isla / Adelante (Nicaragua) outcome — AKI −94%, productivity +10–20% — as a back-test that fails loudly if anyone changes an effect size.</p>
-      </div>
-      <div class="ccard">
-        <h3><span class="chk">✓</span> Tested &amp; green CI</h3>
-        <p>79 automated tests with green continuous integration cover the table values, WBGT sanity, the scheduler logic, the hash chain, and the economics.</p>
-      </div>
-    </div>
-
-    <div class="std-row">
-      <span class="std">ISO 7243</span>
-      <span class="std">ISO 7933 PHS</span>
-      <span class="std">ACGIH TLV / Action Limit</span>
-      <span class="std">NIOSH ramp</span>
-      <span class="std">Liljegren WBGT</span>
-      <span class="std">79 tests · green CI</span>
-    </div>
-
-    <div class="honest">
-      <h4>Honest about limits</h4>
-      <p>WBGT estimate vs on-site meter; effect-size transfer from Nicaragua agriculture to Gulf construction carries uncertainty; the cost/value assumptions are illustrative and deliberately conservative. The genuinely hard problem is adoption — which is why HeatGuard leads with productivity and the compliance shield.</p>
+    <h2>Start with last summer</h2>
+    <p class="soft">We want to test this with the people who run outdoor sites in the heat, and with the crews who work on them. Check your site. If the report looks wrong, <a id="tell" href="https://github.com/fcistud/heatguard/issues/new">tell us where</a>.</p>
+    <div class="actions">
+      <a class="btn main" href="/dashboard/#season">Check last summer at your site</a>
+      <a class="btn" data-contact href="#">Talk to us</a>
     </div>
   </div>
 </section>
+</main>
 
-<hr class="divider" />
-
-<!-- ===================== HOW IT WORKS ===================== -->
-<section style="background:var(--bg-2);">
-  <div class="wrap">
-    <p class="eyebrow">How it works</p>
-    <h2 class="section-title">One deterministic engine, five interfaces.</h2>
-    <p class="lede">Weather in, a provable schedule out — computed in exactly one place.</p>
-
-    <div class="pipe">
-      <div class="pstep">
-        <div class="n">INPUT</div>
-        <h4>Open-Meteo weather</h4>
-        <p>Free historical archive + forecast; cached for an offline demo.</p>
-        <span class="arr">→</span>
-      </div>
-      <div class="pstep">
-        <div class="n">SENSE</div>
-        <h4>Liljegren WBGT</h4>
-        <p>Validated outdoor heat-stress index, with a Stull night fallback.</p>
-        <span class="arr">→</span>
-      </div>
-      <div class="pstep">
-        <div class="n">SCHEDULE</div>
-        <h4>ACGIH + ISO 7933</h4>
-        <p>Work-rest cycle + PHS hydration target for these conditions.</p>
-        <span class="arr">→</span>
-      </div>
-      <div class="pstep">
-        <div class="n">OUTPUT</div>
-        <h4>Signal + hashed log</h4>
-        <p>One broadcast signal and a hash-chained, tamper-evident record.</p>
-      </div>
-    </div>
-
-    <div class="stack-row">
-      <span class="stack">Python engine</span>
-      <span class="stack">FastAPI</span>
-      <span class="stack">React</span>
-      <span class="stack">Streamlit</span>
-    </div>
-  </div>
-</section>
-
-<!-- ===================== FINAL CTA ===================== -->
-<section class="final">
-  <div class="wrap">
-    <h2>Stop scheduling heat safety by the calendar.</h2>
-    <p>See the live dashboard run real Gulf weather through the engine — the signal, the timeline, the impact, and the ROI.</p>
-    <div class="cta-row">
-      <a class="btn btn-primary" href="/dashboard/">▶ Open the live dashboard</a>
-      <a class="btn btn-ghost" href="https://github.com/fcistud/heatguard">★ View on GitHub</a>
-    </div>
-  </div>
-</section>
-
-<!-- ===================== FOOTER ===================== -->
 <footer>
   <div class="wrap">
-    <div class="foot-inner">
-      <div class="brand"><span class="logo">🌡️</span><span class="wm">Heat<b>Guard</b></span></div>
-      <div class="note">
-        <a href="https://github.com/fcistud/heatguard">github.com/fcistud/heatguard</a> ·
-        <a href="https://github.com/fcistud/heatguard/blob/main/docs/HANDBOOK.md">Handbook</a> ·
-        <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">ROI &amp; claims</a> · MIT-licensed
-      </div>
-    </div>
-    <p class="disclaimer">A prototype, not certified safety equipment. The engine is standards-based and unit-tested; scale figures are illustrative and conservative.</p>
+    <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">What we claim, and what we don't</a>
+    <a href="https://github.com/fcistud/heatguard">Source code</a>
+    <a data-contact href="#">Contact</a>
+    <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). HeatGuard is a prototype, not certified safety equipment.</p>
   </div>
 </footer>
 
+<script type="application/json" id="cities">{"dubai":{"city":"Dubai","summer":2025,"from":"2025-05-01","to":"2025-09-14","days":137,"days_past_limits":137,"usual_shift":"06:00–11:00, 15:00–18:00","usual_blocks":[[360,660],[900,1080]],"scheduled_h":1096,"fits_today_h":376,"fits_reordered_h":418,"fits_moved_h":629,"hours_past_limits":720,"hours_past_limits_before_ban_season":173,"fits_today_h_per_day":2.7,"fits_moved_h_per_day":4.6,"july":{"heavy_work_min_by_hour":[22,24,26,31,34,36,32,17,3,0,0,0,0,0,0,0,2,4,7,9,12,14,18,21],"moved_shift":[[240,540]],"ban":[750,900],"fits_today_h":1.9,"fits_moved_h":3.6}},"abu_dhabi":{"city":"Abu Dhabi","summer":2025,"from":"2025-05-01","to":"2025-09-14","days":137,"days_past_limits":135,"usual_shift":"06:00–11:00, 15:00–18:00","usual_blocks":[[360,660],[900,1080]],"scheduled_h":1096,"fits_today_h":343,"fits_reordered_h":381,"fits_moved_h":544,"hours_past_limits":753,"hours_past_limits_before_ban_season":176,"fits_today_h_per_day":2.5,"fits_moved_h_per_day":4.0,"july":{"heavy_work_min_by_hour":[19,21,22,23,22,22,17,7,2,1,1,0,0,0,0,1,3,5,8,10,11,13,15,17],"moved_shift":[[240,510]],"ban":[750,900],"fits_today_h":1.5,"fits_moved_h":2.8}},"riyadh":{"city":"Riyadh","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 15:00–18:00","usual_blocks":[[360,660],[900,1080]],"scheduled_h":848,"fits_today_h":621,"fits_reordered_h":623,"fits_moved_h":725,"hours_past_limits":227,"hours_past_limits_before_ban_season":28,"fits_today_h_per_day":5.9,"fits_moved_h_per_day":6.8,"july":{"heavy_work_min_by_hour":[37,41,46,49,51,53,45,34,28,23,21,17,15,15,17,19,21,23,24,25,27,29,31,34],"moved_shift":[[240,540],[900,1080]],"ban":[720,900],"fits_today_h":5.9,"fits_moved_h":6.7}},"doha":{"city":"Doha","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":105,"usual_shift":"05:00–10:00, 15:30–18:30","usual_blocks":[[300,600],[930,1110]],"scheduled_h":848,"fits_today_h":318,"fits_reordered_h":349,"fits_moved_h":403,"hours_past_limits":315,"hours_past_limits_before_ban_season":0,"fits_today_h_per_day":3.0,"fits_moved_h_per_day":3.8,"july":{"heavy_work_min_by_hour":[35,37,39,41,42,40,29,13,4,1,1,1,1,2,3,4,7,13,15,17,22,25,28,31],"moved_shift":[[240,510],[960,1080]],"ban":[600,930],"fits_today_h":3.6,"fits_moved_h":4.4}},"kuwait_city":{"city":"Kuwait City","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 16:00–19:00","usual_blocks":[[360,660],[960,1140]],"scheduled_h":848,"fits_today_h":505,"fits_reordered_h":518,"fits_moved_h":586,"hours_past_limits":343,"hours_past_limits_before_ban_season":0,"fits_today_h_per_day":4.8,"fits_moved_h_per_day":5.5,"july":{"heavy_work_min_by_hour":[29,30,31,33,35,35,33,28,22,15,9,5,4,3,4,5,8,16,22,24,25,26,26,28],"moved_shift":[[240,540],[960,1080]],"ban":[660,960],"fits_today_h":4.7,"fits_moved_h":5.5}},"muscat":{"city":"Muscat","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 15:30–18:30","usual_blocks":[[360,660],[930,1110]],"scheduled_h":848,"fits_today_h":299,"fits_reordered_h":322,"fits_moved_h":441,"hours_past_limits":549,"hours_past_limits_before_ban_season":0,"fits_today_h_per_day":2.8,"fits_moved_h_per_day":4.2,"july":{"heavy_work_min_by_hour":[23,26,27,28,26,26,18,6,2,1,0,0,0,0,1,1,3,9,17,16,16,16,17,20],"moved_shift":[[240,480],[960,1080]],"ban":[750,930],"fits_today_h":1.9,"fits_moved_h":3.2}},"manama":{"city":"Manama","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 16:00–19:00","usual_blocks":[[360,660],[960,1140]],"scheduled_h":848,"fits_today_h":235,"fits_reordered_h":265,"fits_moved_h":330,"hours_past_limits":613,"hours_past_limits_before_ban_season":60,"fits_today_h_per_day":2.2,"fits_moved_h_per_day":3.1,"july":{"heavy_work_min_by_hour":[22,23,26,28,28,28,16,9,6,3,2,2,1,1,1,1,2,7,11,13,17,20,21,22],"moved_shift":[[240,510],[960,1080]],"ban":[720,960],"fits_today_h":2.4,"fits_moved_h":3.4}}}</script>
 <script>
 (function () {
-  "use strict";
-
-  /* ---- Theme toggle (light / dark) ---- */
-  var themeBtn = document.getElementById("themeToggle");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-      var root = document.documentElement;
-      var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
-      root.setAttribute("data-theme", next);
-      try { localStorage.setItem("hg-theme", next); } catch (e) {}
-    });
-  }
-
-  /* ---- Count-up animation (runs when a stat scrolls into view) ---- */
-  function formatNum(n) {
-    return Math.round(n).toLocaleString("en-US");
-  }
-  function animate(el) {
-    var target = parseFloat(el.getAttribute("data-target")) || 0;
-    var prefix = el.getAttribute("data-prefix") || "";
-    var suffix = el.getAttribute("data-suffix");
-    if (suffix === null) suffix = "";
-    var dur = 1500, start = null;
-    function step(ts) {
-      if (!start) start = ts;
-      var p = Math.min((ts - start) / dur, 1);
-      // easeOutCubic
-      var eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = prefix + formatNum(target * eased) + suffix;
-      if (p < 1) requestAnimationFrame(step);
-      else el.textContent = prefix + formatNum(target) + suffix;
-    }
-    requestAnimationFrame(step);
-  }
-
-  var counts = Array.prototype.slice.call(document.querySelectorAll(".count"));
-  if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { animate(e.target); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.4 });
-    counts.forEach(function (el) { io.observe(el); });
-  } else {
-    // graceful fallback: just show final numbers
-    counts.forEach(animate);
-  }
-
-  /* ---- Impact-at-scale tabs ---- */
-  var tabs = Array.prototype.slice.call(document.querySelectorAll(".scale-tab"));
-  var panels = Array.prototype.slice.call(document.querySelectorAll(".scale-panel"));
-  tabs.forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      var idx = tab.getAttribute("data-scale");
-      tabs.forEach(function (t) { t.setAttribute("aria-selected", t === tab ? "true" : "false"); });
-      panels.forEach(function (p) {
-        p.classList.toggle("active", p.getAttribute("data-panel") === idx);
-      });
-    });
+  var root = document.documentElement, $ = function (id) { return document.getElementById(id); };
+  document.querySelector(".theme").addEventListener("click", function () {
+    var t = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = t;
+    try { localStorage.setItem("heatguard-theme", t); } catch (e) { /* private mode */ }
   });
 
-  /* ---- Gentle hero signal cycle (demonstrates the four signals) ---- */
-  var states = [
-    { cls: "work",  word: "WORK",          lbl: "Acclimatized worker · moderate", cycle: "60 min · 0 min",  hyd: "2.0 cups / h", max: "364 min", head: "08:00", wbgt: "26.4 °C" },
-    { cls: "drink", word: "DRINK NOW",     lbl: "Hydration pulse",                cycle: "45 min · 15 min", hyd: "3.1 cups / h", max: "210 min", head: "11:00", wbgt: "29.8 °C" },
-    { cls: "rest",  word: "REST IN SHADE", lbl: "Acclimatized worker · moderate", cycle: "30 min · 30 min", hyd: "3.6 cups / h", max: "120 min", head: "13:00", wbgt: "31.6 °C" },
-    { cls: "stop",  word: "STOP",          lbl: "WBGT above the limit",           cycle: "0 min · full",    hyd: "shade + fluids", max: "0 min",   head: "14:00", wbgt: "33.4 °C" }
-  ];
-  var big = document.getElementById("signalBig");
-  var elWord = document.getElementById("sigWord");
-  var elLbl  = document.getElementById("sigLbl");
-  var elCyc  = document.getElementById("sigCycle");
-  var elHyd  = document.getElementById("sigHyd");
-  var elMax  = document.getElementById("sigMax");
-  var head   = document.querySelector(".signal-demo .sd-head");
-  var i = 0;
-  if (big && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    setInterval(function () {
-      i = (i + 1) % states.length;
-      var s = states[i];
-      big.className = "signal-big " + s.cls;
-      elWord.textContent = s.word;
-      elLbl.textContent = s.lbl;
-      elCyc.textContent = s.cycle;
-      elHyd.textContent = s.hyd;
-      elMax.textContent = s.max;
-      if (head) head.innerHTML = "<span>Live signal · Dubai · " + s.head + "</span><span>WBGT " + s.wbgt + "</span>";
-    }, 3200);
+  var contact = document.querySelector('meta[name="contact"]').content.trim();
+  if (contact) {
+    $("tell").href = "mailto:" + contact;
+    document.querySelectorAll("[data-contact]").forEach(function (a) {
+      a.href = "mailto:" + contact; a.style.display = "inline-block";
+    });
   }
+
+  var cities = JSON.parse($("cities").textContent), FROM = 240, SPAN = 960; // 04:00 to 20:00
+  var at = function (min) { return (100 * (min - FROM)) / SPAN + "%"; };
+  var clock = function (min) { return ("0" + Math.floor(min / 60)).slice(-2) + ":" + ("0" + (min % 60)).slice(-2); };
+  // Seven steps, as in the dashboard (web/src/lib/heat.ts): 0 is no rest in the hour, 6 is nearly all of it.
+  var step = function (work) { return "var(--heat-" + Math.min(6, Math.ceil((60 - work) / 10)) + ")"; };
+  var bar = function (el, blocks) {
+    el.replaceChildren.apply(el, blocks.map(function (b) {
+      var s = document.createElement("span");
+      s.style.left = at(b[0]); s.style.width = (100 * (b[1] - b[0])) / SPAN + "%";
+      return s;
+    }));
+  };
+  var times = function (blocks) { return blocks.map(function (b) { return clock(b[0]) + "–" + clock(b[1]); }).join(", "); };
+
+  function show(key) {
+    var c = cities[key], j = c.july;
+    $("strip").replaceChildren.apply($("strip"), j.heavy_work_min_by_hour.slice(4, 20).map(function (w) {
+      var s = document.createElement("span"); s.style.background = step(w); return s;
+    }));
+    $("ban").style.left = at(j.ban[0]); $("ban").style.width = (100 * (j.ban[1] - j.ban[0])) / SPAN + "%";
+    bar($("usual-bar"), c.usual_blocks); bar($("moved-bar"), j.moved_shift);
+    $("usual-times").textContent = times(c.usual_blocks); $("moved-times").textContent = times(j.moved_shift);
+    $("usual-h").textContent = j.fits_today_h.toFixed(1) + " h"; $("moved-h").textContent = j.fits_moved_h.toFixed(1) + " h";
+    $("year").textContent = c.summer;
+  }
+
+  var select = $("city");
+  Object.keys(cities).forEach(function (key) { select.add(new Option(cities[key].city, key)); });
+  select.addEventListener("change", function () { show(select.value); });
+  [4, 8, 12, 16, 20].forEach(function (h) {
+    var s = document.createElement("span"); s.textContent = clock(h * 60); s.style.left = at(h * 60); $("ticks").append(s);
+  });
+  for (var i = 0; i < 7; i++) { var b = document.createElement("b"); b.style.background = "var(--heat-" + i + ")"; $("key").append(b); }
+  show(select.value);
+
+  document.querySelectorAll("[data-bar]").forEach(function (el) {
+    var s = document.createElement("span");
+    s.style.left = 0; s.style.width = (100 * cities.dubai[el.dataset.bar]) / cities.dubai.scheduled_h + "%";
+    el.append(s); el.setAttribute("aria-hidden", "true");
+  });
 })();
 </script>
 </body>

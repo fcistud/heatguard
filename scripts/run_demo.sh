@@ -39,6 +39,6 @@ echo "    API live: $(curl -s "http://localhost:${API_PORT}/health/live" || echo
 echo "    API ready: $(curl -s "http://localhost:${API_PORT}/health/ready" || echo 'not ready')"
 
 echo "==> Starting dashboard on http://localhost:${WEB_PORT}/dashboard/  (Ctrl-C to stop both)"
-echo "    (CLI alternative:  heatguard demo dubai   |   heatguard roi riyadh)"
+echo "    (In a terminal instead:  heatguard demo dubai)"
 cd web
 VITE_API_BASE="http://localhost:${API_PORT}" npm run dev -- --port "${WEB_PORT}"

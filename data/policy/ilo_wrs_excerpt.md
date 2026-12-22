@@ -11,28 +11,26 @@ Structured **Water–Rest–Shade (WRS)** program for outdoor manual labour:
 
 ## Documented outcomes (Nicaragua — Ingenio San Antonio / Adelante Initiative)
 
-Per the **2024 ILO report** on occupational heat stress (cited in HeatGuard `data/nicaragua_baseline.json`):
+All from one sugar mill, followed over five harvests:
 
-| Outcome | Effect size |
-|---|---|
-| Acute kidney injury (AKI) | **~94% reduction** vs baseline |
-| Productivity | **+10% to +20%** despite reduced raw working time |
+| Outcome | Result | Source |
+|---|---|---|
+| New kidney injury, burned-cane cutters (highest risk) | **21% to 1%** from the first harvest to the third | Hansson et al. 2025 |
+| Acute kidney injury | down by **more than half** | Hansson et al. 2025 |
+| Output | **+9%** burned-cane cutters, **+19%** seed-cane cutters, while the mill also changed how it cut cane | Hansson et al. 2024 |
+| Return on the programme's cost | **$1.02 per $1.00** on average over five years, after losses in the first two | Schlader et al. 2025 |
 
 ## Transfer to Gulf construction
 
-Effect sizes are **transferred with uncertainty** from Mesoamerican sugarcane to Gulf outdoor construction. HeatGuard surfaces this via:
-
-- `impact.backtest_nicaragua()` — asserts reproduced effect sizes in tests
-- `impact.sensitivity()` — varies baseline AKI incidence (5%–20% per worker-season)
-
-The mechanistic AKI model compares HeatGuard (all danger hours) vs calendar ban (danger hours inside fixed window only).
+Nobody has measured these effects on a Gulf construction site. HeatGuard does not quote them as results a Gulf crew should expect.
 
 ## Implementation fidelity
 
-ILO and field research emphasize that intervention effectiveness depends on **implementation fidelity** — breaks, shade, and water actually delivered. HeatGuard's hash-chained compliance log targets that verification gap.
+Results depend on breaks, shade, and water actually being delivered. HeatGuard's log records what was advised; whether it happened has to be checked on site.
 
 ## References
 
-- La Isla Network / Adelante Initiative, Ingenio San Antonio, Nicaragua
-- ILO (2024) — occupational heat stress and WRS interventions
-- HeatGuard: `data/nicaragua_baseline.json`, `impact.py`
+- Hansson et al. 2025, *Occupational and Environmental Medicine* 82:270 (kidney injury)
+- Hansson et al. 2024, *Annals of Work Exposures and Health* 68:366 (output)
+- Schlader et al. 2025, *Annals of Global Health*, doi 10.5334/aogh.4753 (cost and return)
+- ILO (2024), *Heat at work*, which summarises the same mill

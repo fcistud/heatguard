@@ -173,25 +173,12 @@ def cmd_demo(args) -> int:
     season_days = len({w.timestamp.date() for w in work_rows})
     rep = impact.estimate_impact(hourly, crew_size=args.crew, season_days=season_days)
     print(f"\n=== Season impact ({site.name}, {season_days} days, crew {args.crew}) ===")
-    print(f"  Dangerous work-hours HeatGuard caught that the ban MISSED: {rep.danger_hours_caught_vs_ban} "
-          f"(ban covered only {rep.ban_coverage_pct:.0f}% of danger hours)")
-    print(f"  Hours the blunt ban needlessly stopped SAFE work: {rep.ban_only_safe_hours}")
-    print(f"  AKI cases averted vs the calendar ban: {rep.aki_cases_averted_vs_ban:.1f} "
-          f"(of {rep.aki_cases_baseline:.0f} baseline; HeatGuard averts {rep.aki_cases_averted_heatguard:.1f})")
-    print(f"  Productivity: maintained/raised by {int(rep.productivity_gain_lo*100)}-{int(rep.productivity_gain_hi*100)}% "
-          f"(~{rep.productivity_worker_hours_lo:.0f}-{rep.productivity_worker_hours_hi:.0f} worker-hours)")
-    print(f"  Cost: ~${rep.cost_per_worker_usd:.0f}/worker (mostly one-time capital)")
-
-    bc = economics.business_case(rep)
-    print(f"\n=== Business case (crew {args.crew}, season) ===")
-    print(f"  Program cost:        ${bc.program_cost_usd:>12,.0f}")
-    print(f"  Headline benefit:    ${bc.headline_benefit_lo:>12,.0f} - ${bc.headline_benefit_hi:,.0f} "
-          f"(productivity + recovered safe work + AKI + fines avoided)")
-    print(f"  Net benefit:         ${bc.net_benefit_lo:>12,.0f} - ${bc.net_benefit_hi:,.0f}")
-    print(f"  ROI:                 {bc.roi_multiple_lo:>12.1f}x - {bc.roi_multiple_hi:.1f}x   "
-          f"payback ~{bc.payback_days:.0f} days")
-    print(f"  (excluded from headline: ${bc.death_averted_value:,.0f} death-averted + "
-          f"${bc.turnover_value:,.0f} turnover)\n")
+    print(f"  Hours past the limits that the ban missed: {rep.danger_hours_caught_vs_ban} "
+          f"(the ban covered {rep.ban_coverage_pct:.0f}%)")
+    print(f"  Banned hours that were inside the limits (analysis only): {rep.ban_only_safe_hours}")
+    print(f"  Work hours per person: {rep.calendar_work_hours_per_worker:,.0f} if only the ban stops work, "
+          f"{rep.heatguard_work_hours_per_worker:,.0f} if every hour past limits stops too")
+    print("  The shift plan moves that work to cooler hours: see /dashboard/#plan\n")
     return 0
 
 
@@ -199,7 +186,7 @@ def cmd_roi(args) -> int:
     from .service import season_impact_report
     report = season_impact_report(args.site, args.crew)
     bc = economics.business_case(report)
-    print(f"\n=== HeatGuard business case: {args.site.title()} (crew {args.crew}) ===")
+    print(f"\n=== June 2026 business case, not for quoting: {args.site.title()} (crew {args.crew}) ===")
     for label, val in [
         ("Productivity gain", f"${bc.productivity_value_lo:,.0f} - ${bc.productivity_value_hi:,.0f}"),
         ("Recovered safe work", f"${bc.recovered_safe_work_value:,.0f}"),
@@ -210,13 +197,16 @@ def cmd_roi(args) -> int:
     ]:
         print(f"  {label:26s} {val}")
     print(f"  {'Program cost':26s} ${bc.program_cost_usd:,.0f}")
-    print(f"  {'ROI (headline)':26s} {bc.roi_multiple_lo:.1f}x - {bc.roi_multiple_hi:.1f}x, payback ~{bc.payback_days:.0f} days\n")
+    print(f"  {'ROI, lost hours left out':26s} {bc.roi_multiple_lo:.1f}x - {bc.roi_multiple_hi:.1f}x")
+    print(f"  {'Lawful hours stopped':26s} -${bc.hours_given_up_value:,.0f}")
+    print(f"  {'Net if crew works through':26s} -${-bc.net_if_crew_works_through_lo:,.0f} to -${-bc.net_if_crew_works_through_hi:,.0f}")
+    print("  See docs/ROI_AND_CLAIMS.md. For a site's own figures, use the Last summer view.\n")
     return 0
 
 
 def cmd_backtest(args) -> int:
     bt = impact.backtest_nicaragua()
-    print("\n=== Nicaragua back-test (La Isla / Adelante, 2024 ILO report) ===")
+    print("\n=== Effect-size check: the model returns the figures it was given (not a validation) ===")
     print(f"  reference crew: {bt['crew_reference']} workers")
     print(f"  reproduced AKI reduction: {bt['reproduced_aki_reduction']:.2%} (expected {bt['expected_aki_reduction']:.0%})")
     print(f"  productivity band: {bt['productivity_band']} (expected {bt['expected_productivity_band']})")
@@ -309,12 +299,12 @@ def build_parser() -> argparse.ArgumentParser:
     dm.add_argument("--crew", type=int, default=100)
     dm.set_defaults(func=cmd_demo)
 
-    ro = sub.add_parser("roi", help="business case / ROI for a demo site")
+    ro = sub.add_parser("roi", help="June 2026 business case for a demo site, kept for the record")
     ro.add_argument("site", choices=list(DEMOS))
     ro.add_argument("--crew", type=int, default=100)
     ro.set_defaults(func=cmd_roi)
 
-    sub.add_parser("backtest", help="reproduce the Nicaragua effect sizes").set_defaults(func=cmd_backtest)
+    sub.add_parser("backtest", help="check the impact model returns the effect sizes it was given").set_defaults(func=cmd_backtest)
 
     pq = sub.add_parser("policy-query", help="query the GCC/ILO policy retrieval corpus")
     pq.add_argument("question")

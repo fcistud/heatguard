@@ -1,4 +1,7 @@
-"""Build the HeatGuard pitch deck on top of the London Hackathon 2026 template.
+"""Build the June 2026 hackathon deck on top of the London Hackathon 2026 template.
+
+Kept as a record of what was presented. The deck makes claims we have since withdrawn (see
+docs/ROI_AND_CLAIMS.md), so don't send it to anyone or build a new one from it.
 
 Reuses the template's theme (Arial, the accent palette) and its named layouts
 (TITLE / TITLE_AND_BODY / BIG_NUMBER), fills in HeatGuard content following the

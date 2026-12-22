@@ -6,9 +6,9 @@ for validation — and, just as importantly, **what is not available**. Access i
 **[restricted]** (no usable open access). Each source is also tagged by how HeatGuard
 relates to it: **uses-now**, **could-use**, or **reference**.
 
-> Findings below were gathered by web research and then **adversarially verified**; the
-> corrections that survived that pass are folded in, and genuine uncertainties are flagged.
-> Net assessment: the *physics* runs on free, open code + free reanalysis weather; the
+> Findings below were gathered by web research, mostly from abstracts and press releases. Read a
+> source yourself before you quote it, and check [what we claim](docs/ROI_AND_CLAIMS.md) before you
+> publish a figure. Net assessment: the *physics* runs on free, open code + free reanalysis weather; the
 > *standards* that define the science are mostly paywalled (but reimplemented in open
 > libraries); and **granular Gulf worker exposure/health data is essentially a public void**
 > — the single biggest gap, and one HeatGuard names rather than hides.
@@ -25,8 +25,8 @@ Everything needed to run the demos is **in the repo** and works **offline**.
 | `data/cache/riyadh_2024-06-01_2024-09-15.json` | 2,568 hourly rows, Riyadh (24.71 N, 46.69 E) | committed |
 | Variables in each | `temperature_2m` (°C), `relative_humidity_2m` (%), `wind_speed_10m` (m/s), `shortwave_radiation` (W/m²), `direct_radiation` (W/m²), `dew_point_2m` (°C), `surface_pressure` (hPa) | — |
 | `data/locales.json` | 7 demo sites (lat/lon/elevation/tz/country) | committed |
-| `data/nicaragua_baseline.json` | Intervention effect sizes + cost items (see §6, §9) | committed |
-| `data/economics.json` | ROI assumptions (see §9) | committed |
+| `data/nicaragua_baseline.json` | What the Nicaraguan studies reported, and what we got wrong about them in June 2026 (see §5) | committed |
+| `data/economics.json` | Assumptions behind the withdrawn June 2026 business case (see §8) | committed |
 | In-code standards | ACGIH TLV/Action-Limit WBGT tables; ISO 8996 metabolic categories; NIOSH acclimatization ramp | hard-coded |
 
 Engine dependencies actually imported: **`pythermalcomfort==4.0.1`** (ISO 7933 PHS),
@@ -107,16 +107,17 @@ Gulf workers is the void.**
 
 ## 5. Intervention effect sizes & heat-health epidemiology — *confidence: high*
 
-HeatGuard's impact model rests on the La Isla Network **Adelante Initiative** at Ingenio San
-Antonio (ISA), Nicaragua. The effect sizes are real and peer-reviewed — but **more specific
-than a flat multiplier implies** (read §9 before quoting them).
+The best evidence that rest, shade and water protect people comes from the La Isla Network's
+**Adelante Initiative** at Ingenio San Antonio (ISA), Nicaragua. The results are peer-reviewed.
+They are also narrow: one mill, one crop, and a programme that supervisors ran on site every day.
+HeatGuard has not repeated them, and the impact model that borrowed them is withdrawn.
 
 | Source | Access | Use | Notes |
 |---|---|---|---|
-| **Hansson et al. 2025**, *Occupational & Environmental Medicine* (kidney outcomes) | free | **uses-now** | ~1,044 cane workers, 2017/18–2020/21. The **"94%"** is the decline in **incident kidney injury among the highest-risk subgroup (burned cane cutters), harvest 1 → harvest 3/4** — *not* a whole-workforce effect. The narrower AKI rate fell ~60% (20→8 per 1,000 worker-months). |
-| **Hansson et al. 2024**, *Annals of Work Exposures and Health* (productivity) | free | **uses-now** | The **10–20%** band rounds subgroup gains (~9% burned cane cutters, ~19% seed cutters), measured harvest-over-harvest. Worker-level data "on reasonable request." |
-| **Schlader et al. 2025**, *Annals of Global Health* (economics) | free | **uses-now** | ⚠️ Documented mill-hospital **AKI treatment cost = $253.48** (our `economics.json` uses $1,200 — see §9). ROI framings: $1.02/$1 5-yr average, $1.60/$1 by 2022, **negative in years 1–2**; the "22%" is an ILO/LIN summary number. |
-| **ILO — *Heat at work*** (2024) | free | uses-now | Secondary repackaging of the LIN studies (the 94%/10–20% are not independent of the papers above). |
+| **Hansson et al. 2025**, *Occupational & Environmental Medicine* (kidney outcomes) | free | reference | ~1,044 cane workers, 2017/18–2020/21. The **"94%"** is the decline in **new kidney injury among the highest-risk subgroup (burned cane cutters), from 21% in the first harvest to 1% in the third** — *not* a whole-workforce effect. The narrower AKI rate fell ~60% (20→8 per 1,000 worker-months). |
+| **Hansson et al. 2024**, *Annals of Work Exposures and Health* (productivity) | free | reference | The **10–20%** band rounds subgroup gains (~9% burned cane cutters, ~19% seed cutters), measured harvest-over-harvest. The mill changed how it cut cane in the same years, so rest was not the only cause. Output fell about 3% per °C of WBGT. Worker-level data "on reasonable request." |
+| **Schlader et al. 2025**, *Annals of Global Health* (economics) | free | reference | ⚠️ Documented mill-hospital **AKI treatment cost = $253.48** (our withdrawn model used $1,200 — see §8). ROI framings: $1.02/$1 5-yr average, $1.60/$1 by 2022, **negative in years 1–2**; the "22%" is an ILO/LIN summary number. |
+| **ILO — *Heat at work*** (2024) | free | reference | Secondary repackaging of the LIN studies (the 94%/10–20% are not independent of the papers above). |
 | **Butler-Dawson et al. 2019** — Guatemala sugarcane AKI | free | could-use | Cross-shift/biochemical AKI runs far higher than clinical AKI — frames our `baseline_aki_incidence`. |
 | **Lancet Countdown** heat & labour-capacity portal; **Kjellstrom et al.** ERFs | free | could-use / reference | Global heat-productivity exposure-response functions (calibrated mainly on outdoor-worker studies). |
 | **Global CKD cost reviews** (e.g. Chen et al. 2023) | free | reference | CKD/dialysis costs are downstream + high-income-skewed — not occupational-AKI treatment cost. |
@@ -185,18 +186,18 @@ The most important section. These are real voids, not oversights:
 
 ---
 
-## 8. Provenance caveats in the repo's tunable assumptions
+## 8. The guesses in the withdrawn business case
 
-The verifier flagged where shipped numbers are illustrative rather than directly sourced.
-All live in `data/economics.json` / `data/nicaragua_baseline.json` and are **meant to be
-tuned**; this is the honest accounting:
+The June 2026 return on investment and the injuries it said were avoided are
+[withdrawn](docs/ROI_AND_CLAIMS.md#what-weve-withdrawn). These inputs, in `data/economics.json` and
+`data/nicaragua_baseline.json`, were the weakest part of it:
 
 | Assumption | Shipped value | Status |
 |---|---|---|
 | `aki_case_cost_usd` | $1,200 | The peer-reviewed ISA mill-hospital AKI treatment cost is **$253.48**. Our figure is a higher proxy for medical + lost-time + replacement; **not the cited clinical cost.** |
-| `baseline_aki_incidence` | 0.10 / worker-season | **Definition-dependent and ambiguous**: cross-shift biochemical AKI runs 45–98%/season; clinically-diagnosed AKI is far rarer. 0.10 is a deliberately conservative midpoint, shown as a sensitivity range in the app. |
-| `heat_death_cost_usd` / `heat_death_per_aki_case` | $150,000 / 0.005 | **Not grounded in a Gulf-specific source** (no published value-of-statistical-life for GCC migrant workers was found). Excluded from the headline ROI for this reason. |
-| AKI "−94%" | effect size | A **highest-risk-subgroup, harvest-over-harvest** figure — not whole-workforce. The mechanistic model scales it by danger-coverage, but the headline should be quoted with this nuance. |
+| `baseline_aki_incidence` | 0.10 / worker-season | **Definition-dependent and ambiguous**: cross-shift biochemical AKI runs 45–98%/season; clinically-diagnosed AKI is far rarer. 0.10 was a guess between the two. |
+| `heat_death_cost_usd` / `heat_death_per_aki_case` | $150,000 / 0.005 | **Not grounded in a Gulf-specific source** (no published value-of-statistical-life for GCC migrant workers was found). |
+| AKI "−94%" | effect size | A **highest-risk-subgroup, harvest-over-harvest** figure — not whole-workforce. |
 | Effect-size transfer | Nicaragua → Gulf | **All** hard effect-size and cost data are Central-American sugarcane; transfer to Gulf construction carries real uncertainty. |
 | Intervention name | "Water-Rest-Shade (WRS)" | La Isla terms it **RSHH / RSH-S**. |
 

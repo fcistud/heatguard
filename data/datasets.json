@@ -66,10 +66,10 @@
   },
   "intervention": {
     "path": "nicaragua_baseline.json",
-    "source_note": "La Isla / Adelante WRS effect sizes (2024 ILO report)."
+    "source_note": "La Isla / Adelante results from one Nicaraguan sugar mill. Not measured on Gulf crews."
   },
   "economics": {
     "path": "economics.json",
-    "source_note": "Illustrative ROI assumptions — tunable, not empirical."
+    "source_note": "Assumptions behind the June 2026 business case. Not measured, not for quoting."
   }
 }

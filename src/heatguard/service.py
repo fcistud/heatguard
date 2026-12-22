@@ -250,7 +250,7 @@ def impact_sensitivity(site_key: str, crew: int = 100) -> list[dict]:
 
 
 def scale_projection(site_key: str, workforce: int = 5000, crew: int = 100) -> dict:
-    """Project the per-crew season impact up to a workforce (the scale / lives-saved story)."""
+    """The June 2026 workforce projection, kept for the record. Not for quoting: see ``scale``."""
     report = season_impact_report(site_key, crew)
     return scale.project(report, workforce).to_dict()
 

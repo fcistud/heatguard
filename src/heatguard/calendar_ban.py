@@ -1,9 +1,8 @@
-"""GCC calendar-based midday work bans — the foil HeatGuard improves on.
+"""GCC midday outdoor-work bans. This is the law: HeatGuard plans around it and never overrides it.
 
-Every Gulf state bans midday outdoor work on a fixed calendar window. The window
-ignores actual conditions, work intensity, and acclimatization, and only Qatar
-adds a (too-high) WBGT trigger. Comparing "what the calendar bans" with "what
-HeatGuard calls" is the heart of the demo.
+Every Gulf state bans midday outdoor work on a fixed calendar window, whatever the
+conditions, the work or the worker. Only Qatar adds a WBGT trigger. The hours past the
+limits that fall outside the window are the ones the engine reports as missed.
 
 Specs (from the brief):
   SA  12:00-15:00, 15 Jun - 15 Sep
@@ -18,6 +17,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, time
 
+# The summer these rules were last checked for. Ministries can change the dates each year:
+# Bahrain's season ended on 15 September in 2025 and on 31 August in 2026.
+CHECKED_FOR = 2026
+
 
 @dataclass(frozen=True, slots=True)
 class BanRule:
@@ -29,6 +32,7 @@ class BanRule:
     daily_end: time
     wbgt_cutoff_c: float | None = None
     fine_note: str | None = None
+    since: int | None = None        # first summer with these dates, if they changed recently
 
 
 GCC_BANS: dict[str, BanRule] = {
@@ -37,7 +41,7 @@ GCC_BANS: dict[str, BanRule] = {
                   fine_note="AED 5,000 per worker, up to AED 50,000"),
     "KW": BanRule("KW", "Kuwait", (6, 1), (8, 31), time(11, 0), time(16, 0)),
     "OM": BanRule("OM", "Oman", (6, 1), (8, 31), time(12, 30), time(15, 30)),
-    "BH": BanRule("BH", "Bahrain", (6, 15), (8, 31), time(12, 0), time(16, 0)),
+    "BH": BanRule("BH", "Bahrain", (6, 15), (8, 31), time(12, 0), time(16, 0), since=2026),
     "QA": BanRule("QA", "Qatar", (6, 1), (9, 15), time(10, 0), time(15, 30), wbgt_cutoff_c=32.1),
 }
 
@@ -129,8 +133,11 @@ _MONTHS = (
 )
 
 
-def in_words(country: str) -> str:
-    """The rule as a sentence for a site manager, or "" when there is none on record."""
+def in_words(country: str, year: int | None = None) -> str:
+    """The rule as a sentence for a site manager, or "" when there is none on record.
+
+    With a ``year``, it also says when the rule on file may not be the one in force then.
+    """
     rule = GCC_BANS.get(country)
     if rule is None:
         return ""
@@ -142,7 +149,12 @@ def in_words(country: str) -> str:
     )
     if rule.wbgt_cutoff_c is not None:
         text += f", and at any time above {rule.wbgt_cutoff_c} °C WBGT"
-    return text + "."
+    text += "."
+    if year is not None and year > CHECKED_FOR:
+        text += f" That was the rule for {CHECKED_FOR}. Check the dates for {year}."
+    elif year is not None and rule.since is not None and year < rule.since:
+        text += f" Those dates are from {rule.since}. The rule in {year} was different."
+    return text
 
 
 def describe(country: str) -> str:

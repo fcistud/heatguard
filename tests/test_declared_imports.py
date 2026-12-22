@@ -3,34 +3,15 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 from pathlib import Path
 
 import tomllib
 
 from heatguard._paths import _REPO_ROOT
 
-# stdlib / local modules that are not PyPI distributions
-_SKIP = {
-    "sys",
-    "os",
-    "pathlib",
-    "re",
-    "json",
-    "math",
-    "warnings",
-    "datetime",
-    "typing",
-    "collections",
-    "functools",
-    "itertools",
-    "dataclasses",
-    "argparse",
-    "shutil",
-    "subprocess",
-    "sqlite3",
-    "heatguard",
-    "__future__",
-}
+# Not PyPI distributions: the standard library, and this package.
+_SKIP = sys.stdlib_module_names | {"heatguard", "__future__"}
 
 # import name → distribution name when they differ
 _DIST = {

@@ -68,9 +68,11 @@ heat estimate for every daylight hour moves. Please review it as a safety change
 | 4 | The ISO 7933 strain model returns nothing when vapour pressure is outside 0.5–4.5 kPa. | The core-temperature check was silently off in very dry and very humid hours (110 of 1,605 daytime hours in Riyadh). Vapour pressure is now clamped to that range, like the other inputs. |
 | 5 | Heavy and very heavy work were allowed without rest where the published table gives no criterion for it. | Now capped at the highest published share (45 and 30 minutes an hour) until WBGT is under the Action Limit. |
 | 6 | The forecast summary joined separate days into one "recommended shift". | Riyadh read "Start at 05:00, finish by 19:00" across a banned midday. It now names one day and its longest lawful stretch. |
+| 7 | The season total of HeatGuard work hours included time inside the ban when the conditions were within limits. | Riyadh was credited with 76 hours per worker that nobody may work. Banned time no longer counts. |
+| 8 | The cost-benefit headline left out the lawful hours the signals stop. | Three new fields state it: `hours_given_up_value` and `net_if_crew_works_through_lo` / `_hi`. It is larger than the whole claimed benefit in every demo city. |
 
 Tests that fail on the old code: `test_openmeteo_alignment`, `test_wbgt`, `test_calendar_ban`,
-`test_hydration`, `test_worktables`, `test_api`.
+`test_hydration`, `test_worktables`, `test_api`, `test_economics`.
 
 ### What it changes on the demo day
 
@@ -92,11 +94,13 @@ The old engine was too permissive in the morning and too strict in the late afte
 | Hours above limits | 1516 → 1577 | 255 → 314 | 1611 → 1640 | 1287 → 1332 |
 | … missed by the ban | 1237 → 1298 | 97 → 164 | 1332 → 1361 | 437 → 504 |
 | Share covered by the ban | 18.4 → 17.7% | 62.0 → 47.8% | 17.3 → 17.0% | 66.0 → 62.2% |
-| Work hours per worker inside limits | 492.8 → 402.9 | 795.4 → 698.5 | 425.9 → 355.5 | 275.8 → 224.8 |
+| Lawful work hours per worker inside limits | 492.8 → 402.7 | 795.4 → 622.3 | 425.9 → 355.2 | 275.8 → 211.8 |
 | Hours under the ban alone | 1791 → 1837.5 | 1233 → 1326 | 1791 → 1837.5 | 747 → 792 |
 
-Cost-benefit figures fall with the work hours (Dubai return 3.3–5.3× → 3.0–4.6×). They still leave
-out the value of the hours lost, so they should not be quoted as they stand.
+Cost-benefit figures fall with the work hours (Dubai return 3.3–5.3× → 3.0–4.6×, Riyadh 7.3–10.4× →
+5.4–7.8×) and should not be quoted. For 100 people in Dubai the hours stopped are worth $538,000 at the
+model's own hourly value, against a claimed benefit of $28,000–44,000. `docs/ROI_AND_CLAIMS.md` says
+what can be claimed instead.
 
 ### Regeneration
 

@@ -151,7 +151,7 @@ def test_every_country_offered_has_its_ban_on_file():
 
 
 def test_elsewhere_is_told_that_no_law_is_built_in():
-    assert planning._legal_payload("ZZ") == {
+    assert planning._legal_payload("ZZ", calendar_ban.CHECKED_FOR + 1) == {
         "known": False,
         "description": "HeatGuard has no heat rules on file for this country. Check local law first.",
     }

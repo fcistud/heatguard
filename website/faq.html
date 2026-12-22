@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HeatGuard — FAQ</title>
-  <meta name="description" content="Frequently asked questions about HeatGuard: wearables vs site-level, WBGT accuracy, lives-saved, standards, the Nicaragua transfer, enforcement, privacy, cost, and more." />
+  <meta name="description" content="Questions about HeatGuard: the midday ban, lost hours, pay, wearables, accuracy, records and cost." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -32,10 +32,10 @@
         <ul class="nav">
           <li><a href="index.html"><span class="ico">🏠</span> Overview</a></li>
           <li><a href="problem.html"><span class="ico">🔥</span> The problem</a></li>
-          <li><a href="solution.html"><span class="ico">🛡️</span> The solution</a></li>
+          <li><a href="solution.html"><span class="ico">🦺</span> What it does</a></li>
           <li><a href="science.html"><span class="ico">🔬</span> How it works</a></li>
           <li><a href="data.html"><span class="ico">📊</span> Data &amp; research</a></li>
-          <li><a href="roi.html"><span class="ico">💰</span> Impact, ROI &amp; claims</a></li>
+          <li><a href="roi.html"><span class="ico">📏</span> What we claim</a></li>
           <li><a class="active" href="faq.html"><span class="ico">❓</span> FAQ</a></li>
           <li><a href="roadmap.html"><span class="ico">🗺️</span> Roadmap</a></li>
           <li><a href="glossary.html"><span class="ico">📖</span> Glossary</a></li>
@@ -46,7 +46,7 @@
           <span class="tt-icon" data-theme-icon>☀️</span>
           <span data-theme-label>Light mode</span>
         </button>
-        <a class="ext-link" href="http://localhost:5173" target="_blank" rel="noopener">▶ Live demo</a>
+        <a class="ext-link" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">▶ Run it</a>
         <a class="ext-link" href="https://github.com/fcistud/heatguard" target="_blank" rel="noopener">★ GitHub</a>
       </div>
     </aside>
@@ -54,112 +54,98 @@
     <main class="content">
       <article class="content-inner">
         <p class="eyebrow">FAQ</p>
-        <h1>Frequently asked questions</h1>
-        <p class="lead">
-          The common questions about how HeatGuard works, what it claims, and where it is honest
-          about its limits. Click any question to expand it.
-        </p>
+        <h1>Questions people ask</h1>
+        <p class="lead">Select a question to open it.</p>
 
         <details class="faq-item" open>
-          <summary>Why not put a wearable on every worker?</summary>
+          <summary>Does it replace the midday ban?</summary>
+          <div class="faq-body">
+            <p>No. The ban is the law, and every plan keeps to it. HeatGuard deals with the hours around it.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Will we lose working hours?</summary>
           <div class="faq-body">
             <p>
-              Cost, charging, breakage, and surveillance concerns kill per-worker hardware
-              adoption. One sensor per site, near-zero marginal cost per worker, is the adoptable
-              wedge. Wearables are a strong <em>next step</em> for personalisation and enforcement
-              — see the <a href="roadmap.html">roadmap</a>.
+              It depends on what you do now. If the site already stops for the heat, moving the
+              shift gives hours back. If the site works through the heat, keeping to the limits
+              costs hours, and moving the shift makes that cost smaller.
+              <a href="roi.html#hours">See the figures for seven cities.</a>
             </p>
           </div>
         </details>
 
         <details class="faq-item">
-          <summary>Is WBGT accurate without a sensor?</summary>
+          <summary>What if we can't start at four in the morning?</summary>
+          <div class="faq-body">
+            <p>Set your own earliest start and latest finish. Any shift that reaches cooler hours helps. The plan shows what each limit costs you.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>What happens to people's pay?</summary>
+          <div class="faq-body">
+            <p>HeatGuard plans hours, not wages. A shorter day outdoors can mean less pay for people on hourly rates or overtime. Settle that with the crew before you change the shift.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Do workers have to wear anything?</summary>
+          <div class="faq-body">
+            <p>No. The plan covers the site and the jobs. It asks for no names, no health data and no location tracking.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>How good is the heat estimate without a meter?</summary>
           <div class="faq-body">
             <p>
-              The estimate uses the validated Liljegren model from real weather; it is good for
-              the calendar-vs-adaptive comparison and the demo. For an operational deployment you
-              drop in a cheap on-site meter and the same engine runs on the measured value — the
-              dashboard shows both side by side.
+              We don't know yet for a Gulf site. The estimate uses a published model (Liljegren)
+              on weather that is itself modelled, and nobody has compared it with a meter on
+              site. Sites are often hotter than the forecast. If you have a WBGT meter, type in
+              the difference between its reading and ours, and the plan uses it. A basic meter
+              costs under £200.
             </p>
           </div>
         </details>
 
         <details class="faq-item">
-          <summary>How is "lives saved" calculated, and is it real?</summary>
+          <summary>Does the record prove that the crew rested?</summary>
+          <div class="faq-body">
+            <p>No. It shows what HeatGuard advised and when. It doesn't show what anyone did, and whoever holds the log could rebuild it.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>How many people will it protect?</summary>
           <div class="faq-body">
             <p>
-              It is AKI-cases-averted × a conservative death-per-AKI severity ratio (0.005),
-              scaled to a workforce. It is the most assumption-laden number and is labelled
-              <em>illustrative/conservative</em> everywhere. The per-crew danger-hours and
-              AKI-averted figures (derived on real weather) and the Nicaragua back-test are the
-              verifiable backbone. See <a href="roi.html">Impact, ROI &amp; claims</a>.
+              We don't know. Earlier versions gave totals for a whole workforce. We have
+              withdrawn them because they multiplied guesses. <a href="roi.html#withdrawn">See what else we have withdrawn.</a>
             </p>
           </div>
         </details>
 
         <details class="faq-item">
-          <summary>Does it need the internet?</summary>
-          <div class="faq-body">
-            <p>No — the demo weather is cached in the repo, so everything runs offline.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>What standards is it built on?</summary>
+          <summary>Do results from Nicaragua apply in the Gulf?</summary>
           <div class="faq-body">
             <p>
-              ISO 7243 (WBGT), ISO 7933 (Predicted Heat Strain), ISO 8996 (metabolic rate), the
-              ACGIH TLV / Action-Limit screening tables, and NIOSH acclimatization guidance. See
-              <a href="science.html">How it works</a> for how each is used and
-              <a href="data.html">Data &amp; research</a> for their licensing.
+              Bodies respond to heat in the same way everywhere, so the direction should hold. The
+              size of the effect may not. The study followed people cutting sugarcane at one mill,
+              with rest, shade and water run by supervisors every day. A Gulf building site has a
+              different climate, different work and different pressures.
             </p>
           </div>
         </details>
 
         <details class="faq-item">
-          <summary>Is the Nicaragua → Gulf transfer valid?</summary>
+          <summary>Can we use it outside the Gulf?</summary>
           <div class="faq-body">
             <p>
-              Directionally yes (the physiology is universal), but with real uncertainty in
-              magnitude — the sectors and climates differ. We are explicit about it, show the AKI
-              assumption as a range, and flag it as the headline area to validate with a Gulf
-              pilot. The "94%" is a highest-risk-subgroup (burned cane cutters) figure, not a
-              whole-workforce effect.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Won't employers just game it / not enforce it?</summary>
-          <div class="faq-body">
-            <p>
-              The hash-chained record makes monitoring and breaks <em>verifiable</em> (the
-              compliance shield), which raises the cost of non-compliance. But enforcement is
-              ultimately the hard part — which is one reason wearable-based confirmation of breaks
-              (<a href="roadmap.html">roadmap</a>) is valuable.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Why does the calendar ban "miss" so much?</summary>
-          <div class="faq-body">
-            <p>
-              It is a clock window. WBGT (which captures humidity and sun) can be lethal at 9 a.m.
-              or in May, outside the noon-in-season window; and a cool in-season noon is
-              needlessly banned. See <a href="problem.html">the problem</a> for the full failure
-              modes.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Can it handle other regions or sectors?</summary>
-          <div class="faq-body">
-            <p>
-              Yes — sites, weather sources, the ban rules, and work intensities are all
-              configurable. The engine is generic occupational heat-stress; agriculture and
-              logistics are natural extensions.
+              The heat limits apply anywhere, and you can enter any location. The built-in legal
+              rules cover only Saudi Arabia, the UAE, Qatar, Kuwait, Oman and Bahrain. Elsewhere
+              the plan tells you that it has no rules on file, so check local law first.
             </p>
           </div>
         </details>
@@ -167,59 +153,35 @@
         <details class="faq-item">
           <summary>What does it cost?</summary>
           <div class="faq-body">
+            <p>We haven't set a price. This is a prototype and the code is open.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Does it need the internet?</summary>
+          <div class="faq-body">
+            <p>A live forecast does. On your own computer, last summer works offline for seven Gulf cities, and four of them have a sample forecast.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>What standards does it use?</summary>
+          <div class="faq-body">
             <p>
-              ~$95/worker/season in the modelled program (mostly one-time capital) plus a ~$300
-              on-site WBGT meter per site. The modelled ROI is 3–10×.
+              ISO 7243 for the heat index, the ACGIH tables for work and rest, ISO 7933 for body
+              temperature and sweat, ISO 8996 for how hard a job is, and NIOSH guidance for new
+              arrivals and drinking. <a href="science.html">How it works</a> goes through each one.
             </p>
           </div>
         </details>
 
         <details class="faq-item">
-          <summary>What about privacy?</summary>
+          <summary>How is it tested?</summary>
           <div class="faq-body">
             <p>
-              The compliance log records <em>conditions and protective actions</em>, not
-              individual location, biometrics, or continuous tracking. The only identifier is a
-              worker/crew id the operator controls and can pseudonymise.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>What happens at the edges of the physiological model (e.g. extreme humidity)?</summary>
-          <div class="faq-body">
-            <p>
-              Inputs are clamped to the ISO 7933 validity envelope; if the model still can't
-              solve, HeatGuard falls back to a conservative estimate and the regulatory table
-              remains the backstop — PHS can only <em>tighten</em> the schedule, never loosen it.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>How is the impact validated?</summary>
-          <div class="faq-body">
-            <p>
-              An automated <code>pytest</code> suite covers the table values, WBGT/PHS sanity, the
-              acclimatization ramp, the scheduler logic, tamper detection, the mechanistic impact,
-              the economics, and the full API surface. The <strong>Nicaragua back-test</strong>
-              (<code>heatguard backtest</code>) asserts the impact model reproduces the documented
-              La Isla / Adelante outcome (AKI −94%, productivity +10–20%) and fails loudly if an
-              effect size is ever changed. GitHub Actions CI runs the tests on every push and PR.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Why a $1,200 AKI cost when the clinical figure is $253?</summary>
-          <div class="faq-body">
-            <p>
-              The peer-reviewed Nicaragua mill-hospital AKI <em>treatment</em> cost is $253.48.
-              The $1,200 we use is a higher proxy for the <em>total</em> burden — medical plus lost
-              time plus replacement — not the clinical bill. It is flagged as illustrative and
-              tunable, and the headline ROI excludes the most dramatic terms (death-averted,
-              turnover) specifically to avoid over-claiming. See
-              <a href="roi.html">Impact, ROI &amp; claims</a>.
+              Automated tests check the published tables, the bans to the minute, the planner's
+              rules and every figure on these pages. They show that the software does what we say
+              it does. They don't show that it works on a site. Only a pilot can do that.
             </p>
           </div>
         </details>
@@ -227,19 +189,14 @@
         <details class="faq-item">
           <summary>Is this certified safety equipment?</summary>
           <div class="faq-body">
-            <p>
-              No. HeatGuard is standards-based and unit-tested, but it is a hackathon prototype
-              built to demonstrate the approach. It is explicitly <strong>not</strong> a
-              substitute for certified occupational safety equipment, and conformance auditing
-              would require the authoritative (paywalled) ISO and ACGIH texts.
-            </p>
+            <p>No. It is a prototype that gives advice. It doesn't replace a safety officer, a certified meter or legal advice.</p>
           </div>
         </details>
 
         <nav class="page-nav">
           <a class="prev" href="roi.html">
             <span class="pn-dir">← Previous</span>
-            <span class="pn-title">Impact, ROI &amp; claims</span>
+            <span class="pn-title">What we claim</span>
           </a>
           <a class="next" href="roadmap.html">
             <span class="pn-dir">Next →</span>

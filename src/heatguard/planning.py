@@ -229,11 +229,11 @@ def _site_payload(site: Site, spec: SiteInput) -> dict:
     }
 
 
-def _legal_payload(country: str) -> dict:
+def _legal_payload(country: str, year: int) -> dict:
     known = country in calendar_ban.GCC_BANS
     return {
         "known": known,
-        "description": calendar_ban.in_words(country) if known else (
+        "description": calendar_ban.in_words(country, year) if known else (
             "HeatGuard has no heat rules on file for this country. Check local law first."
         ),
     }
@@ -406,7 +406,7 @@ def plan(q: PlanQuestion) -> dict:
         "local_time": None if past else feed.asked_at.astimezone(
             feed.samples[0].timestamp.tzinfo
         ).strftime("%Y-%m-%dT%H:%M"),
-        "legal": _legal_payload(site.country),
+        "legal": _legal_payload(site.country, (days or [feed.today])[-1].year),
         "pattern": next((_pattern_blocks(p.pattern) for p in plans if p.pattern), []),
         "days": [_day_payload(grid, p, request, name, q.emergency_contact) for p in plans],
         "levers": [_lever_payload(x) for x in planner.levers(grid, days, request)],
@@ -427,7 +427,7 @@ def site_check(q: ShiftQuestion) -> dict:
     return {
         "site": _site_payload(site, q.site),
         "weather": _weather_payload(feed),
-        "legal": _legal_payload(site.country),
+        "legal": _legal_payload(site.country, c.start.year),
         "period": {
             "start": c.start.isoformat(),
             "end": c.end.isoformat(),

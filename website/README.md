@@ -9,15 +9,19 @@ bundler. The only network dependency is a Google Fonts `<link>`; everything else
 
 | File | Page |
 |---|---|
-| `index.html` | Overview — the one-minute pitch, the danger & scale, links to the demo and repo |
-| `problem.html` | The problem — the GCC calendar ban (wrong in both directions), the danger, the AKI/heat science |
-| `solution.html` | The solution — the four things it does; why site-level, not a wearable |
-| `science.html` | How it works — WBGT, ACGIH work-rest, ISO 7933 PHS, NIOSH acclimatization, the decision logic, the compliance log (plain then technical) |
-| `data.html` | Data & research — the datasets with access tags, the standards, the Nicaragua evidence, the honest gaps |
-| `roi.html` | Impact, ROI & claims — the formulas, the Dubai/Riyadh worked examples, the per-claim confidence table |
-| `faq.html` | The full FAQ |
-| `roadmap.html` | Roadmap & next steps — cheap wearables, demographic personalisation, heart-rate/sweat integration, and more |
+| `index.html` | Overview: what HeatGuard does, who is at risk, where the project stands |
+| `problem.html` | The problem: the midday bans, what they leave out, what is known to help |
+| `solution.html` | What it does: the shift plan, the crew card, the report on last summer |
+| `science.html` | How it works: heat stress, limits, new arrivals, how a plan is chosen, the record |
+| `data.html` | Data and research: sources with their licences, the studies, the gaps |
+| `roi.html` | What we claim: the hours table, what it costs an employer, what we have withdrawn |
+| `faq.html` | FAQ |
+| `roadmap.html` | Roadmap: what we need to learn before we build more |
 | `glossary.html` | Glossary |
+
+`scripts/public_numbers.py` writes the table in `roi.html` and every `data-figure` in these pages, and a
+test fails when they are out of date. Don't type those figures by hand. Check anything else against
+[what we claim](../docs/ROI_AND_CLAIMS.md).
 
 Shared assets: `styles.css` (light + dark themes via CSS variables) and `app.js` (theme
 toggle persisted to `localStorage`, mobile nav drawer).
@@ -37,9 +41,6 @@ Or, if you prefer to serve it (any static server works):
 ```bash
 python3 -m http.server 8080   # then visit http://localhost:8080
 ```
-
-The "Live demo" link in the sidebar points at `http://localhost:5173` (the React dashboard);
-the "GitHub" link points at `https://github.com/fcistud/heatguard`.
 
 ## Theme
 

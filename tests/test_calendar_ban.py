@@ -65,6 +65,16 @@ def test_describe():
     assert "WBGT" in cb.describe("QA")
 
 
+def test_a_later_summer_is_told_to_check_the_dates():
+    rule = "The UAE bans outdoor work from 12:30 to 15:00, 15 June to 15 September."
+    assert cb.in_words("AE") == cb.in_words("AE", cb.CHECKED_FOR) == cb.in_words("AE", 2024) == rule
+    assert cb.in_words("AE", 2027) == f"{rule} That was the rule for 2026. Check the dates for 2027."
+
+
+def test_an_earlier_summer_is_told_when_the_dates_have_changed():
+    assert cb.in_words("BH", 2024).endswith("Those dates are from 2026. The rule in 2024 was different.")
+
+
 def _at(hour, minute=0, tz=TZ4, month=7, day=15):
     return datetime(2024, month, day, hour, minute, tzinfo=tz)
 

@@ -384,6 +384,10 @@ thead th {
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--panel-2); }
 td code, th code { white-space: nowrap; }
+th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
+td.n { white-space: nowrap; }
+@media (min-width: 700px) { .bans td:nth-child(2), .bans td:nth-child(3) { white-space: nowrap; } }
+@media (max-width: 560px) { .shift-col { display: none; } }
 
 /* ---- Callouts ------------------------------------------------------------- */
 .callout {

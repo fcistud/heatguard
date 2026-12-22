@@ -1,7 +1,5 @@
 // Thin fetch layer for the HeatGuard FastAPI backend.
 import type {
-  Backtest,
-  BusinessCase,
   DecideRequest,
   DecideResponse,
   DemoPayload,
@@ -12,8 +10,6 @@ import type {
   PlanQuestion,
   PlanResponse,
   PolicyAnswer,
-  ScaleResponse,
-  SensitivityRow,
   ShiftQuestion,
   SiteCheckResponse,
   SiteSummary,
@@ -136,13 +132,6 @@ export const api = {
     ),
   impact: (siteKey: string, crew = 100) =>
     getJSON<ImpactReport>(`/impact/${siteKey}?crew=${crew}`),
-  economics: (siteKey: string, crew = 100) =>
-    getJSON<BusinessCase>(`/economics/${siteKey}?crew=${crew}`),
-  sensitivity: (siteKey: string, crew = 100) =>
-    getJSON<SensitivityRow[]>(`/sensitivity/${siteKey}?crew=${crew}`),
-  scale: (siteKey: string, workforce = 5000) =>
-    getJSON<ScaleResponse>(`/scale/${siteKey}?workforce=${workforce}`),
-  backtest: () => getJSON<Backtest>("/backtest"),
   forecast: (siteKey: string) => getJSON<ForecastTimeline>(`/forecast/${siteKey}`),
   plan: (question: PlanQuestion) => getJSON<PlanResponse>("/plan", post(question)),
   siteCheck: (question: ShiftQuestion) =>

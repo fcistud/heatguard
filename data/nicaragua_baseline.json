@@ -1,11 +1,12 @@
 {
-  "source": "La Isla Network / Adelante Initiative, Ingenio San Antonio (ISA), Nicaragua; effect sizes per the 2024 ILO report on the Water-Rest-Shade (WRS) intervention.",
+  "source": "La Isla Network / Adelante Initiative, Ingenio San Antonio (ISA), Nicaragua. Figures as used in the June 2026 hackathon model.",
+  "correction": "December 2026: model inputs, not results to quote for a Gulf crew. 94% is the fall in new kidney injury among burned-cane cutters, the group at highest risk, from the first harvest to the third (21% to 1%, Hansson et al. 2025, Occupational and Environmental Medicine 82:270). Acute kidney injury fell by more than half. Output rose about 9% for burned-cane and 19% for seed-cane cutters while the mill also changed how it cut cane (Hansson et al. 2024, Annals of Work Exposures and Health 68:366). The programme returned $1.02 per $1.00 on average over five years, after losses in the first two (Schlader et al. 2025, Annals of Global Health, doi 10.5334/aogh.4753). See docs/ROI_AND_CLAIMS.md.",
   "intervention": "Water-Rest-Shade (WRS): mandated breaks, shade tents, and purified water with electrolytes.",
   "outcomes": {
     "aki_reduction": 0.94,
     "productivity_gain_lo": 0.10,
     "productivity_gain_hi": 0.20,
-    "note": "Acute kidney injury (AKI) reduced ~94%; productivity increased 10-20% despite reduced functional working time, so total productivity is maintained or raised."
+    "note": "Model inputs, not findings to quote: see 'correction'."
   },
   "crew_reference": {
     "workers": 100,
@@ -20,5 +21,5 @@
     {"item": "Worker training", "usd": 10, "type": "capital"},
     {"item": "Program staff (amortised per worker)", "usd": 25, "type": "recurring"}
   ],
-  "cost_note": "Illustrative figures derived from the published Adelante cost-component list; mostly small one-time capital. The economic finding is that the intervention pays for itself because productivity is maintained while injury and downtime fall."
+  "cost_note": "Illustrative figures derived from the published Adelante cost-component list; mostly small one-time capital. Published economics: see 'correction'."
 }

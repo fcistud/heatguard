@@ -120,11 +120,12 @@ These are intentional failure drills — do not merge:
 # 4) Introduce an ESLint error in web/src → web-build red
 ```
 
-## Measured suite size
+## Published figures
 
-As of WO-017 (monitoring validation + policy retrieval rename), ``pytest --collect-only -q``
-on Python **3.12** reports **265** collected tests. CI job output remains authoritative when
-in doubt.
+`tests/test_public_numbers.py` runs the engine for each city in `data/public_numbers.json` and fails if
+a figure has moved, or if the README, the landing page, the docs site or the claims page shows a
+different one. `python scripts/public_numbers.py` writes them all again. Read the difference before you
+commit it: those are the numbers we give customers.
 
 ### Characterization baseline replaced by WO-003
 
