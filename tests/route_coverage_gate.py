@@ -16,7 +16,7 @@ from heatguard.boundary.enforcement import classify_request
 # Bumping this number requires classifying the new route in
 # ``src/heatguard/boundary/enforcement.py`` (``_ROUTE_SPEC``) and updating
 # ``tests/fixtures/route_inventory.json`` in the same change — do not bump blindly.
-NON_PROBE_ROUTE_COUNT = 29
+NON_PROBE_ROUTE_COUNT = 31
 
 EXEMPT_PATHS = (
     "/health",

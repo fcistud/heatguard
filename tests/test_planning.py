@@ -1,0 +1,217 @@
+"""POST /plan and POST /site-check: what a site manager types in, and what comes back."""
+from __future__ import annotations
+
+import copy
+
+import pytest
+from fastapi.testclient import TestClient
+
+from heatguard import calendar_ban, planning
+from heatguard.api import app
+from heatguard.weather.live import WeatherUnavailable
+
+client = TestClient(app)
+
+QUESTION = {
+    "site": {"key": "dubai", "name": "Al Quoz 4"},
+    "usual": {"start_min": 360, "end_min": 1080, "break_start_min": 660, "break_min": 240},
+    "limits": {"earliest_min": 240, "latest_min": 1200, "split_ok": True},
+    "tasks": [
+        {"name": "Rebar", "intensity": "heavy", "place": "sun", "hours": 3},
+        {"name": "Blockwork", "intensity": "moderate", "place": "sun", "hours": 3},
+        {"name": "Snagging", "intensity": "light", "place": "shade", "hours": 2},
+    ],
+    "crew": {"size": 40, "new_arrivals": 6, "new_arrival_day": 1},
+}
+
+
+def ask(path="/plan", **changes):
+    body = copy.deepcopy(QUESTION)
+    if path == "/site-check":
+        body.pop("replay", None)
+    return client.post(path, json=body | changes)
+
+
+def message(response) -> str:
+    detail = response.json()["detail"]
+    return detail if isinstance(detail, str) else " ".join(d["msg"] for d in detail)
+
+
+# --- plan -----------------------------------------------------------------------
+
+
+def test_plan_for_the_coming_days_says_where_the_weather_came_from():
+    response = ask()
+    assert response.status_code == 200
+    body = response.json()
+    assert body["weather"]["source"] == "sample"  # tests never touch the network
+    assert body["weather"]["attribution"].startswith("Weather data by Open-Meteo.com")
+    assert body["local_time"] == "2026-06-21T00:00"
+    assert [d["date"] for d in body["days"]] == ["2026-06-21", "2026-06-22"]
+    assert body["site"]["name"] == "Al Quoz 4" and body["site"]["country_name"] == "United Arab Emirates"
+
+
+def test_replaying_last_summer_starts_at_its_hottest_days():
+    body = ask(replay=True).json()
+    assert body["weather"]["source"] == "archive" and body["local_time"] is None
+    assert len(body["days"]) == planning.PLAN_DAYS
+    peaks = [max(s["wbgt_c"] for s in d["strip"]) for d in body["days"]]
+    assert max(peaks) > 34
+
+
+def test_nothing_the_page_shows_as_work_is_inside_the_ban():
+    for day in ask(replay=True).json()["days"]:
+        assert day["ban"] == {"start_min": 750, "end_min": 900}
+        for block in day["blocks"]:
+            assert block["end_min"] <= 750 or block["start_min"] >= 900
+        for slot in day["slots"]:
+            assert slot["work_min"] + slot["rest_min"] == 60
+
+
+def test_the_page_gets_numbers_that_agree_with_each_other():
+    body = ask(replay=True).json()
+    for day in body["days"]:
+        assert sum(s["work_min"] for s in day["slots"]) / 120 == pytest.approx(day["inside_h"], abs=0.06)
+        assert sum(t["plan_h"] for t in day["tasks"]) == pytest.approx(day["inside_h"], abs=0.16)
+        assert day["recovered_h"] == pytest.approx(day["inside_h"] - day["usual"]["inside_h"], abs=0.11)
+        assert set(day["cards"]) == {"en", "ar", "hi", "ur", "bn", "ne"}
+        assert "Al Quoz 4" in day["cards"]["en"]
+
+
+def test_each_lever_can_be_applied_as_it_is_offered():
+    body = ask(replay=True, limits={"earliest_min": 360, "latest_min": 1080, "split_ok": False}).json()
+    lever = next(x for x in body["levers"] if x["id"] == "start_earlier")
+    assert lever["limits"] == {"earliest_min": 300, "latest_min": 1080, "split_ok": False}
+    after = ask(replay=True, limits=lever["limits"]).json()
+    average = lambda b: sum(d["inside_h"] for d in b["days"]) / len(b["days"])  # noqa: E731
+    assert average(after) - average(body) == pytest.approx(lever["gain_h"], abs=0.11)
+
+
+def test_a_site_meter_reading_moves_the_plan():
+    """A site hotter than the forecast must get fewer hours, never more."""
+    base = ask(replay=True).json()["days"]
+    hotter = ask(replay=True, meter_offset_c=2.0).json()["days"]
+    assert sum(d["inside_h"] for d in hotter) < sum(d["inside_h"] for d in base)
+
+
+def test_replay_can_start_on_a_chosen_date():
+    body = ask(replay_from="2025-06-10").json()
+    assert [d["date"] for d in body["days"]] == [f"2025-06-{d}" for d in (10, 11, 12, 13)]
+    outside = ask(replay_from="2025-12-01")
+    assert outside.status_code == 422 and "covers 2025-05-01 to 2025-09-14" in message(outside)
+
+
+# --- season check ---------------------------------------------------------------
+
+
+def test_site_check_adds_up_and_names_its_period():
+    body = ask("/site-check").json()
+    assert body["period"] == {
+        "start": "2025-05-01", "end": "2025-09-14", "days": 137, "days_without_data": 0,
+    }
+    worker = body["per_worker"]
+    assert worker["usual_inside_h"] <= worker["reordered_h"] <= worker["plan_inside_h"]
+    assert worker["scheduled_h"] == 8 * 137
+    assert worker["recovered_h"] == worker["plan_inside_h"] - worker["usual_inside_h"]
+    assert sum(m["days"] for m in body["months"]) == 137
+    assert all(m["blocks"] for m in body["months"])
+    assert body["ban_season_start"] == "2025-06-15" and body["over_h_before_ban_season"] > 0
+
+
+# --- the right law for the right place -------------------------------------------
+
+
+@pytest.mark.parametrize(("lat", "lon", "picked", "says"), [
+    (25.20, 55.27, "SA", "in United Arab Emirates, not Saudi Arabia"),
+    (25.29, 51.53, "SA", "in Qatar, not Saudi Arabia"),
+    (26.22, 50.58, "SA", "in Bahrain, not Saudi Arabia"),
+    (55.27, 25.20, "AE", "not in United Arab Emirates"),       # swapped coordinates
+    (25.20, 55.27, "ZZ", "has a midday ban"),
+    (29.37, 47.98, "ZZ", "has a midday ban"),
+])
+def test_a_wrong_country_is_refused_before_the_wrong_ban_is_applied(lat, lon, picked, says):
+    response = ask(site={"name": "x", "lat": lat, "lon": lon, "country": picked})
+    assert response.status_code == 422
+    assert says in message(response)
+
+
+@pytest.mark.parametrize(("lat", "lon", "country", "tz"), [
+    (24.21, 55.74, "AE", "Asia/Dubai"),     # Al Ain
+    (24.25, 55.79, "OM", "Asia/Muscat"),    # Buraimi, across the fence
+    (25.15, 52.87, "AE", "Asia/Dubai"),     # Das Island, offshore
+    (1.29, 103.64, "ZZ", "auto"),           # Singapore
+])
+def test_real_sites_near_borders_and_offshore_are_accepted(lat, lon, country, tz):
+    site = planning.resolve_site(planning.SiteInput(name="x", lat=lat, lon=lon, country=country))
+    assert (site.country, site.tz) == (country, tz)
+
+
+def test_every_country_offered_has_its_ban_on_file():
+    assert set(planning.COUNTRIES) - {"ZZ"} == set(calendar_ban.GCC_BANS)
+
+
+def test_elsewhere_is_told_that_no_law_is_built_in():
+    assert planning._legal_payload("ZZ") == {
+        "known": False,
+        "description": "HeatGuard has no heat rules on file for this country. Check local law first.",
+    }
+
+
+# --- bad input and outages -------------------------------------------------------
+
+
+@pytest.mark.parametrize(("changes", "says"), [
+    ({"site": {}}, "Give a listed city"),
+    ({"site": {"key": "atlantis"}}, "Unknown city"),
+    ({"usual": {"start_min": 365, "end_min": 1080}}, "on the hour or half hour"),
+    ({"usual": {"start_min": 600, "end_min": 540}}, "end after it starts"),
+    ({"usual": {"start_min": 0, "end_min": 1800}}, "between 2 and 12 working hours"),
+    ({"limits": {"earliest_min": 1140, "latest_min": 1200}}, "at least two hours"),
+    ({"crew": {"size": 5, "new_arrivals": 6}}, "cannot outnumber"),
+    ({"tasks": []}, "at least 1 item"),
+    ({"tasks": QUESTION["tasks"] * 2}, "at most 4 items"),
+    ({"surprise": 1}, "Extra inputs are not permitted"),
+])
+def test_bad_input_is_explained(changes, says):
+    response = ask(**changes)
+    assert response.status_code == 422
+    assert says in message(response)
+
+
+def test_no_weather_is_an_honest_503():
+    response = ask(site={"key": "kuwait_city"})  # no sample forecast is committed for Kuwait
+    assert response.status_code == 503
+    assert "no sample forecast" in message(response)
+
+
+def test_a_provider_outage_never_turns_into_a_plan(monkeypatch):
+    def down(_site):
+        raise WeatherUnavailable("weather service timed out")
+
+    monkeypatch.setattr(planning.LIVE, "forecast", down)
+    monkeypatch.setattr(planning.LIVE, "last_summer", down)
+    assert ask().status_code == ask("/site-check").status_code == 503
+
+
+def test_names_cannot_break_the_printed_card():
+    body = ask(
+        replay=True, site={"key": "dubai", "name": "  Tower\n\u202e 9 "}, emergency_contact="1\n2",
+    ).json()
+    card = body["days"][0]["cards"]["en"]
+    assert card.splitlines()[0].startswith("Heat plan · Tower 9 · ")
+    assert "call 1 2." in card
+
+
+def test_nothing_a_customer_types_is_logged(capfd):
+    secret = "Zebra-Tower-77"
+    assert ask(site={"key": "dubai", "name": secret}, emergency_contact="0501234567").status_code == 200
+    out, err = capfd.readouterr()
+    assert secret not in out + err and "0501234567" not in out + err
+
+
+def test_repeat_questions_reuse_the_heat_grid():
+    planning._grids.clear()
+    for hours in (3, 4, 5):
+        tasks = [QUESTION["tasks"][0] | {"hours": hours}]
+        assert ask(replay=True, tasks=tasks).status_code == 200
+    assert len(planning._grids) == 1

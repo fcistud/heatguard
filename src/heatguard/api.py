@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from . import health as health_probes
-from . import service
+from . import planning, service
 from .boundary.api_keys import KeyStoreRef, load_key_store
 from .boundary.auth_mode import AuthModeRef, load_auth_modes
 from .boundary.cors_config import ConfigurationError, CorsSettings, resolve_cors_settings
@@ -34,6 +34,7 @@ from .contracts import HourAdvisoryPayload, TimelineResponse
 from .observability import CorrelationMiddleware, configure_logging, get_logger
 from .sites import get_site
 from .types import MetabolicCategory
+from .weather.live import WeatherUnavailable, log_licence_reminder
 
 log = get_logger(__name__)
 _KEY_STORE_REF = KeyStoreRef()
@@ -155,6 +156,7 @@ async def lifespan(app: FastAPI):
         "heatguard.runtime",
         python=f"{v.major}.{v.minor}.{v.micro}",
     )
+    log_licence_reminder()
     loop = asyncio.get_running_loop()
     started = time.perf_counter()
     await loop.run_in_executor(None, _warm_caches)
@@ -463,11 +465,33 @@ def forecast(site_key: str) -> dict:
         raise HTTPException(404, f"Unknown site '{site_key}'.")
     try:
         return service.forecast_timeline(site_key)
-    except FileNotFoundError:
-        raise HTTPException(
-            503,
-            f"Forecast not cached for '{site_key}'. Run `heatguard fetch-datasets`.",
-        )
+    except WeatherUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+def _answer(run, question) -> dict:
+    """Planner errors become messages a site manager can act on."""
+    try:
+        return run(question)
+    except planning.PlanningError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except WeatherUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.post("/plan", summary="Plan the coming shifts for a site")
+def plan_shifts(question: planning.PlanQuestion) -> dict:
+    """The shift, breaks and task order that keep the most work inside heat limits.
+
+    Outdoor work is never placed inside a midday ban. Nothing sent here is stored.
+    """
+    return _answer(planning.plan, question)
+
+
+@app.post("/site-check", summary="Replay last summer against a site's usual shift")
+def site_check(question: planning.ShiftQuestion) -> dict:
+    """How often the usual shift passed heat limits, and what moving it would have kept."""
+    return _answer(planning.site_check, question)
 
 
 @app.get("/policy/corpus")

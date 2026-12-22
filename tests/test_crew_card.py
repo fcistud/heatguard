@@ -1,0 +1,114 @@
+"""Crew card: short, correct, in the crew's language, and never more than instructions."""
+from __future__ import annotations
+
+import re
+from dataclasses import replace
+from datetime import date
+
+import pytest
+
+from heatguard import crew_card
+from heatguard import planner as P
+from heatguard.types import Exposure, MetabolicCategory as MC
+
+from test_planner import REQUEST, _grid, grids  # noqa: F401  (fixture)
+
+LANGUAGES = ("en", "ar", "hi", "ur", "bn", "ne")
+DAY = date(2025, 6, 20)  # inside the UAE ban season
+
+
+@pytest.fixture(scope="module")
+def plan(grids):  # noqa: F811
+    return P.plan_day(grids["dubai"], DAY, REQUEST)
+
+
+def _card(plan, language="en", **kw):
+    return crew_card.render(plan, site_name="Al Quoz 4", country="AE", language=language, **kw)
+
+
+def test_every_language_says_the_same_things():
+    """A missing line or placeholder in one language would hide a safety instruction."""
+    english = crew_card.phrases()["en"]
+    assert tuple(crew_card.phrases()) == LANGUAGES
+    for code, phrases in crew_card.phrases().items():
+        assert phrases.keys() == english.keys(), code
+        for key, text in phrases.items():
+            if isinstance(text, str):
+                assert text.strip(), (code, key)
+                assert set(re.findall(r"{\w+}", text)) == set(re.findall(r"{\w+}", str(english[key]))), (code, key)
+
+
+def test_only_english_is_marked_as_reviewed():
+    """Change this only when a fluent speaker has signed the wording off."""
+    assert [x["code"] for x in crew_card.languages() if x["reviewed"]] == ["en"]
+    assert [x["code"] for x in crew_card.languages() if x["rtl"]] == ["ar", "ur"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_card_carries_the_plan_the_ban_and_the_emergency_number(plan, language):
+    card = _card(plan, language, contact="+971 50 000 0000")
+    for start, end in plan.blocks():
+        assert f"{start:%H:%M}-{end:%H:%M}" in card
+    assert "12:30-15:00" in card
+    assert "+971 50 000 0000" in card
+    assert "{" not in card
+
+
+def test_times_stay_in_order_inside_right_to_left_text(plan):
+    for language in ("ar", "ur"):
+        for span in re.findall(r".?\d\d:\d\d-\d\d:\d\d.?", _card(plan, language)):
+            assert span[0] == "\u2066" and span[-1] == "\u2069", span
+
+
+def test_no_number_means_a_blank_to_fill_in_never_a_guess(plan):
+    card = _card(plan)
+    assert "the site emergency number: ____" in card
+    assert not re.search(r"\b(999|998|997|112|911)\b", card)
+
+
+def test_analysis_never_reaches_the_crew(plan):
+    text = " ".join(_card(plan, x).lower() for x in LANGUAGES)
+    for word in ("reclaim", "recover", "scenario", "wbgt", "productiv"):
+        assert word not in text
+
+
+def test_no_work_line_overlaps_the_ban(plan):
+    for start, end in re.findall(r"^(\d\d:\d\d)-(\d\d:\d\d)  ", _card(plan), flags=re.M):
+        assert end <= "12:30" or start >= "15:00"
+
+
+def test_new_workers_get_their_own_hours_and_the_strictest_cycle(plan):
+    line = next(x for x in _card(plan).splitlines() if x.startswith("New workers"))
+    exposed = [s for s in plan.slots if s.new_arrival_min_per_hour > 0]
+    assert f"{exposed[0].start:%H:%M}-" in line and "Snagging" in line
+    strictest = min(s.new_arrival_min_per_hour for s in exposed)
+    assert ("normal breaks" if strictest == 60 else f"work {strictest} min") in line
+
+
+def test_a_crew_with_nobody_new_has_no_new_worker_line(grids):  # noqa: F811
+    plan = P.plan_day(grids["dubai"], DAY, replace(REQUEST, crew=P.Crew(50)))
+    assert "New workers" not in _card(plan)
+
+
+def test_a_day_too_hot_to_work_says_so_and_still_states_the_law():
+    grid = _grid(tdb=49.0, rh=35.0, sun=1000.0)
+    plan = P.plan_day(grid, date(2024, 7, 15), REQUEST)
+    card = crew_card.render(plan, site_name="Site", country="SA")
+    assert "No outdoor work today. It is too hot." in card
+    assert "No outdoor work 12:00-15:00. This is the law." in card
+    assert "Work:" not in card
+
+
+def test_water_covers_the_need_without_passing_the_safe_maximum(plan):
+    amount = crew_card.water_ml_per_20_min(plan.slots)
+    need = max(s.drink_l_per_h for s in plan.slots) * 1000 / 3
+    assert need <= amount <= 450  # NIOSH: never more than about 1.4 L an hour
+    assert crew_card.water_ml_per_20_min(()) == 150
+
+
+def test_mild_day_reads_as_a_normal_day():
+    request = replace(REQUEST, tasks=(P.Task("Snagging", MC.LIGHT, Exposure.INDOOR, 10),))
+    plan = P.plan_day(_grid(tdb=20.0), date(2024, 7, 15), request)
+    assert "06:00-11:00  Snagging: normal breaks" in crew_card.render(
+        plan, site_name="Site", country="ZZ"
+    )

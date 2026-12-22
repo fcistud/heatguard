@@ -19,14 +19,21 @@ echo "==> Caching datasets (Open-Meteo; skips if already cached)"
 heatguard fetch-datasets
 
 echo "==> Starting API on http://localhost:${API_PORT}"
+# Synthetic boundary secrets for local use only; the API will not boot without them.
+eval "$(python3 scripts/dev_env.py)"
 python3 -m uvicorn heatguard.api:app --port "${API_PORT}" > /tmp/heatguard_api.log 2>&1 &
 API_PID=$!
 trap 'kill ${API_PID} 2>/dev/null || true' EXIT
 
 # wait for the API process (liveness); readiness is separate for orchestrators
-for _ in $(seq 1 30); do
-  curl -s "http://localhost:${API_PORT}/health/live" >/dev/null 2>&1 && break
-  sleep 1
+for _ in $(seq 1 60); do
+  curl -sf "http://localhost:${API_PORT}/health/live" >/dev/null 2>&1 && break
+  if ! kill -0 "${API_PID}" 2>/dev/null; then
+    echo "    The API stopped while starting. Last lines of /tmp/heatguard_api.log:"
+    tail -n 5 /tmp/heatguard_api.log
+    exit 1
+  fi
+  sleep 0.5
 done
 echo "    API live: $(curl -s "http://localhost:${API_PORT}/health/live" || echo 'not up — see /tmp/heatguard_api.log')"
 echo "    API ready: $(curl -s "http://localhost:${API_PORT}/health/ready" || echo 'not ready')"

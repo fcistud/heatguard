@@ -44,6 +44,8 @@
     {"id": "policy_query", "path": "/policy/query", "method": "POST", "group": "reference", "exempt": false},
     {"id": "compliance_export", "path": "/compliance/dubai/export", "method": "GET", "group": "reference", "exempt": false},
     {"id": "decide", "path": "/decide", "method": "POST", "group": "advisory", "exempt": false},
+    {"id": "plan", "path": "/plan", "method": "POST", "group": "advisory", "exempt": false},
+    {"id": "site_check", "path": "/site-check", "method": "POST", "group": "advisory", "exempt": false},
     {"id": "dashboard_redirect", "path": "/dashboard", "method": "GET", "group": "static", "exempt": false},
     {"id": "dashboard_slash", "path": "/dashboard/", "method": "GET", "group": "static", "exempt": false},
     {"id": "dashboard_asset", "path": "/dashboard/index.html", "method": "GET", "group": "static", "exempt": false},

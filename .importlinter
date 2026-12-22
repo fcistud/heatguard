@@ -15,9 +15,11 @@ containers =
     heatguard
 layers =
     api : cli : health : boundary : observability
-    service
-    golden : impact : scale : economics : compliance : risk_model : datasets : sites : cache_integrity : canonical : policy_retrieval
+    service : planning
+    golden : crew_card : season_check
+    impact : scale : planner : borders : economics : compliance : risk_model : datasets : sites : cache_integrity : canonical : policy_retrieval
     legal_precedence
+    slots
     scheduler : calendar_ban : worktables : acclimatization : hydration : wbgt : solar : weather : policy_rag
     types : _paths : contracts : identity
 

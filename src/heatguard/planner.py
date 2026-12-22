@@ -1,0 +1,972 @@
+"""Shift planner: keep the hours, move the heat.
+
+A site tells us when it usually works, what the crew does, and how far the shift can
+move. The planner finds the start, break, finish and task order that keep the most work
+inside heat limits, and never places outdoor work inside a legal ban.
+
+Crews, buses and kitchens need the same hours every day, so one shift pattern is chosen for
+the whole period. Task order and rest breaks inside it follow each day's weather.
+
+Order of authority (``docs/SCOPE_GUARDRAIL.md``):
+
+1. Law. A slot touched by a ban has zero value for any outdoor task.
+2. Heat limits. A slot is worth only the work minutes ``scheduler.decide`` would allow,
+   and the finished shift is then simulated end to end so strain that builds up over the
+   day cannot pass 38 degC core temperature.
+3. Preferences. Staying near the usual hours, avoiding split and night shifts. These only
+   choose between plans that already satisfy 1 and 2.
+
+Hours inside a ban that science alone would allow are reported separately as analysis.
+They never enter a plan.
+"""
+from __future__ import annotations
+
+import functools
+import itertools
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from datetime import date, datetime, time, timedelta
+
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+from . import acclimatization, calendar_ban, hydration
+from .slots import (
+    SLOT_MINUTES,
+    HeatLoad,
+    SlotSeries,
+    banned_mask,
+    heat_load,
+    work_minutes_per_hour,
+)
+from .types import Exposure, MetabolicCategory, Worker
+
+SLOTS_PER_HOUR = 60 // SLOT_MINUTES
+DAY_SLOTS = 24 * SLOTS_PER_HOUR
+# A planning day runs to 06:00 the next morning so a night shift fits in one piece.
+HORIZON_SLOTS = 30 * SLOTS_PER_HOUR
+
+MIN_BLOCK_SLOTS = 2 * SLOTS_PER_HOUR   # nobody travels to site for less than two hours
+# UAE Labour Law art. 18 allows five consecutive hours, then at least an hour's break. We
+# use it everywhere, even where the site's own shift runs longer.
+MAX_BLOCK_SLOTS = 5 * SLOTS_PER_HOUR
+MIN_BREAK_SLOTS = 1 * SLOTS_PER_HOUR
+NORMAL_BREAK_SLOTS = 3                 # up to 1.5 h is a meal break, longer is a split shift
+MAX_SPLIT_SLOTS = 9 * SLOTS_PER_HOUR
+MIN_OVERNIGHT_REST_SLOTS = 10 * SLOTS_PER_HOUR
+# A break this long is time to eat and rehydrate, so the sweat count starts again.
+REHYDRATION_BREAK_SLOTS = 2 * SLOTS_PER_HOUR
+
+# Preferences, in minutes of productive work per worker that a plan must gain to justify
+# them. They are judgement calls about disruption, not safety limits.
+COST_PER_SLOT_ON_SITE = 6.0             # a half hour with less work than this is not worth it
+COST_PER_SLOT_FROM_USUAL_START = 1.0
+COST_PER_SLOT_FROM_USUAL_BREAK = 0.25
+COST_OF_SPLIT_SHIFT = 15.0
+COST_PER_EXTRA_BREAK_SLOT = 1.0
+COST_PER_NIGHT_SLOT = 3.0              # 22:00-04:00: fatigue, lighting, transport
+COST_PER_TASK_CHANGE = 4.0
+COST_OF_HALF_HOUR_TASK = 20.0           # too short to set up, work and clear away
+MIN_EDGE_WORK_MIN_PER_HOUR = 20         # a block does not start or end on mostly rest
+# Limits allow far fewer minutes of heavy work than of light work in the same hour, so a
+# search for minutes alone would leave the heavy work undone. The first half of every task
+# therefore counts for more than the second, and a critical task for more than the others.
+FIRST_HALF_WEIGHT, SECOND_HALF_WEIGHT = 1.25, 0.75
+CRITICAL_WEIGHT = 2.0
+# Work minutes per hour a crew can be told. Limits give 60, 45, 30 and 15; the rest are steps
+# down when strain builds up over the shift.
+CYCLES = (60, 50, 45, 40, 30, 20, 15, 0)
+
+_REST_MET = MetabolicCategory.REST.met
+_BREAK_ROOM = {"tdb_c": 26.0, "globe_c": 26.0, "wind_ms": 0.3, "rh_pct": 50.0}
+# NIOSH: a 240 ml cup every 15-20 minutes in the heat, and never more than about 1.4 L/h
+# (hyponatremia).
+MIN_DRINK_IN_HEAT_L_PER_H = 0.7
+MAX_DRINK_L_PER_H = 1.4
+_CIVIL_TWILIGHT_COS = -0.1045  # sun 6 degrees below the horizon
+
+_VETERAN = Worker("crew", days_on_job=120, acclimatized=True)
+# Screens against the Action Limit with no per-hour cap: the planner applies the NIOSH
+# ramp the way NIOSH states it, as a share of the shift spent in the heat.
+_NEW_ARRIVAL = Worker("new", days_on_job=4, acclimatized=False)
+
+
+@dataclass(frozen=True, slots=True)
+class Task:
+    name: str
+    category: MetabolicCategory
+    exposure: Exposure
+    hours: float
+    critical: bool = False  # the programme waits for this one, so it gets the best hours
+
+
+@dataclass(frozen=True, slots=True)
+class ShiftPattern:
+    """The shift the site runs today, in minutes after midnight (may pass 1440)."""
+
+    start_min: int
+    end_min: int
+    break_start_min: int | None = None
+    break_min: int = 0
+
+    def slot_offsets(self) -> list[int]:
+        """Slots worked, counted from midnight, with the break removed."""
+        out = []
+        for s in range(self.start_min // SLOT_MINUTES, self.end_min // SLOT_MINUTES):
+            minute = s * SLOT_MINUTES
+            in_break = (
+                self.break_start_min is not None
+                and self.break_start_min <= minute < self.break_start_min + self.break_min
+            )
+            if not in_break:
+                out.append(s)
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """How far the site is able to move."""
+
+    earliest_min: int
+    latest_min: int
+    split_ok: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Crew:
+    size: int = 50
+    new_arrivals: int = 0
+    new_arrival_day: int = 0  # 0 = first day in the heat
+
+
+@dataclass(frozen=True, slots=True)
+class PlanRequest:
+    usual: ShiftPattern
+    limits: Limits
+    tasks: tuple[Task, ...]
+    crew: Crew = Crew()
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedSlot:
+    start: datetime
+    task: Task
+    wbgt_c: float
+    work_min_per_hour: int
+    limit_min_per_hour: int      # what the hour-by-hour limits alone would allow
+    eased: bool                  # more rest than they ask for, because strain had built up
+    core_c: float                # highest modelled core temperature in the slot
+    drink_l_per_h: float
+    new_arrival_min_per_hour: int  # 0 = new arrivals stay out of the heat this slot
+    dark: bool                   # before dawn or after dusk: the site needs lighting
+
+    @property
+    def rest_min_per_hour(self) -> int:
+        return 60 - self.work_min_per_hour
+
+
+Shape = tuple[int, int, int, int]  # start, break start, break end, finish, in slots
+
+
+@dataclass(frozen=True, slots=True)
+class UsualOutcome:
+    """What the usual shift looks like against the same limits, per worker."""
+
+    scheduled_h: float
+    banned_h: float     # outdoor hours the law stops
+    inside_h: float     # work possible if every required rest is taken at the usual times
+    over_h: float       # lawful hours beyond heat limits if the crew works straight through
+    reordered_h: float  # as inside_h, with the same tasks in the best order: a free change
+
+
+@dataclass(frozen=True, slots=True)
+class TaskHours:
+    """One task's hours, so nobody mistakes swapping heavy work for light work as a gain."""
+
+    task: Task
+    asked_h: float
+    usual_h: float  # inside limits at the usual times
+    plan_h: float
+
+
+@dataclass(frozen=True, slots=True)
+class DayPlan:
+    day: date
+    status: str       # as_usual | moved | cycles_only | too_hot | no_data
+    slots: tuple[PlannedSlot, ...]
+    usual: UsualOutcome
+    inside_h: float
+    peak_core_c: float
+    sweat_l: float                     # per worker over the shift: what to replace
+    sweat_limit_l: float               # ISO 7933 limit between long breaks
+    sweat_limit_at: datetime | None    # when a crew drinking at will would pass it
+    reclaimable_h: float
+    new_arrival_task: Task | None
+    by_task: tuple[TaskHours, ...] = ()
+    pattern: Shape | None = None       # shared by every day planned together
+
+    @property
+    def on_shift_h(self) -> float:
+        return len(self.slots) / SLOTS_PER_HOUR
+
+    @property
+    def recovered_h(self) -> float:
+        """Work kept by moving the shift, compared with resting at the usual times."""
+        return self.inside_h - self.usual.inside_h
+
+    def blocks(self) -> list[tuple[datetime, datetime]]:
+        """Continuous stretches on site."""
+        step = timedelta(minutes=SLOT_MINUTES)
+        out: list[tuple[datetime, datetime]] = []
+        for s in self.slots:
+            if out and out[-1][1] == s.start:
+                out[-1] = (out[-1][0], s.start + step)
+            else:
+                out.append((s.start, s.start + step))
+        return out
+
+
+class HeatGrid:
+    """Allowed work minutes for every slot, place, intensity and group, computed once."""
+
+    def __init__(self, slots: SlotSeries, *, meter_offset_c: float = 0.0) -> None:
+        self.slots = slots
+        self.meter_offset_c = meter_offset_c
+        self._loads: dict[Exposure, HeatLoad] = {}
+        self._minutes: dict[tuple[Exposure, MetabolicCategory, bool], np.ndarray] = {}
+        self._banned: np.ndarray | None = None
+        self._first: dict[date, int] = {}
+        for i, start in enumerate(slots.starts):
+            self._first.setdefault(start.date(), i)
+
+    def load(self, exposure: Exposure) -> HeatLoad:
+        if exposure not in self._loads:
+            self._loads[exposure] = heat_load(
+                self.slots, exposure, meter_offset_c=self.meter_offset_c
+            )
+        return self._loads[exposure]
+
+    @property
+    def banned(self) -> np.ndarray:
+        if self._banned is None:
+            self._banned = banned_mask(self.slots, self.load(Exposure.SUN))
+        return self._banned
+
+    def limit(self, task: Task, *, new_arrival: bool = False) -> np.ndarray:
+        """Heat-limit minutes per hour for ``task``, ignoring the law."""
+        key = (task.exposure, task.category, new_arrival)
+        if key not in self._minutes:
+            self._minutes[key] = work_minutes_per_hour(
+                self.load(task.exposure), task.category, _NEW_ARRIVAL if new_arrival else _VETERAN
+            )
+        return self._minutes[key]
+
+    def lawful(self, task: Task, *, new_arrival: bool = False) -> np.ndarray:
+        """Minutes per hour that satisfy both the law and the heat limits."""
+        limit = self.limit(task, new_arrival=new_arrival)
+        return np.where(self.banned, 0, limit) if task.exposure.outdoor else limit
+
+    def day_start(self, day: date) -> int | None:
+        """Index of 00:00 on ``day``, or None when the series does not cover it."""
+        i = self._first.get(day)
+        if i is None or self.slots.starts[i].hour or self.slots.starts[i].minute:
+            return None
+        return i
+
+    def days(self, until_min: int = 24 * 60) -> list[date]:
+        """Days with slots from midnight to at least ``until_min``."""
+        n = len(self.slots)
+        return [
+            d for d in sorted(self._first)
+            if (i := self.day_start(d)) is not None and i + until_min // SLOT_MINUTES <= n
+        ]
+
+
+def task_slots(tasks: Sequence[Task], n: int) -> list[int]:
+    """Share ``n`` slots between tasks in proportion to their hours (largest remainder)."""
+    total = sum(t.hours for t in tasks)
+    if total <= 0:
+        raise ValueError("tasks need a positive number of hours")
+    exact = [t.hours / total * n for t in tasks]
+    quota = [int(x) for x in exact]
+    by_remainder = sorted(range(len(tasks)), key=lambda k: exact[k] - quota[k], reverse=True)
+    for k in by_remainder[: n - sum(quota)]:
+        quota[k] += 1
+    return quota
+
+
+@functools.lru_cache(maxsize=128)
+def _shift_shapes(n: int, max_block: int, max_break: int) -> np.ndarray:
+    """Every (start, break start, break end, finish) with up to ``n`` worked slots."""
+    rows = []
+    for first in range(MIN_BLOCK_SLOTS, min(n, max_block) + 1):
+        rows += [(a, a + first, a + first, a + first) for a in range(HORIZON_SLOTS - first + 1)]
+        for second in range(MIN_BLOCK_SLOTS, min(n - first, max_block) + 1):
+            for gap in range(MIN_BREAK_SLOTS, max_break + 1):
+                away, total = first + gap, first + gap + second
+                rows += [(a, a + first, a + away, a + total)
+                         for a in range(HORIZON_SLOTS - total + 1)]
+    return np.array(rows, dtype=int).reshape(-1, 4)
+
+
+def _halves(
+    minutes: np.ndarray, quota: Sequence[int], tasks: Sequence[Task]
+) -> tuple[np.ndarray, list[int]]:
+    """Each task as two: its first half, worth more, and its second half."""
+    first = [-(-q // 2) for q in quota]
+    critical = np.array([CRITICAL_WEIGHT if t.critical else 1.0 for t in tasks])
+    value = np.concatenate(
+        [minutes * critical * FIRST_HALF_WEIGHT, minutes * critical * SECOND_HALF_WEIGHT], axis=-1
+    )
+    return value, first + [q - f for q, f in zip(quota, first)]
+
+
+def _shape_of(offsets: Sequence[int]) -> Shape:
+    a, d = offsets[0], offsets[-1] + 1
+    gap = next((i for i in range(1, len(offsets)) if offsets[i] != offsets[i - 1] + 1), None)
+    if gap is None:
+        return a, d, d, d
+    return a, offsets[gap - 1] + 1, offsets[gap], d
+
+
+def _preference_cost(shapes: np.ndarray, usual: Shape, legal_break: int = 0) -> np.ndarray:
+    """Disruption of each pattern per day. A break the law imposes anyway costs nothing."""
+    a, b, c, d = shapes.T
+    ua, ub, uc, _ = usual
+    gap, usual_gap = c - b, uc - ub
+    accepted = max(NORMAL_BREAK_SLOTS, usual_gap, legal_break)
+    is_night = np.array(
+        [((s % DAY_SLOTS) >= 22 * SLOTS_PER_HOUR) or ((s % DAY_SLOTS) < 4 * SLOTS_PER_HOUR)
+         for s in range(HORIZON_SLOTS)], dtype=float,
+    )
+    night = np.concatenate([[0.0], np.cumsum(is_night)])
+    longer = np.maximum(gap - accepted, 0)
+    newly_split = (longer > 0) & (accepted == NORMAL_BREAK_SLOTS)
+    return (
+        COST_PER_SLOT_ON_SITE * (b - a + d - c)
+        + COST_PER_SLOT_FROM_USUAL_START * np.abs(a - ua)
+        + COST_PER_SLOT_FROM_USUAL_BREAK * (np.abs(b - ub) + np.abs(gap - usual_gap))
+        + COST_OF_SPLIT_SHIFT * newly_split
+        + COST_PER_EXTRA_BREAK_SLOT * longer
+        + COST_PER_NIGHT_SLOT * (night[b] - night[a] + night[d] - night[c])
+    )
+
+
+def _slots_of(shape: Sequence[int]) -> np.ndarray:
+    a, b, c, d = shape
+    return np.r_[a:b, c:d]
+
+
+def _upper_bound(value: np.ndarray, quota: np.ndarray, price: np.ndarray, shapes: np.ndarray):
+    """No assignment on ``shapes`` can beat this, whatever non-negative ``price`` is used.
+
+    Lagrangian relaxation of the task quotas: each slot takes the task worth most after
+    paying its price, and unused quota is refunded.
+    """
+    best = np.concatenate([[0.0], np.cumsum((value - price).max(axis=1))])
+    a, b, c, d = shapes.T
+    return float(price @ quota) + best[b] - best[a] + best[d] - best[c]
+
+
+def _task_prices(value: np.ndarray, quota: np.ndarray) -> np.ndarray:
+    """Prices at which the slots in ``value`` ask for about as much of each task as there is."""
+    price = np.zeros(len(quota))
+    for step in range(40):
+        wanted = np.bincount((value - price).argmax(axis=1), minlength=len(quota))
+        price = np.maximum(0.0, price + 3.0 / (1 + step / 4) * (wanted - quota))
+    return price
+
+
+def _best_shape(
+    value: np.ndarray, quota: Sequence[int], shapes: np.ndarray, cost: np.ndarray
+) -> Shape | None:
+    """The pattern with the most work done over all days, net of preferences.
+
+    ``value[day, slot, task]`` is weighted minutes of work and ``cost`` is per day. Each day is
+    scored by its own best assignment of tasks to slots. Patterns are tried in order of an
+    upper bound, so the search stops early and still returns the true best.
+    """
+    if not len(shapes) or not len(value):
+        return None
+    limit = np.array(quota)
+    by_day = np.stack([_upper_bound(v, limit, np.zeros(len(limit)), shapes) for v in value])
+    for _ in range(2):  # tighten the bound around the front runner
+        leader = _slots_of(shapes[np.argmax(by_day.sum(axis=0) - len(value) * cost)])
+        for row, v in enumerate(value):
+            price = _task_prices(v[leader], limit)
+            by_day[row] = np.minimum(by_day[row], _upper_bound(v, limit, price, shapes))
+    bound = by_day.sum(axis=0) - len(value) * cost
+
+    unit_task = np.repeat(np.arange(len(limit)), limit)
+    best_score, best = -np.inf, None
+    for i in np.argsort(-bound, kind="stable"):
+        if bound[i] <= best_score:
+            break
+        slots = _slots_of(shapes[i])
+        score = float(bound[i])
+        for row, v in enumerate(value):
+            table = v[slots][:, unit_task]
+            r, k = linear_sum_assignment(table, maximize=True)
+            score -= float(by_day[row, i]) - float(table[r, k].sum())
+            if score <= best_score:
+                break
+        else:
+            best_score, best = score, tuple(int(x) for x in shapes[i])
+    return best
+
+
+_AWAY = -1  # in a day's task order: nobody is on site in this slot
+
+
+def _order_tasks(
+    minutes: np.ndarray, quota: Sequence[int], tasks: Sequence[Task], heat: np.ndarray,
+    new_block: Sequence[bool], new_law: Sequence[bool],
+) -> list[int]:
+    """Task for each slot (or ``_AWAY``), most limited work in the coolest part of a block.
+
+    Within a block tasks run in one direction, most limited first when the heat is rising and
+    last when it is falling. ``new_law`` marks where a ban starts or ends, which may break the
+    order: indoor work can carry on while outdoor work stops. On a bad day the crew may come
+    late, leave early or stay away, but nobody travels for less than two hours.
+
+    Exact dynamic programme. A state is who worked last (a task, nobody yet, or everyone gone
+    home), whether that task has had its first hour, how many more slots the visit has to
+    last, and the slots each task has used so far.
+    """
+    n, kinds = minutes.shape[0], len(quota)
+    if not n:
+        return []
+    met = np.array([t.category.met for t in tasks])
+    rank = np.empty(kinds, dtype=int)
+    rank[np.lexsort((-met, minutes.mean(axis=0)))] = np.arange(kinds)
+    turns = [t for t in range(n) if t == 0 or new_block[t] or new_law[t]] + [n]
+    rising = np.zeros(n, dtype=bool)
+    for a, b in itertools.pairwise(turns):
+        rising[a:b] = not heat[b - 1] < heat[a]
+    opens = [t for t in range(n) if t == 0 or new_block[t]] + [n]
+    stay = np.zeros(n, dtype=int)  # on arrival, how many more slots the visit must last
+    for a, b in itertools.pairwise(opens):
+        stay[a:b] = min(MIN_BLOCK_SLOTS, b - a) - 1
+
+    use = []  # per task: the slices before and after one more slot, and what each slot earns
+    for k, q in enumerate(quota):
+        before, after = [slice(None)] * kinds, [slice(None)] * kinds
+        before[k], after[k] = slice(0, q), slice(1, q + 1)
+        weight = np.where(2 * np.arange(q) < q, FIRST_HALF_WEIGHT, SECOND_HALF_WEIGHT)
+        weight *= CRITICAL_WEIGHT if tasks[k].critical else 1.0
+        use.append(((..., *before), (..., *after), weight.reshape([-1 if j == k else 1
+                                                                 for j in range(kinds)])))
+
+    waiting, gone = kinds, kinds + 1
+    dims = tuple(q + 1 for q in quota)
+    score = np.full((kinds + 2, 2, MIN_BLOCK_SLOTS, *dims), -np.inf)
+    score[(waiting, 1, 0, *[0] * kinds)] = 0.0
+    stopping = np.zeros((kinds + 2, 2, *[1] * kinds))
+    stopping[:kinds, 0] = COST_OF_HALF_HOUR_TASK
+
+    # The way back: which (who, had an hour) each state came from, numbered 2 * who + hour.
+    came_from = np.zeros((n, *score.shape), dtype=np.int8)
+    had_one_to_stay = np.zeros((n, kinds + 2, 2, *dims), dtype=bool)
+    reopened: dict[int, np.ndarray] = {}
+    for t in range(n):
+        if new_block[t]:
+            closed = (score[:, :, 0] - stopping).reshape(-1, *dims)
+            reopened[t] = closed.argmax(axis=0)
+            score = np.full_like(score, -np.inf)
+            score[waiting, 1, 0] = closed.max(axis=0)
+        new = np.full_like(score, -np.inf)
+        new[waiting, 1, 0], came_from[t, waiting] = score[waiting, 1, 0], 2 * waiting + 1
+        leave = score[:, :, 0] - stopping
+        leave[waiting] = -np.inf  # nobody leaves before arriving
+        leave = leave.reshape(-1, *dims)
+        new[gone, 1, 0], came_from[t, gone, 1, 0] = leave.max(axis=0), leave.argmax(axis=0)
+
+        # The same states with one slot less to stay, and each task as if it stopped here.
+        # Pairs are compared by hand: argmax over a short axis is several times slower.
+        had_one_to_stay[t] = score[:, :, 1] > score[:, :, 0]
+        later = np.concatenate([
+            np.maximum(score[:kinds, :, :1], score[:kinds, :, 1:2]), score[:kinds, :, 2:],
+            np.full_like(score[:kinds, :, :1], -np.inf),
+        ], axis=2)
+        cut_short, whole = later[:, 0] - COST_OF_HALF_HOUR_TASK, later[:, 1]
+        done = np.maximum(cut_short, whole) - COST_PER_TASK_CHANGE
+        done_from = (whole > cut_short).astype(np.int8)
+        for k, (before, after, weight) in enumerate(use):
+            gain = minutes[t, k] * weight - COST_PER_SLOT_ON_SITE
+            first, more = later[k, 0][before], later[k, 1][before]
+            new[k, 1][after] = np.maximum(first, more) + gain
+            came_from[t, k, 1][after] = 2 * k + (more > first)
+            best = np.full_like(first, -np.inf)
+            best[stay[t]] = score[waiting, 1, 0][before]
+            origin = np.full(best.shape, 2 * waiting + 1, dtype=np.int8)
+            for j in range(kinds):
+                if j != k and (new_law[t] or (rank[k] > rank[j]) == rising[t]):
+                    better = done[j][before] > best
+                    np.copyto(best, done[j][before], where=better)
+                    np.copyto(origin, 2 * j + done_from[j][before], where=better)
+            new[k, 0][after] = best + gain
+            came_from[t, k, 0][after] = origin
+        score = new
+
+    end = (score[:, :, 0] - stopping).reshape(-1, *dims)
+    state, *used = (int(x) for x in np.unravel_index(int(end.argmax()), end.shape))
+    left, order = 0, []
+    for t in range(n - 1, -1, -1):
+        who, hour = divmod(state, 2)
+        order.append(who if who < kinds else _AWAY)
+        state = int(came_from[(t, who, hour, left, *used)])
+        if who < kinds:
+            used[who] -= 1
+            left = left + 1 if left else int(had_one_to_stay[(t, *divmod(state, 2), *used)])
+        if state >= 2 * kinds:
+            left = 0
+        if new_block[t]:
+            state, left = int(reopened[t][tuple(used)]), 0
+    return order[::-1]
+
+
+def _stretches(slots: Sequence[int], tasks: Sequence[Task]) -> list[list[int]]:
+    """Positions grouped into unbroken runs of one task."""
+    out: list[list[int]] = []
+    for j, (i, task) in enumerate(zip(slots, tasks)):
+        if out and slots[out[-1][-1]] == i - 1 and tasks[out[-1][-1]] is task:
+            out[-1].append(j)
+        else:
+            out.append([j])
+    return out
+
+
+def _steady_parts(allowed: Sequence[int], stretch: Sequence[int]) -> list[tuple[list[int], int]]:
+    """Split a stretch into parts of at least an hour, each with one cycle throughout.
+
+    "45 minutes on, 15 off" means nothing over half an hour, and a crew cannot follow a cycle
+    that keeps changing. Each part takes its lowest limit, so steadying never adds work.
+    """
+    hours = [list(stretch[a:a + SLOTS_PER_HOUR]) for a in range(0, len(stretch), SLOTS_PER_HOUR)]
+    if len(hours) > 1 and len(hours[-1]) < SLOTS_PER_HOUR:
+        hours[-2:] = [hours[-2] + hours[-1]]
+    parts: list[tuple[list[int], int]] = []
+    for hour in hours:
+        lowest = min(allowed[j] for j in hour)
+        cycle = next(c for c in CYCLES if c <= lowest)
+        if parts and parts[-1][1] == cycle:
+            parts[-1][0].extend(hour)
+        else:
+            parts.append((hour, cycle))
+    return parts
+
+
+def _segment(minutes: int, met: float, load: HeatLoad, i: int) -> hydration.ShiftSegment:
+    return hydration.ShiftSegment(
+        minutes, met, float(load.tdb_c[i]), float(load.globe_c[i]), float(load.wind_ms[i]),
+        float(load.rh_pct[i]),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Strain:
+    minutes: list[int]    # work minutes per hour, one cycle per part of the shift
+    core_c: list[float]   # highest core temperature in each slot
+    sweat_l: list[float]  # sweat lost during each slot
+    eased: list[bool]     # more rest than the limits ask for, because strain had built up
+
+    def only(self, keep: Sequence[int]) -> "_Strain":
+        return _Strain(*([column[j] for j in keep] for column in (
+            self.minutes, self.core_c, self.sweat_l, self.eased,
+        )))
+
+
+def _fit_to_strain(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> _Strain:
+    """Walk the shift once, easing any task during which strain would build up too far.
+
+    A task is eased to one slower pace for its whole length unless easing only its later
+    hours keeps more work. Rest is taken in shade; time off site is taken in an
+    air-conditioned room. Core temperature is checked after the rest as well as after the
+    work, because it keeps rising for a few minutes once work stops.
+    """
+    shade = grid.load(Exposure.SHADE)
+    limit = [int(grid.lawful(t)[i]) for i, t in zip(slots, tasks)]
+    Row = tuple[int, float, float]  # work minutes per hour, core temperature, sweat
+
+    def run(seg: hydration.ShiftSegment, state):
+        return hydration.advance(seg, state) if seg.minutes > 0 else state
+
+    def walk(parts, state) -> tuple[list[Row], object] | None:
+        """Work each part at its cycle, or None if core temperature passes the limit."""
+        rows: list[Row] = []
+        for part, cycle in parts:
+            owed = 0.0
+            for j in part:
+                i, load, before = slots[j], grid.load(tasks[j].exposure), hydration.sweat_l(state)
+                exact = cycle * SLOT_MINUTES / 60 + owed
+                work = int(exact)
+                owed = exact - work
+                worked = run(_segment(work, tasks[j].category.met, load, i), state)
+                state = run(_segment(SLOT_MINUTES - work, _REST_MET, shade, i), worked)
+                core = max(hydration.core_c(worked), hydration.core_c(state))
+                if core > hydration.CORE_TEMP_LIMIT_C and cycle:
+                    return None
+                rows.append((cycle, core, hydration.sweat_l(state) - before))
+        return rows, state
+
+    def slower(parts, state):
+        """The fastest single pace the crew can hold for all of ``parts``."""
+        return next(
+            found for pace in CYCLES
+            if (found := walk([(part, min(cycle, pace)) for part, cycle in parts], state))
+        )
+
+    rows: list[Row] = []
+    allowed: list[int] = []
+    state = None
+    for stretch in _stretches(slots, tasks):
+        first = stretch[0]
+        if first and slots[first] != slots[first - 1] + 1:
+            off = (slots[first] - slots[first - 1] - 1) * SLOT_MINUTES
+            state = run(hydration.ShiftSegment(off, _REST_MET, **_BREAK_ROOM), state)
+        parts = _steady_parts(limit, stretch)
+        allowed += [cycle for part, cycle in parts for _ in part]
+        even = slower(parts, state)
+        if [r[0] for r in even[0]] != allowed[first:]:
+            stepped, then = [], state
+            for part in parts:
+                more, then = slower([part], then)
+                stepped += more
+            if sum(r[0] for r in stepped) > sum(r[0] for r in even[0]):
+                even = stepped, then
+        rows += even[0]
+        state = even[1]
+    minutes, core, sweat = (list(c) for c in zip(*rows)) if rows else ([], [], [])
+    return _Strain(minutes, core, sweat, [m < a for m, a in zip(minutes, allowed)])
+
+
+def _worth_keeping(slots: Sequence[int], minutes: Sequence[int], visit: int) -> list[int]:
+    """Positions to keep once strain is counted.
+
+    No block starts or ends mostly at rest, or lasts less than ``visit`` slots.
+    """
+    keep: list[int] = []
+    block: list[int] = []
+    for j in range(len(slots) + 1):
+        if j == len(slots) or (block and slots[j] != slots[j - 1] + 1):
+            working = [x for x in block if minutes[x] >= MIN_EDGE_WORK_MIN_PER_HOUR]
+            if working and working[-1] - working[0] + 1 >= visit:
+                keep += range(working[0], working[-1] + 1)
+            block = []
+        if j < len(slots):
+            block.append(j)
+    return keep
+
+
+def _sweat_limit_time(
+    grid: HeatGrid, slots: Sequence[int], sweat: Sequence[float], limit_l: float
+) -> datetime | None:
+    """When sweat since the last long break passes the ISO 7933 limit, if it does."""
+    since_break = 0.0
+    for j, i in enumerate(slots):
+        if j and i - slots[j - 1] - 1 >= REHYDRATION_BREAK_SLOTS:
+            since_break = 0.0
+        since_break += sweat[j]
+        if since_break > limit_l:
+            return grid.slots.starts[i]
+    return None
+
+
+def _usual_by_task(grid: HeatGrid, base: int, request: PlanRequest) -> list[float]:
+    """Hours inside limits for each task when tasks are spread evenly over the usual shift."""
+    idx = [base + s for s in request.usual.slot_offsets()]
+    total = sum(t.hours for t in request.tasks)
+    return [
+        t.hours / total * float(grid.lawful(t)[idx].sum()) / 60 / SLOTS_PER_HOUR
+        for t in request.tasks
+    ]
+
+
+def _usual_outcome(
+    grid: HeatGrid, base: int, request: PlanRequest, reordered_h: float
+) -> UsualOutcome:
+    """The usual shift against the same limits.
+
+    Strain that builds up over the shift is taken off the plan and off ``reordered_h`` but
+    not off ``inside_h``, so the gain from a plan is understated rather than overstated.
+    """
+    idx = [base + s for s in request.usual.slot_offsets()]
+    total = sum(t.hours for t in request.tasks)
+    outdoor = sum(t.hours for t in request.tasks if t.exposure.outdoor) / total
+    scheduled = len(idx) / SLOTS_PER_HOUR
+    banned = outdoor * float(grid.banned[idx].sum()) / SLOTS_PER_HOUR
+    inside = sum(_usual_by_task(grid, base, request))
+    return UsualOutcome(
+        scheduled, banned, inside, max(0.0, scheduled - banned - inside), max(inside, reordered_h)
+    )
+
+
+def reclaimable_hours(grid: HeatGrid, base: int, request: PlanRequest) -> float:
+    """Hours in the usual shift that the ban stops and heat limits alone would allow.
+
+    Scenario analysis only. This number never reaches a plan or a crew card.
+    """
+    idx = [base + s for s in request.usual.slot_offsets()]
+    total = sum(t.hours for t in request.tasks)
+    stopped = grid.banned[idx]
+    return sum(
+        t.hours / total * float(grid.limit(t)[idx][stopped].sum()) / 60 / SLOTS_PER_HOUR
+        for t in request.tasks if t.exposure.outdoor
+    )
+
+
+def _lightest(tasks: Sequence[Task]) -> Task:
+    """The least demanding task, preferring outdoor work: the body has to meet the heat."""
+    return min(tasks, key=lambda t: (not t.exposure.outdoor, t.category.met))
+
+
+def _new_arrival_minutes(
+    grid: HeatGrid, slots: Sequence[int], task: Task, crew: Crew
+) -> list[int]:
+    """Which slots new arrivals work in the heat, and for how long.
+
+    NIOSH limits a new worker to 20% of the usual time in the heat on day one, rising by
+    20% a day. We spend that allowance on the lightest task, in the coolest unbroken
+    stretch of the shift, under the stricter Action Limit table.
+    """
+    if crew.new_arrivals <= 0 or not slots:
+        return [0] * len(slots)
+    allowed = [int(grid.lawful(task, new_arrival=True)[i]) for i in slots]
+    ramp = acclimatization.allowed_fraction(
+        Worker("new", days_on_job=crew.new_arrival_day, acclimatized=False)
+    )
+    take = min(len(slots), max(1, int(ramp * len(slots) + 1e-9)))  # round down: never over
+    best = max(range(len(slots) - take + 1), key=lambda s: (sum(allowed[s:s + take]), -s))
+    return [m if best <= j < best + take else 0 for j, m in enumerate(allowed)]
+
+
+def plan_day(grid: HeatGrid, day: date, request: PlanRequest) -> DayPlan:
+    """The best lawful shift for one day on its own."""
+    return plan_days(grid, [day], request)[0]
+
+
+def plan_days(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> list[DayPlan]:
+    """One shift pattern for all ``days``, with each day's own task order and rest."""
+    usual = request.usual.slot_offsets()
+    if not usual:
+        raise ValueError("the usual shift has no working time")
+    quota = task_slots(request.tasks, len(usual))
+    tasks = [t for t, q in zip(request.tasks, quota) if q]
+    quota = [q for q in quota if q]
+
+    usable = [d for d in days if _has_data(grid, d, usual)]
+    minutes = np.zeros((len(usable), HORIZON_SLOTS, len(tasks)))
+    for row, day in enumerate(usable):
+        base = grid.day_start(day)
+        span = min(HORIZON_SLOTS, len(grid.slots) - base)
+        for k, task in enumerate(tasks):
+            minutes[row, :span, k] = grid.lawful(task)[base:base + span] * SLOT_MINUTES / 60
+    ban = _ban_slots(grid.slots.site.country, usable)
+    pattern = _best_shape(*_halves(minutes, quota, tasks), *_candidates(request, usual, ban))
+
+    plans = {
+        day: _fill_day(grid, day, request, tasks, quota, pattern, minutes[row])
+        for row, day in enumerate(usable)
+        if pattern is None or grid.day_start(day) + pattern[3] <= len(grid.slots)
+    }
+    return [plans.get(day) or _no_data(day, request) for day in days]
+
+
+def _has_data(grid: HeatGrid, day: date, usual: Sequence[int]) -> bool:
+    base = grid.day_start(day)
+    if base is None or base + usual[-1] >= len(grid.slots):
+        return False
+    return grid.slots.valid[base + usual[0]: base + usual[-1] + 1].mean() >= 0.75
+
+
+def _no_data(day: date, request: PlanRequest) -> DayPlan:
+    scheduled = len(request.usual.slot_offsets()) / SLOTS_PER_HOUR
+    nothing = UsualOutcome(scheduled, 0.0, 0.0, 0.0, 0.0)
+    return DayPlan(day, "no_data", (), nothing, 0.0, 36.8, 0.0, 0.0, None, 0.0, None)
+
+
+def _ban_slots(country: str, days: Sequence[date]) -> tuple[int, int] | None:
+    """Slots touched by a calendar ban in force on any of ``days``."""
+    windows = [w for day in days if (w := calendar_ban.ban_window_today(country, day))]
+    if not windows:
+        return None
+    start = min(t.hour * 60 + t.minute for t, _ in windows)
+    end = max(t.hour * 60 + t.minute for _, t in windows)
+    return start // SLOT_MINUTES, -(-end // SLOT_MINUTES)
+
+
+def _candidates(
+    request: PlanRequest, usual: Sequence[int], ban: tuple[int, int] | None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Every pattern the site could run, and what each would cost in disruption."""
+    n, today = len(usual), _shape_of(usual)
+    legal_break = ban[1] - ban[0] if ban else 0
+    longest_block = max(MAX_BLOCK_SLOTS, -(-n // 2))  # over ten hours, blocks must be longer
+    longest_break = max(
+        MAX_SPLIT_SLOTS if request.limits.split_ok else NORMAL_BREAK_SLOTS,
+        today[2] - today[1],
+        legal_break,
+    )
+    shapes = _shift_shapes(n, longest_block, longest_break)
+    a, b, c, d = shapes.T
+    fits = (
+        (a >= request.limits.earliest_min / SLOT_MINUTES)
+        & (d <= request.limits.latest_min / SLOT_MINUTES)
+        & (d - a <= DAY_SLOTS - MIN_OVERNIGHT_REST_SLOTS)
+    )
+    # The usual shift is always a candidate: keeping it must be a choice, not an accident.
+    fits |= (shapes == np.array(today)).all(axis=1)
+    if ban and all(t.exposure.outdoor for t in request.tasks):
+        # Law first: an outdoor crew is never called in for hours it may not work.
+        fits &= ((b <= ban[0]) | (a >= ban[1])) & ((c == d) | (d <= ban[0]) | (c >= ban[1]))
+    return shapes[fits], _preference_cost(shapes[fits], today, legal_break)
+
+
+def _fill_day(
+    grid: HeatGrid, day: date, request: PlanRequest, tasks: Sequence[Task],
+    quota: Sequence[int], pattern: Shape | None, minutes: np.ndarray,
+) -> DayPlan:
+    """Put tasks and rest into the pattern for one day's weather.
+
+    No pattern means no lawful shift fits the site's limits: the day has no work in it.
+    """
+    base = grid.day_start(day)
+
+    def fill(shape: Shape) -> tuple[list[int], list[Task], _Strain]:
+        a, b, c, d = shape
+        offsets = _slots_of(shape)
+        every = base + offsets
+        banned = grid.banned[every]
+        shortest = min(MIN_BLOCK_SLOTS, b - a, d - c or b - a)
+        worth = minutes[offsets]
+        while True:
+            order = _order_tasks(
+                worth, quota, tasks, grid.load(Exposure.SUN).wbgt_c[every],
+                new_block=(offsets == c) & (c > b),
+                new_law=np.diff(banned, prepend=banned[:1]),
+            )
+            index = [int(i) for i, k in zip(every, order) if k != _AWAY]
+            assigned = [tasks[k] for k in order if k != _AWAY]
+            strain = _fit_to_strain(grid, index, assigned)
+            keep = _worth_keeping(index, strain.minutes, shortest)
+            index, assigned = [index[j] for j in keep], [assigned[j] for j in keep]
+            # Strain can leave too little work to justify a visit. Then nobody makes it, and
+            # its tasks go to the other half of the day.
+            visits = [every < base + b, every >= base + c]
+            lost = [v for v in visits if (np.array(order)[v] != _AWAY).any()
+                    and not np.isin(every[v], index).any()]
+            if not lost:
+                return index, assigned, strain.only(keep)
+            worth = np.where(np.any(lost, axis=0)[:, None], 0.0, worth)
+
+    usual_shape = _shape_of(request.usual.slot_offsets())
+    index, assigned, strain = fill(pattern or (0, 0, 0, 0))
+    at_usual_times = strain if pattern == usual_shape else fill(usual_shape)[2]
+    outcome = _usual_outcome(
+        grid, base, request, sum(at_usual_times.minutes) / 60 / SLOTS_PER_HOUR
+    )
+    unchanged = pattern == usual_shape and len(index) == len(_slots_of(usual_shape))
+    worked, core, sweat = strain.minutes, strain.core_c, strain.sweat_l
+    newcomer_task = _lightest(tasks) if request.crew.new_arrivals > 0 else None
+    newcomers = (
+        _new_arrival_minutes(grid, index, newcomer_task, request.crew)
+        if newcomer_task else [0] * len(index)
+    )
+
+    slots = []
+    for j, (i, task) in enumerate(zip(index, assigned)):
+        limit = int(grid.lawful(task)[i])
+        floor = MIN_DRINK_IN_HEAT_L_PER_H if limit < 60 or worked[j] < 60 else 0.25
+        slots.append(PlannedSlot(
+            start=grid.slots.starts[i],
+            task=task,
+            wbgt_c=float(grid.load(task.exposure).wbgt_c[i]),
+            work_min_per_hour=worked[j],
+            limit_min_per_hour=limit,
+            eased=strain.eased[j],
+            core_c=core[j],
+            drink_l_per_h=min(MAX_DRINK_L_PER_H, max(floor, sweat[j] * SLOTS_PER_HOUR)),
+            new_arrival_min_per_hour=newcomers[j],
+            dark=bool(grid.slots.cossza[i] < _CIVIL_TWILIGHT_COS),
+        ))
+    inside = sum(worked) / 60 / SLOTS_PER_HOUR
+    total = sum(t.hours for t in request.tasks)
+    by_task = tuple(
+        TaskHours(
+            task=task,
+            asked_h=task.hours / total * outcome.scheduled_h,
+            usual_h=usual_h,
+            plan_h=sum(m for m, t in zip(worked, assigned) if t is task) / 60 / SLOTS_PER_HOUR,
+        )
+        for task, usual_h in zip(request.tasks, _usual_by_task(grid, base, request))
+    )
+    sweat_limit = hydration.SWEAT_LIMIT_SHARE_OF_BODY_MASS * _VETERAN.weight_kg
+    return DayPlan(
+        day=day,
+        status=_status(unchanged, inside, outcome),
+        slots=tuple(slots),
+        usual=outcome,
+        inside_h=inside,
+        peak_core_c=max(core, default=36.8),
+        sweat_l=sum(sweat),
+        sweat_limit_l=sweat_limit,
+        sweat_limit_at=_sweat_limit_time(grid, index, sweat, sweat_limit),
+        reclaimable_h=reclaimable_hours(grid, base, request),
+        new_arrival_task=newcomer_task,
+        by_task=by_task,
+        pattern=pattern,
+    )
+
+
+def _status(same_times: bool, inside_h: float, usual: UsualOutcome) -> str:
+    if inside_h >= usual.scheduled_h - 1e-9 and same_times:
+        return "as_usual"
+    if inside_h < 0.25 * usual.scheduled_h:
+        return "too_hot"
+    return "cycles_only" if same_times else "moved"
+
+
+@dataclass(frozen=True, slots=True)
+class Lever:
+    """One change the site could agree to, and what it would be worth per worker."""
+
+    id: str
+    gain_h: float
+    request: PlanRequest  # the same question with the change made
+
+
+def levers(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> list[Lever]:
+    """What each concession would add, averaged over ``days``, largest first."""
+    limits = request.limits
+    options: dict[str, PlanRequest] = {
+        "start_earlier": replace(
+            request, limits=replace(limits, earliest_min=max(0, limits.earliest_min - 60))
+        ),
+        "split_shift": replace(
+            request,
+            limits=replace(limits, split_ok=True, latest_min=max(limits.latest_min, 22 * 60)),
+        ),
+        "night_work": replace(
+            request,
+            limits=replace(limits, split_ok=True, latest_min=max(limits.latest_min, 28 * 60)),
+        ),
+        "shade_tasks": replace(
+            request,
+            tasks=tuple(
+                replace(t, exposure=Exposure.SHADE) if t.exposure is Exposure.SUN else t
+                for t in request.tasks
+            ),
+        ),
+    }
+    if not days:
+        return []
+    now = sum(p.inside_h for p in plan_days(grid, days, request)) / len(days)
+    found = []
+    for key, option in options.items():
+        if option == request:
+            continue
+        gain = sum(p.inside_h for p in plan_days(grid, days, option)) / len(days) - now
+        if gain >= 0.25:
+            found.append(Lever(key, gain, option))
+    return sorted(found, key=lambda x: -x.gain_h)
