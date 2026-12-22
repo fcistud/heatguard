@@ -4,7 +4,8 @@ import { api, ApiError } from "../../api";
 import type { SiteForm } from "../../lib/question";
 import { formProblem, shiftQuestion, usualBlocks } from "../../lib/question";
 import { shareLink } from "../../lib/view";
-import { dayLabel, hours, longDate, monthLabel, spans } from "../../lib/time";
+import { squeezed } from "../../lib/plan";
+import { dayLabel, hours, longDate, monthLabel, span, spans } from "../../lib/time";
 import { useAnswer } from "../../lib/useAnswer";
 import { BUTTON, Field, NumberInput } from "../ui/Field";
 import { Ladder } from "../ui/Ladder";
@@ -40,7 +41,7 @@ function Months({ check }: { check: SiteCheckResponse }) {
     <span className="flex items-center gap-2">
       <span
         aria-hidden="true"
-        className="hidden h-2.5 w-28 shrink-0 overflow-hidden rounded-r sm:block"
+        className="hidden h-2.5 w-28 shrink-0 overflow-hidden rounded-r sm:block print:block print:w-16"
         style={{ background: `var(--viz-${plan ? "plan" : "usual"}-track)` }}
       >
         <span
@@ -58,13 +59,20 @@ function Months({ check }: { check: SiteCheckResponse }) {
     <div className="viz">
       <Table
         caption="Month by month"
-        head={["Month", "Shift that fits", "Your shift", "That shift", "Past limits"]}
+        head={["Month", "Shift that fits", "Your shift", "Moved", "Past limits"]}
         numeric={[4]}
+        wideOnly={[4]}
         rows={check.months.map((m) => ({
           key: m.month,
           cells: [
             <span className="font-medium">{monthLabel(m.month)}</span>,
-            m.blocks.length ? <span className="whitespace-nowrap tabular-nums">{spans(m.blocks)}</span> : "None worthwhile",
+            m.blocks.length
+              ? m.blocks.map((b) => (
+                  <span key={b.start_min} className="mr-3 inline-block whitespace-nowrap tabular-nums">
+                    {span(b)}
+                  </span>
+                ))
+              : "None worthwhile",
             bar(m.usual_inside_h, false),
             bar(m.plan_inside_h, true),
             `${m.over_h} h`,
@@ -72,8 +80,8 @@ function Months({ check }: { check: SiteCheckResponse }) {
         }))}
       />
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-        Average hours of work inside heat limits, per person per day. Past limits: today's shift if
-        nobody rests.
+        Average hours of work inside heat limits, per person per day: at today's times, and with the
+        shift moved. Past limits: today's shift if nobody rests.
       </p>
     </div>
   );
@@ -123,10 +131,11 @@ function Worth({
 
 function lead(check: SiteCheckResponse): string {
   const { days_over: over, period, first_day_over: first, ban_season_start: ban } = check;
-  if (over === 0) return "Your usual shift stayed inside heat limits all summer.";
+  const summer = `summer ${period.start.slice(0, 4)}`;
+  if (over === 0) return `Your usual shift stayed inside heat limits all ${summer}.`;
   const start = over === period.days
-    ? "Your usual shift went past heat limits every day last summer."
-    : `Your usual shift went past heat limits on ${over} of ${period.days} days last summer.`;
+    ? `Your usual shift went past heat limits every day in ${summer}.`
+    : `Your usual shift went past heat limits on ${over} of ${period.days} days in ${summer}.`;
   return ban && first && first < ban && check.over_h_before_ban_season > 0
     ? `${start} It began before the midday ban did.`
     : start;
@@ -163,6 +172,7 @@ export function SeasonView({ form, onChange }: Props) {
   }
 
   const w = check.per_worker;
+  const less = squeezed(check.tasks, 0.05 * w.scheduled_h);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(shareLink("season", form));
@@ -192,7 +202,8 @@ export function SeasonView({ form, onChange }: Props) {
           {lead(check)}
         </h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Shift checked: {spans(usualBlocks(form))}, {form.tasks.map((t) => `${t.name} ${t.hours} h`).join(", ")}.
+          Shift checked: {spans(usualBlocks(form))}, {form.tasks.map((t) => `${t.name} ${t.hours} h`).join(", ")}.{" "}
+          {check.legal.description}
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <Stat
@@ -209,11 +220,19 @@ export function SeasonView({ form, onChange }: Props) {
                 : "no midday ban on file for this country"
             }
           />
-          <Stat
-            label="Lost to the midday ban"
-            value={`${w.banned_h} h`}
-            hint="scheduled hours that fell inside banned times"
-          />
+          {w.banned_h > 0 ? (
+            <Stat
+              label="Inside the midday ban"
+              value={`${w.banned_h} h`}
+              hint="of your usual shift: outdoor work must stop then"
+            />
+          ) : (
+            <Stat
+              label="Days past limits"
+              value={check.days_over}
+              hint={`of ${check.period.days}, by an hour or more`}
+            />
+          )}
         </div>
       </section>
 
@@ -224,7 +243,7 @@ export function SeasonView({ form, onChange }: Props) {
             unit="h"
             rungs={[
               { label: "Your shift as it is, with the rests it needs", value: w.usual_inside_h },
-              { label: "Same hours, heavy work in the cooler part", note: "(costs nothing)", value: w.reordered_h },
+              { label: "Same hours, heavy work in the cooler part", value: w.reordered_h },
               { label: "Shift moved to fit each month", value: w.plan_inside_h, accent: true },
             ]}
           />
@@ -235,13 +254,19 @@ export function SeasonView({ form, onChange }: Props) {
         <div className="mt-5">
           <Table
             caption="Hours by task over the season"
-            head={["Task", "You asked for", "Your shift allows", "Shift moved"]}
+            head={["Task", "Wanted", "Your shift", "Moved"]}
             numeric={[1, 2, 3]}
             rows={check.tasks.map((t) => ({
               key: t.name,
               cells: [t.name, `${t.asked_h} h`, `${t.usual_h} h`, `${t.plan_h} h`],
             }))}
           />
+          {less.length > 0 && (
+            <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
+              {less.map((t) => t.name).join(" and ")} would get less time than today, so that harder
+              work can use the coolest hours.
+            </p>
+          )}
         </div>
       </Section>
 
@@ -260,8 +285,9 @@ export function SeasonView({ form, onChange }: Props) {
       <Section title="The hottest days">
         <Table
           caption="The hottest days"
-          head={["Day", "Peak heat (WBGT)", "Past limits", "Your shift allows", "Shift moved", "Midday ban"]}
+          head={["Day", "Peak WBGT", "Past limits", "Your shift", "Moved", "Midday ban"]}
           numeric={[1, 2, 3, 4]}
+          wideOnly={[2, 5]}
           rows={check.hot_days.map((d) => ({
             key: d.date,
             cells: [
@@ -274,7 +300,7 @@ export function SeasonView({ form, onChange }: Props) {
       </Section>
 
       <Section title="Does this match your summer?">
-        <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700 dark:text-slate-200 print:space-y-8">
+        <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700 dark:text-slate-200 print:space-y-4">
           {QUESTIONS.map((q) => (
             <li key={q}>{q}</li>
           ))}

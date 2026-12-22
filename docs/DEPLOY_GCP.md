@@ -150,6 +150,9 @@ Set `HEATGUARD_WARM_DEMOS=1` on Cloud Run for demos (`--update-env-vars`) if col
 | `HEATGUARD_DATA_DIR` | `/app/data` | Baked models, policy, offline weather baseline |
 | `HEATGUARD_CACHE_DIR` | `/var/cache/heatguard` | Writable weather cache (tmpfs / in-memory volume) |
 | `NUMBA_CACHE_DIR` | `/tmp/numba_cache` | Writable Numba cache (requires `/tmp` tmpfs under read-only root) |
+| `HEATGUARD_LIVE_WEATHER` | `1` on Cloud Run, unset elsewhere | `1` fetches real forecasts and past summers from Open-Meteo, for any site. Unset serves the committed samples, labelled as samples, so CI and offline demos repeat exactly. |
+| `HEATGUARD_OPENMETEO_API_KEY` | unset | Open-Meteo's free endpoints are for non-commercial use. **Set this before you charge anyone**: calls then go to the `customer-` hosts. Past summers need a plan that includes the historical API. Inject from Secret Manager. |
+| `HEATGUARD_OPENMETEO_FORECAST_URL`, `HEATGUARD_OPENMETEO_ARCHIVE_URL` | unset | Point at a self-hosted Open-Meteo instead. |
 | `HEATGUARD_READINESS_TTL_SECONDS` | `5` | Memoisation window for `/health/ready` dependency checks |
 | `HEATGUARD_STATIC_DIR` | `/app/static` | Built React app (mounted at `/dashboard/`) |
 | `HEATGUARD_LANDING_DIR` | `/app/landing` | Marketing page (mounted at `/`) |

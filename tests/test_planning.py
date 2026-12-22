@@ -178,6 +178,18 @@ def test_bad_input_is_explained(changes, says):
     assert says in message(response)
 
 
+def test_no_lawful_hours_is_an_answer_not_a_crash():
+    """A site that can only offer the banned hours gets a plan with no shift in it."""
+    usual = {"start_min": 720, "end_min": 900, "break_start_min": None, "break_min": 0}
+    only_the_ban = {"earliest_min": 750, "latest_min": 900, "split_ok": True}
+    check = ask("/site-check", usual=usual, limits=only_the_ban)
+    assert check.status_code == 200
+    july = next(m for m in check.json()["months"] if m["month"].endswith("-07"))
+    assert july["blocks"] == [] and july["plan_inside_h"] == 0
+    plan = ask(usual=usual, limits=only_the_ban).json()
+    assert plan["pattern"] == [] and all(d["blocks"] == [] for d in plan["days"])
+
+
 def test_no_weather_is_an_honest_503():
     response = ask(site={"key": "kuwait_city"})  # no sample forecast is committed for Kuwait
     assert response.status_code == 503

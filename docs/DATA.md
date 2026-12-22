@@ -15,7 +15,25 @@ heatguard fetch-datasets --refresh  # force re-download
 All **demo** archives and **forecast** payloads required for offline pytest / dashboard
 are **already committed** under `data/cache/`. CI and golden capture never fetch.
 
-Open-Meteo free-tier data is **CC-BY 4.0, non-commercial**. Attribution: [Open-Meteo](https://open-meteo.com).
+Open-Meteo's **data** is CC-BY 4.0: show the attribution wherever the weather is used (the
+dashboard does). Its **free endpoints** are for non-commercial use, so set
+`HEATGUARD_OPENMETEO_API_KEY` before charging for anything built on them. See their
+[terms](https://open-meteo.com/en/terms) and [licence](https://open-meteo.com/en/licence).
+
+## Samples and live weather
+
+The files below are **samples**. They make tests and demos repeatable, and nothing rewrites them.
+
+| `HEATGUARD_LIVE_WEATHER` | Coming days (`/plan`, `/forecast`) | Last summer (`/site-check`, replay) | Which sites |
+|---|---|---|---|
+| unset | June 2026 sample | 2024 or 2025 sample | The seven listed cities (sample forecasts for four) |
+| `1` | Open-Meteo forecast, at most an hour old | Open-Meteo archive, the latest full May to September | Anywhere |
+
+- Every answer carries `weather.source` and `weather.as_of`. A forecast that could not be
+  refreshed is labelled `stale` and dropped after a day: then there is no plan.
+- Live weather stays in memory. Coordinates are rounded to about a kilometre before they are sent.
+- Open-Meteo stamps radiation with the **end** of its hour and temperature, humidity and wind with
+  the moment itself. `wbgt.py` and `slots.py` account for that; keep it in mind if you add a source.
 
 ## Committed weather caches
 
@@ -64,6 +82,8 @@ python -c "from heatguard.cache_integrity import write_checksums_manifest; write
 | WRS intervention effects | Real (published) | `data/nicaragua_baseline.json` | `impact.py`, `/backtest` |
 | GCC ban summaries | Real (curated from regulations) | `data/policy/*.md` | `/policy/query` retrieval + `/policy/corpus` |
 | Gulf epidemiology constants | Published aggregates | `data/epidemiology/gulf_heat.json` | future risk model |
+| Gulf country borders | Real (Natural Earth 1:10m, public domain) | `data/gcc_borders.json` | `borders.py`: which country's law covers a pair of coordinates |
+| Crew card phrases | Written for this project | `data/crew_card_phrases.json` | `crew_card.py`. English is reviewed; Arabic, Hindi, Urdu, Bengali and Nepali are drafts until a fluent speaker checks them and `review` is set to `reviewed` |
 | ML personal risk model | PHS-labelled, real weather inputs | `data/models/risk_model.joblib` | `risk_model.assess()` on each `Advisory` |
 
 Retrain after changing demo weather archives:
@@ -81,14 +101,15 @@ curl http://localhost:8000/datasets
 
 ## Forecast
 
-Manifest sites: `dubai`, `riyadh`, `doha`, `abu_dhabi` (2 forecast days + 1 past day).
-Payloads are committed under `data/cache/*_forecast_2d_past1d.json` for offline demos.
+Sample forecasts: `dubai`, `riyadh`, `doha`, `abu_dhabi` (2 forecast days + 1 past day, issued
+21 June 2026), committed under `data/cache/*_forecast_2d_past1d.json`.
 
 ```bash
 curl http://localhost:8000/forecast/dubai
 ```
 
-Returns hourly signals and a **recommended shift window** for the veteran worker profile.
+Returns hourly signals and the longest lawful run of full-work hours on one day, for workers used
+to the heat. For a shift you could run, with rest breaks and task order, use `POST /plan`.
 
 ## Policy corpus
 

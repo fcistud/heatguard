@@ -24,7 +24,7 @@ from __future__ import annotations
 import functools
 import itertools
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 
@@ -770,7 +770,30 @@ def plan_days(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> lis
         for row, day in enumerate(usable)
         if pattern is None or grid.day_start(day) + pattern[3] <= len(grid.slots)
     }
-    return [plans.get(day) or _no_data(day, request) for day in days]
+    worked = _hours_used(pattern, plans.values()) if pattern else None
+    return [
+        replace(plans[day], pattern=worked) if day in plans else _no_data(day, request)
+        for day in days
+    ]
+
+
+def _hours_used(pattern: Shape, plans: Iterable[DayPlan]) -> Shape | None:
+    """``pattern`` without the edges nobody works on any day: the hours to announce."""
+    used = sorted({
+        (s.start.replace(tzinfo=None) - datetime.combine(p.day, time())) // timedelta(minutes=SLOT_MINUTES)
+        for p in plans for s in p.slots
+    })
+    visits = [
+        (part[0], part[-1] + 1)
+        for part in ([i for i in used if i < pattern[1]], [i for i in used if i >= pattern[1]])
+        if part
+    ]
+    if not visits:
+        return None
+    (start, first_end), (second_start, finish) = visits[0], visits[-1]
+    if len(visits) == 1:
+        second_start = finish
+    return start, first_end, second_start, finish
 
 
 def _has_data(grid: HeatGrid, day: date, usual: Sequence[int]) -> bool:

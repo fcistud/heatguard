@@ -110,6 +110,7 @@ class TaskInput(_Input):
     intensity: Literal["light", "moderate", "heavy", "very_heavy"]
     place: Literal["sun", "shade", "indoor"]
     hours: float = Field(..., gt=0, le=12)
+    critical: bool = Field(False, description="the programme waits for it: gets the best hours")
 
 
 class CrewInput(_Input):
@@ -143,7 +144,9 @@ class ShiftQuestion(_Input):
                 self.limits.earliest_min, self.limits.latest_min, self.limits.split_ok
             ),
             tasks=tuple(
-                planner.Task(t.name, MetabolicCategory(t.intensity), Exposure(t.place), t.hours)
+                planner.Task(
+                    t.name, MetabolicCategory(t.intensity), Exposure(t.place), t.hours, t.critical
+                )
                 for t in self.tasks
             ),
             crew=planner.Crew(self.crew.size, self.crew.new_arrivals, self.crew.new_arrival_day),
@@ -230,7 +233,7 @@ def _legal_payload(country: str) -> dict:
     known = country in calendar_ban.GCC_BANS
     return {
         "known": known,
-        "description": calendar_ban.describe(country) if known else (
+        "description": calendar_ban.in_words(country) if known else (
             "HeatGuard has no heat rules on file for this country. Check local law first."
         ),
     }
@@ -342,8 +345,10 @@ def _minutes(t: time) -> int:
     return t.hour * 60 + t.minute
 
 
-def _pattern_blocks(pattern: planner.Shape) -> list[dict]:
-    """The hours on site shared by every day of a period."""
+def _pattern_blocks(pattern: planner.Shape | None) -> list[dict]:
+    """The hours on site shared by every day of a period. None when no shift is worthwhile."""
+    if pattern is None:
+        return []
     start, break_start, break_end, finish = (x * SLOT_MINUTES for x in pattern)
     blocks = [{"start_min": start, "end_min": break_start}]
     if finish > break_end:

@@ -94,7 +94,7 @@ html.dark .viz {
 }
 @media print {
   @page {
-    margin: 14mm;
+    margin: 12mm;
   }
   body {
     background: #fff;

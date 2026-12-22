@@ -39,7 +39,7 @@ class MonthCheck:
     plan_inside_h: float
     over_h: float          # average per day past limits if nobody rests
     banned_h: float
-    pattern: Shape         # the one shift that would have suited the whole month
+    pattern: Shape | None  # the one shift that would have suited the whole month, if any
 
 
 @dataclass(frozen=True, slots=True)

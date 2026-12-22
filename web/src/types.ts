@@ -420,6 +420,8 @@ export interface TaskInput {
   intensity: Intensity;
   place: Place;
   hours: number;
+  /** The programme waits for it, so it gets the best hours. */
+  critical: boolean;
 }
 
 export interface ShiftQuestion {

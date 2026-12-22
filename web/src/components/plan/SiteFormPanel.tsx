@@ -259,13 +259,25 @@ export function SiteFormPanel({ form, onChange }: Props) {
                 </Field>
               </div>
               {form.tasks.length > 1 && (
-                <button
-                  type="button"
-                  className="mt-2 text-xs font-medium text-slate-500 underline hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
-                  onClick={() => set({ tasks: form.tasks.filter((_, j) => j !== i) })}
-                >
-                  Remove {t.name || `task ${i + 1}`}
-                </button>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-heat-orange"
+                      checked={t.critical}
+                      onChange={(e) => setTask(i, { critical: e.target.checked })}
+                    />
+                    Put this first
+                  </label>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${t.name || `task ${i + 1}`}`}
+                    className="text-xs font-medium text-slate-500 underline hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+                    onClick={() => set({ tasks: form.tasks.filter((_, j) => j !== i) })}
+                  >
+                    Remove
+                  </button>
+                </div>
               )}
             </li>
           ))}
@@ -278,7 +290,13 @@ export function SiteFormPanel({ form, onChange }: Props) {
               set({
                 tasks: [
                   ...form.tasks,
-                  { name: `Task ${form.tasks.length + 1}`, intensity: "moderate", place: "sun", hours: 1 },
+                  {
+                    name: `Task ${form.tasks.length + 1}`,
+                    intensity: "moderate",
+                    place: "sun",
+                    hours: 1,
+                    critical: false,
+                  },
                 ],
               })
             }
@@ -288,7 +306,8 @@ export function SiteFormPanel({ form, onChange }: Props) {
         )}
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Light: inspecting, driving. Moderate: blockwork, plastering. Heavy: rebar, digging. Very
-          heavy: breaking concrete by hand.
+          heavy: breaking concrete by hand. Put a task first if the programme waits for it: it then
+          gets the best hours.
         </p>
       </Section>
 

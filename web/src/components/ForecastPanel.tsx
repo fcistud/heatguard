@@ -4,6 +4,7 @@ import type { ForecastTimeline, Signal } from "../types";
 import { effectiveLane } from "../lib/advisoryLane";
 import { SIGNAL_COLOR, SIGNAL_SHORT } from "../lib/signals";
 import { Stat } from "./ui/Stat";
+import { WeatherNote } from "./ui/WeatherNote";
 
 type WorkerKey = "veteran" | "newcomer";
 
@@ -74,8 +75,7 @@ export function ForecastPanel({ siteKey }: { siteKey: string }) {
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <p>{error}</p>
         <p className="mt-2 text-xs text-amber-800">
-          Run <code className="rounded bg-white/80 px-1">heatguard fetch-datasets</code> to
-          cache forecast data for this site.
+          No forecast means no plan. Check conditions on site, and keep to the midday ban.
         </p>
         <button
           type="button"
@@ -97,36 +97,37 @@ export function ForecastPanel({ siteKey }: { siteKey: string }) {
       <div className="rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-indigo-50 px-4 py-3">
         <p className="text-sm font-medium text-slate-800">{summary.headline}</p>
         <p className="mt-1 text-xs text-slate-500">
-          Open-Meteo forecast · {data.forecast_days} day(s) ahead + {data.past_days} past ·{" "}
-          {data.intensity.replace("_", " ")} work · veteran shift window uses full{" "}
-          <span className="font-semibold text-emerald-700">WORK</span> hours only
+          {data.intensity.replace("_", " ")} work by people used to the heat. Counts only hours with
+          a <span className="font-semibold text-emerald-700">WORK</span> signal. The shift plan tab
+          also uses hours with rest breaks.
         </p>
       </div>
+      <WeatherNote weather={data.weather} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat
           label="Danger hours"
           value={summary.danger_hours}
           accent="stop"
-          hint="STOP or REST in forecast window"
+          hint="STOP or REST over all days shown"
         />
         <Stat
-          label="Safe WORK hours"
+          label="WORK hours"
           value={summary.work_hours_permitted}
           accent="work"
-          hint="Veteran · full-work signal"
+          hint="Used to the heat, over all days shown"
         />
         <Stat
           label="Shift start"
           value={shiftStart ?? "—"}
           accent="work"
-          hint="Earliest full-work hour"
+          hint={shiftStart ? `Longest run on ${formatDay(summary.plan_date)}` : "No full-work hour"}
         />
         <Stat
           label="Shift end"
           value={shiftEnd ?? "—"}
           accent="rest"
-          hint="Latest full-work hour"
+          hint={shiftEnd ? "Outdoor work ends at this time" : "No full-work hour"}
         />
       </div>
 
@@ -178,8 +179,9 @@ export function ForecastPanel({ siteKey }: { siteKey: string }) {
                 const inShift =
                   shiftStart &&
                   shiftEnd &&
+                  r.date === data.summary.plan_date &&
                   r.time >= shiftStart &&
-                  r.time <= shiftEnd &&
+                  r.time < shiftEnd &&
                   worker === "veteran" &&
                   sig === "WORK";
                 return (
@@ -217,7 +219,7 @@ export function ForecastPanel({ siteKey }: { siteKey: string }) {
         ))}
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 rounded-sm ring-2 ring-emerald-400" />
-          Recommended shift (veteran WORK)
+          Longest run of WORK hours on {formatDay(summary.plan_date)}
         </span>
       </div>
     </div>

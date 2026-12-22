@@ -123,6 +123,28 @@ def banned_share(country: str, start: datetime, wbgt_c: float | None = None) -> 
     return 0.0 if span is None else (span[1] - span[0]) / 60.0
 
 
+_MONTHS = (
+    "January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December",
+)
+
+
+def in_words(country: str) -> str:
+    """The rule as a sentence for a site manager, or "" when there is none on record."""
+    rule = GCC_BANS.get(country)
+    if rule is None:
+        return ""
+    (m1, d1), (m2, d2) = rule.season_start, rule.season_end
+    who = "The UAE" if country == "AE" else rule.name
+    text = (
+        f"{who} bans outdoor work from {rule.daily_start:%H:%M} to {rule.daily_end:%H:%M}, "
+        f"{d1} {_MONTHS[m1 - 1]} to {d2} {_MONTHS[m2 - 1]}"
+    )
+    if rule.wbgt_cutoff_c is not None:
+        text += f", and at any time above {rule.wbgt_cutoff_c} °C WBGT"
+    return text + "."
+
+
 def describe(country: str) -> str:
     rule = GCC_BANS.get(country)
     if rule is None:

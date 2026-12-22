@@ -463,6 +463,21 @@ def test_every_day_of_a_period_keeps_the_same_hours(grids, key):
             assert (a <= first < last <= b) or (c <= first < last <= d)
 
 
+@pytest.mark.parametrize("key", SITES)
+def test_the_hours_announced_are_hours_someone_works(grids, key):
+    """A shift "to 08:30" is wrong when the crew is sent home at 08:00 every day."""
+    grid = grids[key]
+    for month in (5, 6, 7, 8, 9):
+        days = [d for d in grid.days() if d.month == month][:4]
+        plans = P.plan_days(grid, days, REQUEST) if days else []
+        used = {_minutes_after(s.start, p.day) // 30 for p in plans for s in p.slots}
+        if not used:
+            assert all(p.pattern is None for p in plans)
+            continue
+        a, b, c, d = plans[0].pattern
+        assert {a, b - 1, d - 1} <= used and (c == d or c in used)
+
+
 def test_nobody_is_kept_on_site_for_hours_with_no_work(grids):
     """In a Dubai July the afternoon is worth nothing, so the shift is a morning only."""
     grid = grids["dubai"]

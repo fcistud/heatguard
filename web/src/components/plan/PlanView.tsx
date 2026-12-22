@@ -4,7 +4,7 @@ import { api, ApiError } from "../../api";
 import type { SiteForm } from "../../lib/question";
 import { formProblem, planQuestion } from "../../lib/question";
 import {
-  STATUS_TEXT, applyLever, averages, cycle, firstOpenDay, headline, leverText, stretches,
+  STATUS_TEXT, applyLever, averages, cycle, firstOpenDay, headline, leverText, squeezed, stretches,
 } from "../../lib/plan";
 import { dayLabel, hhmm, hours, span, spans } from "../../lib/time";
 import { useAnswer } from "../../lib/useAnswer";
@@ -37,7 +37,7 @@ function Gain({ plan }: { plan: PlanResponse }) {
         unit="h"
         rungs={[
           { label: "Your shift as it is", value: a.usual },
-          { label: "Same hours, heavy work in the cooler part", note: "(costs nothing)", value: a.reordered },
+          { label: "Same hours, heavy work in the cooler part", value: a.reordered },
           { label: "This plan", value: a.plan, accent: true },
         ]}
       />
@@ -46,6 +46,12 @@ function Gain({ plan }: { plan: PlanResponse }) {
         {a.over > 0 &&
           ` If nobody took the rests, ${hours(a.over)} of today's shift would be past those limits.`}
       </p>
+      {a.banned > 0 && (
+        <p className="mt-2 text-sm font-medium text-slate-900 dark:text-slate-50">
+          {hours(a.banned)} a day of your usual shift falls inside the midday ban. Outdoor work must
+          stop then, so the plan leaves it out.
+        </p>
+      )}
     </>
   );
 }
@@ -92,16 +98,26 @@ function Timetable({ day }: { day: PlanDay }) {
       caption="Timetable"
       head={["Time", "Task", "Each hour", ...(arrivals ? ["New arrivals"] : []), "Heat (WBGT)"]}
       numeric={[arrivals ? 4 : 3]}
+      wideOnly={[arrivals ? 4 : 3]}
       rows={stretches(day.slots).map((s) => ({
         key: String(s.start_min),
         cells: [
           <span className="whitespace-nowrap font-medium tabular-nums">{span(s)}</span>,
           s.slot.dark ? `${s.slot.task} (in the dark)` : s.slot.task,
-          s.slot.held_back ? `${cycle(s.slot.work_min)} (more rest: the day adds up)` : cycle(s.slot.work_min),
+          s.slot.held_back ? (
+            <>
+              {cycle(s.slot.work_min)}
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                More rest than the hour alone needs: strain builds up over a shift
+              </span>
+            </>
+          ) : (
+            cycle(s.slot.work_min)
+          ),
           ...(arrivals
-            ? [s.slot.new_arrival_min > 0 ? `${s.slot.new_arrival_min} min in the heat` : "Out of the heat"]
+            ? [s.slot.new_arrival_min > 0 ? `${s.slot.new_arrival_min} min work` : "Out of the heat"]
             : []),
-          <span className="whitespace-nowrap">up to {s.hottest.toFixed(1)} °C</span>,
+          `up to ${s.hottest.toFixed(1)} °C`,
         ],
       }))}
     />
@@ -110,11 +126,12 @@ function Timetable({ day }: { day: PlanDay }) {
 
 function ByTask({ day }: { day: PlanDay }) {
   const lost = day.tasks.filter((t) => t.plan_h < 0.25);
+  const less = squeezed(day.tasks, 0.5).filter((t) => !lost.includes(t));
   return (
     <>
       <Table
         caption="Hours by task"
-        head={["Task", "You asked for", "Your shift allows", "Plan"]}
+        head={["Task", "Wanted", "Your shift", "Plan"]}
         numeric={[1, 2, 3]}
         rows={day.tasks.map((t) => ({
           key: t.name,
@@ -125,6 +142,13 @@ function ByTask({ day }: { day: PlanDay }) {
         <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
           No room inside limits for {lost.map((t) => t.name).join(" or ")}. Move it to shade, indoors
           with cooling, or a cooler week.
+        </p>
+      )}
+      {less.length > 0 && (
+        <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
+          {less.map((t) => t.name).join(" and ")} {less.length > 1 ? "get" : "gets"} less time than
+          today, so that the harder work can use the coolest hours. To change that, tick "Put this
+          first" on the task.
         </p>
       )}
     </>
@@ -148,7 +172,9 @@ function DayDetail({ plan, day }: { plan: PlanResponse; day: PlanDay }) {
         <>
           <Timetable day={day} />
           <div>
-            <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-50">Hours by task</h3>
+            <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-50">
+              Work inside limits, by task
+            </h3>
             <ByTask day={day} />
           </div>
           <ul className="space-y-1 text-sm text-slate-700 dark:text-slate-200">

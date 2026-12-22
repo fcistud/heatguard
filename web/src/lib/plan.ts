@@ -1,4 +1,6 @@
-import type { LeverId, PlanDay, PlanResponse, PlanSlot, PlanStatus, ShiftLimits, TimeBlock } from "../types";
+import type {
+  LeverId, PlanDay, PlanResponse, PlanSlot, PlanStatus, ShiftLimits, TaskHours, TimeBlock,
+} from "../types";
 import type { SiteForm } from "./question";
 import { usualBlocks } from "./question";
 import { hhmm, spans } from "./time";
@@ -32,7 +34,7 @@ export function stretches(slots: PlanSlot[]): Stretch[] {
 export function cycle(workMin: number): string {
   if (workMin <= 0) return "Rest in shade";
   if (workMin >= 60) return "Normal breaks";
-  return `${workMin} min work, ${60 - workMin} min rest in shade`;
+  return `${workMin} min work, ${60 - workMin} min rest`;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -49,6 +51,7 @@ export function averages(days: PlanDay[]) {
     reordered: mean((d) => d.usual.reordered_h),
     plan: mean((d) => d.inside_h),
     over: mean((d) => d.usual.over_h),
+    banned: mean((d) => d.usual.banned_h),
   };
 }
 
@@ -64,6 +67,11 @@ export function headline(plan: PlanResponse, form: SiteForm): string {
   if (statuses.every((s) => s === "as_usual" || s === "no_data")) return "Keep your usual hours.";
   if (sameBlocks(plan.pattern, usualBlocks(form))) return "Keep your usual hours, with these rests.";
   return `Work ${spans(plan.pattern)}.`;
+}
+
+/** Tasks that would get noticeably less time than they do today. */
+export function squeezed(tasks: TaskHours[], atLeast: number): TaskHours[] {
+  return tasks.filter((t) => t.usual_h - t.plan_h >= atLeast);
 }
 
 export const STATUS_TEXT: Record<PlanStatus, string> = {

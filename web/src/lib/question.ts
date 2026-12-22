@@ -72,9 +72,9 @@ export const DEFAULT_FORM: SiteForm = {
   latest: 1200,
   splitOk: true,
   tasks: [
-    { name: "Rebar and formwork", intensity: "heavy", place: "sun", hours: 3 },
-    { name: "Blockwork", intensity: "moderate", place: "sun", hours: 3 },
-    { name: "Snagging", intensity: "light", place: "sun", hours: 2 },
+    { name: "Rebar and formwork", intensity: "heavy", place: "sun", hours: 3, critical: false },
+    { name: "Blockwork", intensity: "moderate", place: "sun", hours: 3, critical: false },
+    { name: "Snagging", intensity: "light", place: "sun", hours: 2, critical: false },
   ],
   crewSize: 50,
   newArrivals: 0,
@@ -164,6 +164,8 @@ function asForm(json: string): SiteForm | null {
     const keys = Object.keys(DEFAULT_FORM) as (keyof SiteForm)[];
     const form = Object.fromEntries(keys.map((k) => [k, merged[k]])) as unknown as SiteForm;
     const [task] = DEFAULT_FORM.tasks;
+    // Links and saved forms from before "put this first" have no such answer.
+    if (Array.isArray(form.tasks)) form.tasks = form.tasks.map((t) => ({ ...t, critical: t?.critical ?? false }));
     const ok =
       keys.every((k) => typeof form[k] === typeof DEFAULT_FORM[k]) &&
       Array.isArray(form.tasks) &&

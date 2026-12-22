@@ -1,15 +1,15 @@
-# HeatGuard — Supervisor Dashboard
+# HeatGuard: dashboard
 
-The pitch demo UI for **HeatGuard**, an adaptive heat-safety scheduler for
-outdoor labour crews in the Gulf. Vite + React + TypeScript + Tailwind.
+Vite, React, TypeScript and Tailwind. Three views share one site form:
 
-It visualizes how WBGT-driven adaptive scheduling beats a blunt calendar ban:
-a live work/rest/hydrate signal, a WBGT gauge, an hourly **calendar-ban vs
-HeatGuard** timeline (with the dangerous hours the ban misses flagged), an
-acclimatization tracker, a tamper-evident compliance log, a season impact panel
-(validated against Nicaragua), a business-case / ROI panel, a live "what-if"
-decision engine (with personal-risk overlay), and a **Policy gap auditor**
-(Policy retrieval over GCC ban rules and ILO WRS evidence — TF-IDF, extractive, no LLM).
+| Tab | For | What it shows |
+|---|---|---|
+| **Shift plan** (`#plan`) | Site managers | When to work in the coming days, on which task, with how much rest, and a card for the crew in six languages |
+| **Last summer** (`#season`) | Discovery calls and safety leads | A two-page report on one real shift: hours past heat limits, what moving it would keep, and questions to check it against what happened. Prints to PDF, or share it as a link |
+| **Engine detail** (`#engine`) | Us, and technical reviewers | The hour-by-hour engine for the demo cities: signals, WBGT, compliance log, impact and policy search |
+
+What someone types stays in their browser. A shared link carries the form after the `#`, which
+browsers do not send to a server, and leaves out the phone number.
 
 ## Prerequisites
 
@@ -19,16 +19,17 @@ decision engine (with personal-risk overlay), and a **Policy gap auditor**
 ## 1. Start the API first (from the repo root)
 
 ```bash
-pip install -e .
-uvicorn heatguard.api:app
+uv sync --extra api --extra ml
+eval "$(python3 scripts/dev_env.py)"      # made-up keys: the API will not start without any
+uv run uvicorn heatguard.api:app
 ```
+
+Add `export HEATGUARD_LIVE_WEATHER=1` for real forecasts. Without it you get labelled samples.
 
 This serves on `http://localhost:8000` with CORS limited to the Vite origins
 `http://localhost:5173` and `http://127.0.0.1:5173` by default. Override with
 `HEATGUARD_CORS_ORIGINS` (comma-separated). Production/staging refuse wildcards
-unless `HEATGUARD_CORS_ALLOW_WILDCARD=true`. If weather caches
-are missing, run `heatguard fetch-datasets` once (archives are committed in the
-repo for offline demo).
+unless `HEATGUARD_CORS_ALLOW_WILDCARD=true`.
 
 ## 2. Run the dashboard
 
@@ -58,29 +59,30 @@ npm run build      # type-checks (tsc -b) then bundles to dist/
 npm run preview    # serve the production build locally
 ```
 
+## Tests
+
+```bash
+npm test           # vitest
+npm run lint
+```
+
+`src/test/fixtures/plan.json` and `site_check.json` are real API answers. After changing the shape
+of `/plan` or `/site-check`, refresh them with `scripts/capture_web_fixtures.py` and update
+`src/types.ts`. `tests/test_web_contract.py` fails until you do.
+
 ## Project layout
 
 ```
-web/
-  src/
-    api.ts                 # fetch helpers + configurable base URL
-    types.ts               # TypeScript mirrors of the API JSON shapes
-    vite-env.d.ts          # Vite client types (import.meta.env)
-    App.tsx                # page orchestration, data fetching, state
-    lib/signals.ts         # signal colors, risk-color ramp, labels
-    components/
-      TopBar.tsx
-      SignalTile.tsx               # hero live signal + intra-hour simulation
-      PersonalRiskBadge.tsx        # ML personal-risk overlay (advisory only)
-      WbgtGauge.tsx                # semicircle WBGT / risk gauge (SVG)
-      BanVsAdaptiveTimeline.tsx    # the centerpiece two-lane timeline
-      AcclimatizationTracker.tsx   # NIOSH staged re-entry ramp
-      ImpactPanel.tsx              # impact stat cards + backtest
-      EconomicsPanel.tsx           # ROI headline + cost/benefit + sensitivity
-      ComplianceFeed.tsx           # hash-chained log table + CSV export
-      WhatIfPanel.tsx              # live POST /decide (age, weight, comorbidity)
-      PolicyPanel.tsx              # POST /policy/query retrieval panel
-      ui/Card.tsx, ui/Stat.tsx     # small primitives
+web/src/
+  App.tsx                  # tabs, shared site form, theme, print
+  api.ts, types.ts         # API calls and the shapes they return
+  lib/question.ts          # the site form: defaults, checks, storage, share links
+  lib/plan.ts, time.ts, heat.ts, view.ts, useAnswer.ts
+  components/plan/         # SiteFormPanel, PlanView, DayChart, CrewCard
+  components/season/       # SeasonView, SeasonHeatmap
+  components/ui/           # Field, Ladder, Table, Stat, Notice, WeatherNote, ...
+  EngineView.tsx           # the engine tab, loaded only when opened
+  components/*.tsx         # its panels
 ```
 
 ## Signal colors

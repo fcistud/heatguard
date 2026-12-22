@@ -49,7 +49,7 @@ export default function App() {
   const place = form.name.trim() || CITIES.find((c) => c.key === form.key)?.name || "Your site";
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-screen pb-16 print:min-h-0 print:pb-0">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 print:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-5">
           <Brand />
@@ -81,7 +81,7 @@ export default function App() {
           <EngineView />
         </Suspense>
       ) : (
-        <main className="mx-auto grid max-w-7xl gap-5 px-4 pt-5 sm:px-5 lg:grid-cols-[21rem_minmax(0,1fr)] print:block print:p-0">
+        <main className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-5 px-4 pt-5 sm:px-5 lg:grid-cols-[21rem_minmax(0,1fr)] print:block print:p-0">
           <aside className="print:hidden">
             <button
               type="button"

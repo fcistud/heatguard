@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import {
+  CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, loadForm,
+  planQuestion, saveForm, shiftQuestion, usualBlocks,
+} from "../lib/question";
+import { readHash, shareLink } from "../lib/view";
+import { planAsked, siteCheckAsked } from "./fixtures/answers";
+
+/** Copied from calendar_ban.py on purpose: the form must not start anyone inside a ban. */
+const BANS: Record<string, [number, number]> = {
+  AE: [750, 900], SA: [720, 900], QA: [600, 930], KW: [660, 960], OM: [750, 930], BH: [720, 960],
+};
+
+describe("the questions the page asks", () => {
+  it("are the ones the API contract was captured with", () => {
+    expect(planQuestion(DEFAULT_FORM, false)).toEqual(planAsked);
+    expect(shiftQuestion(DEFAULT_FORM)).toEqual(siteCheckAsked);
+  });
+
+  it("start every country from an eight-hour shift outside its ban", () => {
+    for (const { code } of COUNTRIES) {
+      const blocks = usualBlocks({ ...DEFAULT_FORM, ...defaultShift(code) });
+      expect(blocks.reduce((sum, b) => sum + b.end_min - b.start_min, 0)).toBe(480);
+      const ban = BANS[code];
+      if (ban) expect(blocks.every((b) => b.end_min <= ban[0] || b.start_min >= ban[1])).toBe(true);
+    }
+    expect(new Set(CITIES.map((c) => c.country)).size).toBe(COUNTRIES.length - 1);
+  });
+});
+
+describe("a form that cannot be sent", () => {
+  it.each([
+    [{ key: "", lat: "", lon: "" }, /latitude and longitude/],
+    [{ key: "", lat: "95", lon: "10" }, /not on the map/],
+    [{ end: DEFAULT_FORM.start }, /end after it starts/],
+    [{ start: 360, end: 1200, hasBreak: false }, /between 2 and 12/],
+    [{ earliest: 600, latest: 660 }, /at least two hours/],
+    [{ tasks: [] }, /at least one task/],
+    [{ newArrivals: 60 }, /cannot outnumber/],
+  ])("says what to fix: %j", (change, says) => {
+    expect(formProblem({ ...DEFAULT_FORM, ...change })).toMatch(says);
+  });
+
+  it("is not reported when there is nothing to fix", () => {
+    expect(formProblem(DEFAULT_FORM)).toBeNull();
+  });
+});
+
+describe("a form in a link", () => {
+  const form = { ...DEFAULT_FORM, name: "برج ٤ – टॉवर", contact: "+971 50 000 0000", crewSize: 120 };
+
+  it("survives the trip, in any script", () => {
+    const { view, form: opened } = readHash(new URL(shareLink("season", form)).hash);
+    expect(view).toBe("season");
+    expect(opened).toEqual({ ...form, contact: "" });
+  });
+
+  it("never carries the phone number", () => {
+    expect(atob(encodeForm(form).replaceAll("-", "+").replaceAll("_", "/"))).not.toContain("+971");
+  });
+
+  it("is ignored when it is broken or has the wrong kind of answer", () => {
+    expect(decodeForm("not-a-form")).toBeNull();
+    expect(decodeForm(btoa(JSON.stringify({ ...DEFAULT_FORM, start: "six" })))).toBeNull();
+    expect(readHash("#season?site=%%%").view).toBe("season");
+    expect(readHash("#somewhere").view).toBe("plan");
+  });
+});
+
+describe("a form saved in this browser", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("comes back, and an unreadable one falls back to the defaults", () => {
+    saveForm({ ...DEFAULT_FORM, crewSize: 9 });
+    expect(loadForm().crewSize).toBe(9);
+    localStorage.setItem("heatguard-site", "{oops");
+    expect(loadForm()).toEqual(DEFAULT_FORM);
+  });
+
+  it("still opens when it was saved before tasks could be put first", () => {
+    const tasks = DEFAULT_FORM.tasks.map(({ name, intensity, place, hours }) => ({ name, intensity, place, hours }));
+    localStorage.setItem("heatguard-site", JSON.stringify({ ...DEFAULT_FORM, crewSize: 9, tasks }));
+    expect(loadForm()).toEqual({ ...DEFAULT_FORM, crewSize: 9 });
+  });
+});

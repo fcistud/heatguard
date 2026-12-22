@@ -44,9 +44,10 @@ export function DayChart({ day }: { day: PlanDay }) {
   const w = width / slots.length;
   const gap = w >= 12 ? 2 : 1;
   const everyHours = width / ((to - from) / 60) < 34 ? 2 : 1;
-  const ticks = [];
-  for (let m = from; m <= to; m += 60 * everyHours) ticks.push(m);
+  const ticks = [];  // whole labels only: one at either edge would run into its neighbour
+  for (let m = from + 60; m < to; m += 60 * everyHours) ticks.push(m);
 
+  const banWide = day.ban ? x(day.ban.end_min) - x(day.ban.start_min) : 0;
   const current = picked == null ? null : slots.find((s) => s.min === picked);
   const plan = current && planned.get(current.min);
   const readout = !current
@@ -159,7 +160,7 @@ export function DayChart({ day }: { day: PlanDay }) {
             <rect
               x={x(day.ban.start_min)}
               y={TOP.usual - 4}
-              width={x(day.ban.end_min) - x(day.ban.start_min)}
+              width={banWide}
               height={TOP.plan + LANE_H - TOP.usual + 4}
               fill="var(--viz-ban)"
               opacity={0.09}
@@ -184,7 +185,7 @@ export function DayChart({ day }: { day: PlanDay }) {
               fontWeight={600}
               fill="var(--viz-ink)"
             >
-              Midday ban
+              {banWide >= 72 ? "Midday ban" : "Ban"}
             </text>
           </g>
         )}
@@ -210,7 +211,7 @@ export function DayChart({ day }: { day: PlanDay }) {
             y={HEIGHT - 6}
             fontSize={11}
             fill="var(--viz-ink-2)"
-            textAnchor={m === from ? "start" : m === to ? "end" : "middle"}
+            textAnchor="middle"
             style={{ fontVariantNumeric: "tabular-nums" }}
           >
             {hhmm(m)}
