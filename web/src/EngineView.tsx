@@ -26,7 +26,6 @@ import { ForecastPanel } from "./components/ForecastPanel";
 import { DatasetsPanel } from "./components/DatasetsPanel";
 import { SIGNAL_SHORT } from "./lib/signals";
 import {
-  COMPARISON_DISCLAIMER,
   effectiveLane,
   scientificLane,
 } from "./lib/advisoryLane";
@@ -502,9 +501,10 @@ export default function EngineView() {
                   <p className="mt-1 text-slate-500 dark:text-slate-400">
                     Comparison view only: the timeline contrasts the fixed midday ban with HeatGuard's
                     <span className="font-medium text-slate-600 dark:text-slate-300"> operational instruction</span>{" "}
-                    hour by hour. Legal prohibition always governs permission — a red{" "}
-                    <span className="font-semibold text-heat-red">⚠</span> marks danger the calendar ban
-                    misses. Scientific assessment, when shown, is analysis only — not an instruction.
+                    hour by hour. The law always comes first. A{" "}
+                    <span className="font-semibold text-heat-red">!</span> marks an hour outside the ban
+                    when a veteran or a new worker should rest or stop. Scientific assessment, when shown,
+                    is analysis only — not an instruction.
                   </p>
                 </div>
                 <div>
@@ -642,7 +642,7 @@ export default function EngineView() {
             {/* 4. The centerpiece timeline */}
             <Card
               title="Calendar ban vs HeatGuard"
-              subtitle={`${COMPARISON_DISCLAIMER} · ⚠ = danger the ban misses · click an hour`}
+              subtitle="! marks an hour outside the ban when a veteran or a new worker should rest or stop. Click an hour to see its advice."
               right={
                 <div className="flex flex-wrap items-center justify-end gap-3">
                   <label className="flex items-center gap-1.5 text-xs font-medium text-slate-500">

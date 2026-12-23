@@ -20,7 +20,12 @@ export function PersonalRiskBadge({
       } ${compact ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-xs"}`}
       title={`Personal ML risk ${pct}%`}
     >
-      {elevated ? "ELEVATED" : "watch"} {pct}%
+      {/* Hour cells are narrow: the pill alone on a small screen, the number on a wide one */}
+      {compact ? (
+        <span className="hidden lg:inline">{pct}%</span>
+      ) : (
+        `${elevated ? "ELEVATED" : "watch"} ${pct}%`
+      )}
     </span>
   );
 }

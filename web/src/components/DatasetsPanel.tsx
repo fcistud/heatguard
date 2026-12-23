@@ -122,7 +122,7 @@ export function DatasetsPanel() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Weather archives
           </h3>
@@ -167,7 +167,7 @@ export function DatasetsPanel() {
           </div>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Near-live forecasts

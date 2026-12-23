@@ -54,7 +54,7 @@ function Cell({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`group relative flex h-12 flex-1 items-center justify-center rounded-md text-[11px] font-semibold text-white transition ${
+      className={`group relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md text-[11px] font-semibold text-white transition ${
         selected ? "ring-2 ring-offset-2 ring-slate-900" : ""
       }`}
       style={{
@@ -70,7 +70,7 @@ function Cell({
             className="pointer-events-none absolute bottom-0.5 right-0.5 rounded bg-slate-900/70 px-0.5 text-[8px] font-bold uppercase tracking-wide text-slate-200"
             aria-hidden
           >
-            ≠instr
+            ≠<span className="hidden sm:inline">instr</span>
           </span>
           <span
             role="tooltip"
@@ -102,6 +102,8 @@ export function BanVsAdaptiveTimeline({
     wbgt: r.wbgt_c,
     hour: r.hour,
   }));
+  const coolest = Math.min(...rows.map((r) => r.wbgt_c));
+  const hottest = Math.max(...rows.map((r) => r.wbgt_c));
 
   const adv = (r: TimelineRow) => effectiveLane(r, worker);
   const scientific = (r: TimelineRow) => scientificLane(r, worker);
@@ -113,7 +115,7 @@ export function BanVsAdaptiveTimeline({
       </p>
       {/* Day scrubber */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs font-medium text-slate-500">Day</label>
           <select
             value={focusDay}
@@ -150,60 +152,48 @@ export function BanVsAdaptiveTimeline({
         </div>
       </div>
 
-      {/* WBGT line over the top */}
-      <div className="h-28 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart
-            data={chartData}
-            margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
-          >
-            <defs>
-              <linearGradient id="wbgtFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#dc2626" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#f59e0b" stopOpacity={0.05} />
-              </linearGradient>
-            </defs>
-            <XAxis
-              dataKey="time"
-              tick={{ fontSize: 10, fill: "#94a3b8" }}
-              interval={1}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              tick={{ fontSize: 10, fill: "#94a3b8" }}
-              axisLine={false}
-              tickLine={false}
-              width={36}
-              domain={["dataMin - 2", "dataMax + 2"]}
-              unit="°"
-            />
-            <Tooltip
-              formatter={(v) => [`${v} °C`, "WBGT"]}
-              contentStyle={{
-                borderRadius: 8,
-                border: "1px solid #e2e8f0",
-                fontSize: 12,
-              }}
-            />
-            <Area
-              type="monotone"
-              dataKey="wbgt"
-              stroke="#dc2626"
-              strokeWidth={2}
-              fill="url(#wbgtFill)"
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      {/* The heat, the ban and our advice on the same hour columns */}
+      <div className="space-y-2">
+        <div className="sm:flex sm:items-center sm:gap-3">
+          <div className="mb-1 text-xs font-semibold text-slate-500 sm:mb-0 sm:w-32 sm:shrink-0 sm:text-right">
+            WBGT, {coolest.toFixed(0)} to {hottest.toFixed(0)} °C
+          </div>
+          <div className="h-24 min-w-0 sm:flex-1">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 96 }}>
+              <AreaChart data={chartData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="wbgtFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#dc2626" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="#f59e0b" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="time" scale="band" hide />
+                <YAxis domain={["dataMin - 2", "dataMax + 2"]} hide />
+                <Tooltip
+                  formatter={(v) => [`${v} °C`, "WBGT"]}
+                  contentStyle={{
+                    borderRadius: 8,
+                    border: "1px solid #e2e8f0",
+                    fontSize: 12,
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="wbgt"
+                  stroke="#dc2626"
+                  strokeWidth={2}
+                  fill="url(#wbgtFill)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
 
-      {/* Two lanes */}
-      <div className="mt-2 space-y-2">
-        <div className="flex items-center gap-3">
-          <div className="w-32 shrink-0 text-right text-xs font-semibold text-slate-500">
+        <div className="sm:flex sm:items-center sm:gap-3">
+          <div className="mb-1 text-xs font-semibold text-slate-500 sm:mb-0 sm:w-32 sm:shrink-0 sm:text-right">
             Calendar ban
           </div>
-          <div className="flex flex-1 gap-1">
+          <div className="flex gap-0.5 sm:flex-1 sm:gap-1">
             {rows.map((r) => (
               <Cell
                 key={r.hour}
@@ -212,17 +202,17 @@ export function BanVsAdaptiveTimeline({
                 onClick={() => onSelectHour(r.hour)}
                 label={`${r.time} — ${r.banned ? "work banned by calendar rule" : "work permitted by calendar rule"}`}
               >
-                {r.banned ? "BAN" : ""}
+                {r.banned && <span className="hidden sm:inline">BAN</span>}
               </Cell>
             ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="w-32 shrink-0 text-right text-xs font-semibold text-slate-500">
+        <div className="sm:flex sm:items-center sm:gap-3">
+          <div className="mb-1 text-xs font-semibold text-slate-500 sm:mb-0 sm:w-32 sm:shrink-0 sm:text-right">
             HeatGuard (operational)
           </div>
-          <div className="flex flex-1 gap-1">
+          <div className="flex gap-0.5 sm:flex-1 sm:gap-1">
             {rows.map((r) => {
               const a = adv(r);
               const s = scientific(r);
@@ -253,13 +243,13 @@ export function BanVsAdaptiveTimeline({
         </div>
 
         {/* hour axis */}
-        <div className="flex items-center gap-3">
-          <div className="w-32 shrink-0" />
-          <div className="flex flex-1 gap-1">
+        <div className="sm:flex sm:items-center sm:gap-3">
+          <div className="sm:w-32 sm:shrink-0" />
+          <div className="flex gap-0.5 sm:flex-1 sm:gap-1">
             {rows.map((r) => (
               <div
                 key={r.hour}
-                className="flex-1 text-center text-[10px] tabular-nums text-slate-400"
+                className="min-w-0 flex-1 text-center text-[10px] tabular-nums text-slate-400"
               >
                 {r.time.slice(0, 2)}
               </div>
