@@ -30,7 +30,7 @@ from datetime import date, datetime, time, timedelta
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from . import acclimatization, calendar_ban, hydration
+from . import acclimatization, calendar_ban, hydration, singapore, worktables
 from .slots import (
     SLOT_MINUTES,
     HeatLoad,
@@ -77,6 +77,10 @@ CRITICAL_WEIGHT = 2.0
 # Work minutes per hour a crew can be told. Limits give 60, 45, 30 and 15; the rest are steps
 # down when strain builds up over the shift.
 CYCLES = (60, 50, 45, 40, 30, 20, 15, 0)
+
+# Heat this far below the limit for people who aren't used to it needs no rules of its own. Our figure
+# is within 2 degC of a heat meter about eight times in ten.
+CLEARLY_COOL_C = 2.0
 
 _REST_MET = MetabolicCategory.REST.met
 _BREAK_ROOM = {"tdb_c": 26.0, "globe_c": 26.0, "wind_ms": 0.3, "rh_pct": 50.0}
@@ -137,7 +141,8 @@ class Limits:
 class Crew:
     size: int = 50
     new_arrivals: int = 0
-    new_arrival_day: int = 0  # 0 = first day in the heat
+    # Their day in the heat on the first day planned: 0 is their first, -1 means they start the day after.
+    new_arrival_day: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,7 +163,7 @@ class PlannedSlot:
     eased: bool                  # more rest than they ask for, because strain had built up
     core_c: float                # highest modelled core temperature in the slot
     drink_l_per_h: float
-    new_arrival_min_per_hour: int  # 0 = new arrivals stay out of the heat this slot
+    new_arrival_min_per_hour: int  # 0 = out of the heat, unless the day is cool enough for anyone
     dark: bool                   # before dawn or after dusk: the site needs lighting
 
     @property
@@ -202,7 +207,8 @@ class DayPlan:
     sweat_limit_l: float               # ISO 7933 limit between long breaks
     sweat_limit_at: datetime | None    # when a crew drinking at will would pass it
     reclaimable_h: float
-    new_arrival_task: Task | None
+    new_arrival_task: Task | None      # None when nobody in the crew is new
+    new_arrivals_as_crew: bool = False  # cool enough that they need no limits of their own
     by_task: tuple[TaskHours, ...] = ()
     pattern: Shape | None = None       # shared by every day planned together
 
@@ -711,6 +717,27 @@ def _usual_outcome(
     )
 
 
+def least_stopped_hours(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> float:
+    """Hours the law alone would stop over ``days`` in the shift that loses fewest of them.
+
+    One shift for all the days, as long as today's and within the site's own limits. It answers a
+    site that stops only when the law says so: in Qatar, that can be at any hour.
+    """
+    usual, country = request.usual.slot_offsets(), grid.slots.site.country
+    outdoor = sum(t.hours for t in request.tasks if t.exposure.outdoor) / sum(t.hours for t in request.tasks)
+    stopped = np.zeros(HORIZON_SLOTS + 1)
+    for day in days:
+        row = grid.banned[(base := grid.day_start(day)): base + HORIZON_SLOTS]
+        stopped[1:len(row) + 1] += row
+    upto = np.cumsum(stopped)
+    a, b, c, d = _candidates(
+        request, usual, _ban_slots(country, days), strict_breaks=country in calendar_ban.GCC_BANS
+    )[0].T
+    lost = (upto[b] - upto[a] + upto[d] - upto[c])[b - a + d - c == len(usual)]
+    today = stopped[np.asarray(usual) + 1].sum()
+    return outdoor * float(min(today, lost.min(initial=np.inf))) / SLOTS_PER_HOUR
+
+
 def reclaimable_hours(grid: HeatGrid, base: int, request: PlanRequest) -> float:
     """Hours in the usual shift that the ban stops and heat limits alone would allow.
 
@@ -731,23 +758,37 @@ def _lightest(tasks: Sequence[Task]) -> Task:
 
 
 def _new_arrival_minutes(
-    grid: HeatGrid, slots: Sequence[int], task: Task, crew: Crew
+    grid: HeatGrid, slots: Sequence[int], task: Task, days_in: int
 ) -> list[int]:
-    """Which slots new arrivals work in the heat, and for how long.
+    """Which slots new arrivals work in the heat, and for how long. ``days_in`` is 0 on their first day.
 
     NIOSH limits a new worker to 20% of the usual time in the heat on day one, rising by
     20% a day. We spend that allowance on the lightest task, in the coolest unbroken
-    stretch of the shift, under the stricter Action Limit table.
+    stretch of the shift, under the stricter Action Limit table. Singapore's own steps are slower.
     """
-    if crew.new_arrivals <= 0 or not slots:
+    if not slots or days_in < 0:
         return [0] * len(slots)
     allowed = [int(grid.lawful(task, new_arrival=True)[i]) for i in slots]
-    ramp = acclimatization.allowed_fraction(
-        Worker("new", days_on_job=crew.new_arrival_day, acclimatized=False)
-    )
+    ramp = acclimatization.allowed_fraction(Worker("new", days_on_job=days_in, acclimatized=False))
     take = min(len(slots), max(1, int(ramp * len(slots) + 1e-9)))  # round down: never over
+    if grid.slots.site.country == "SG":
+        take = min(take, singapore.hours_for_new_arrivals(days_in) * SLOTS_PER_HOUR)
+        if task.exposure is Exposure.SUN:
+            allowed = [
+                0 if singapore.too_soon_for_midday_sun(days_in, grid.slots.starts[i]) else m
+                for i, m in zip(slots, allowed)
+            ]
     best = max(range(len(slots) - take + 1), key=lambda s: (sum(allowed[s:s + take]), -s))
     return [m if best <= j < best + take else 0 for j, m in enumerate(allowed)]
+
+
+def _cool_enough_for_anyone(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> bool:
+    """Whether people who aren't used to the heat could do the crew's own work without extra rest."""
+    return bool(slots) and all(
+        grid.load(task.exposure).wbgt_c[i] + CLEARLY_COOL_C
+        <= worktables.highest_wbgt(60, task.category, acclimatized=False)
+        for i, task in zip(slots, tasks)
+    )
 
 
 def plan_day(grid: HeatGrid, day: date, request: PlanRequest) -> DayPlan:
@@ -778,7 +819,7 @@ def plan_days(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> lis
     )
 
     plans = {
-        day: _fill_day(grid, day, request, tasks, quota, pattern, minutes[row])
+        day: _fill_day(grid, day, request, tasks, quota, pattern, minutes[row], (day - days[0]).days)
         for row, day in enumerate(usable)
         if pattern is None or _covered(grid, day, _slots_of(pattern))
     }
@@ -873,9 +914,9 @@ def _candidates(
 
 def _fill_day(
     grid: HeatGrid, day: date, request: PlanRequest, tasks: Sequence[Task],
-    quota: Sequence[int], pattern: Shape | None, minutes: np.ndarray,
+    quota: Sequence[int], pattern: Shape | None, minutes: np.ndarray, days_ahead: int,
 ) -> DayPlan:
-    """Put tasks and rest into the pattern for one day's weather.
+    """Put tasks and rest into the pattern for one day's weather, ``days_ahead`` of the first one.
 
     No pattern means no lawful shift fits the site's limits: the day has no work in it.
     """
@@ -916,10 +957,12 @@ def _fill_day(
     )
     unchanged = pattern == usual_shape and len(index) == len(_slots_of(usual_shape))
     worked, core, sweat = strain.minutes, strain.core_c, strain.sweat_l
-    newcomer_task = _lightest(tasks) if request.crew.new_arrivals > 0 else None
+    crew = request.crew
+    newcomer_task = _lightest(tasks) if crew.new_arrivals > 0 else None
+    as_crew = newcomer_task is not None and _cool_enough_for_anyone(grid, index, assigned)
     newcomers = (
-        _new_arrival_minutes(grid, index, newcomer_task, request.crew)
-        if newcomer_task else [0] * len(index)
+        _new_arrival_minutes(grid, index, newcomer_task, crew.new_arrival_day + days_ahead)
+        if newcomer_task and not as_crew else [0] * len(index)
     )
 
     slots = []
@@ -962,6 +1005,7 @@ def _fill_day(
         sweat_limit_at=_sweat_limit_time(grid, index, sweat, sweat_limit),
         reclaimable_h=reclaimable_hours(grid, base, request),
         new_arrival_task=newcomer_task,
+        new_arrivals_as_crew=as_crew,
         by_task=by_task,
         pattern=pattern,
     )
@@ -984,6 +1028,12 @@ class Lever:
     request: PlanRequest  # the same question with the change made
 
 
+def with_nights(request: PlanRequest) -> PlanRequest:
+    """The same question for a site that may also work until 04:00."""
+    latest = max(request.limits.latest_min, 28 * 60)
+    return replace(request, limits=replace(request.limits, split_ok=True, latest_min=latest))
+
+
 def levers(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> list[Lever]:
     """What each concession would add, averaged over ``days``, largest first."""
     limits = request.limits
@@ -995,10 +1045,7 @@ def levers(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> list[L
             request,
             limits=replace(limits, split_ok=True, latest_min=max(limits.latest_min, 22 * 60)),
         ),
-        "night_work": replace(
-            request,
-            limits=replace(limits, split_ok=True, latest_min=max(limits.latest_min, 28 * 60)),
-        ),
+        "night_work": with_nights(request),
         "shade_tasks": replace(
             request,
             tasks=tuple(

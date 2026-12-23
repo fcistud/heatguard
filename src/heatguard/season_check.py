@@ -26,7 +26,9 @@ from .planner import (
     Shape,
     Task,
     TaskHours,
+    least_stopped_hours,
     plan_days,
+    with_nights,
 )
 from .types import Exposure
 
@@ -60,6 +62,8 @@ class SeasonCheck:
     days_without_data: int
     scheduled_h: float
     banned_h: float
+    banned_moved_h: float                # the same, in the shift that loses fewest hours to the law
+    banned_night_h: float                # and if the site could also work until 04:00
     usual_inside_h: float
     over_h: float
     reordered_h: float                   # usual times, best task order
@@ -121,9 +125,11 @@ def check_season(grid: HeatGrid, request: PlanRequest, *, worst: int = 5) -> Sea
     def mean(rows: Sequence[DayPlan], pick) -> float:
         return sum(pick(p) for p in rows) / len(rows)
 
-    months = []
+    months, banned_moved, banned_night = [], 0.0, 0.0
     for month in sorted({p.day.strftime("%Y-%m") for p in good}):
         rows = [p for p in good if p.day.strftime("%Y-%m") == month]
+        banned_moved += least_stopped_hours(grid, [p.day for p in rows], request)
+        banned_night += least_stopped_hours(grid, [p.day for p in rows], with_nights(request))
         months.append(MonthCheck(
             month=month,
             days=len(rows),
@@ -147,6 +153,8 @@ def check_season(grid: HeatGrid, request: PlanRequest, *, worst: int = 5) -> Sea
         days_without_data=len(plans) - len(good),
         scheduled_h=sum(p.usual.scheduled_h for p in good),
         banned_h=sum(p.usual.banned_h for p in good),
+        banned_moved_h=banned_moved,
+        banned_night_h=banned_night,
         usual_inside_h=sum(p.usual.inside_h for p in good),
         over_h=sum(p.usual.over_h for p in good),
         reordered_h=sum(p.usual.reordered_h for p in good),

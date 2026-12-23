@@ -315,7 +315,7 @@ export interface DatasetInventory {
 // --- POST /plan and POST /site-check -------------------------------------------
 // Times are minutes after local midnight; past 1440 is the next morning.
 
-export type Country = "AE" | "SA" | "QA" | "KW" | "OM" | "BH" | "ZZ";
+export type Country = "AE" | "SA" | "QA" | "KW" | "OM" | "BH" | "SG" | "ZZ";
 export type Place = "sun" | "shade" | "indoor";
 
 export interface ShiftLimits {
@@ -417,7 +417,8 @@ export interface PlanDay {
   };
   tasks: TaskHours[];
   slots: PlanSlot[];
-  new_arrivals: { task: string; blocks: TimeBlock[] } | null;
+  /** Null when nobody is new. No blocks: they stay out of the heat, unless they work as the crew does. */
+  new_arrivals: { task: string; as_crew: boolean; blocks: TimeBlock[] } | null;
   meter: MeterCheck[];
   strain: {
     peak_core_c: number;
@@ -470,7 +471,10 @@ export interface SiteCheckResponse {
   crew_size: number;
   per_worker: {
     scheduled_h: number;
+    /** What the law alone stops: in the usual shift, in the one that loses fewest hours to it, and with nights. */
     banned_h: number;
+    banned_moved_h: number;
+    banned_night_h: number;
     usual_inside_h: number;
     over_h: number;
     reordered_h: number;

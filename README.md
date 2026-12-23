@@ -4,7 +4,7 @@
 
 **Plan the shift around the heat.** HeatGuard moves outdoor work to the cooler hours of the day, puts
 the hard jobs first and tells the crew when to rest. It keeps to the midday work bans in all six Gulf
-states.
+states, and to Singapore's heat rules.
 
 ![Tomorrow's shift for a Dubai crew: working hours, job order and rest for each hour](docs/img/plan.png)
 
@@ -89,7 +89,8 @@ uv run pytest -q
 2. **Heat stress.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
 3. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
    the person is used to the heat. ISO 7933 checks body temperature and water loss over the shift.
-4. **Law.** Each country's midday ban is a hard limit. No plan uses banned hours.
+4. **Law.** Each country's midday ban is a hard limit. No plan uses banned hours. Singapore bans no hours,
+   and its rules on rest and new workers are the least that a plan there gives.
 5. **Plan.** A search over start times, breaks and job order for the pattern that fits the most work
    inside those limits.
 

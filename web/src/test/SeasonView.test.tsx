@@ -32,16 +32,34 @@ describe("SeasonView", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("stayed inside heat limits");
   });
 
-  it("points out hours inside the ban only when there are some", async () => {
+  it("leaves the midday ban out where there is none", async () => {
+    const answer = siteCheckAnswer();
+    Object.assign(answer, { ban_season_start: null, ban_season_end: null, ban_window: null, over_h_before_ban_season: 0 });
+    answer.site.country = "SG";
+    siteCheck.mockResolvedValue(answer);
+    show({ ...DEFAULT_FORM, hourCost: 10 });
+    expect(await screen.findByText("Days past limits")).toBeInTheDocument();
+    expect(screen.queryByText("Before the ban season")).not.toBeInTheDocument();
+    const days = screen.getByRole("table", { name: "The hottest days" });
+    expect(within(days).getAllByRole("columnheader").map((h) => h.textContent)).not.toContain("Midday ban");
+    expect(screen.getByText(/already rests when it should/).closest("li")).toHaveTextContent("SGD");
+  });
+
+  it("points out hours that the law stopped only when there are some", async () => {
     siteCheck.mockResolvedValueOnce(siteCheckAnswer());
     const { unmount } = show();
     expect(await screen.findByText("Days past limits")).toBeInTheDocument();
     unmount();
+    expect(screen.queryByText(/stops only when the law says so/)).not.toBeInTheDocument();
     const answer = siteCheckAnswer();
-    answer.per_worker.banned_h = 140;
+    Object.assign(answer.per_worker, { banned_h: 214, banned_moved_h: 182, banned_night_h: 5 });
     siteCheck.mockResolvedValue(answer);
     show();
-    expect(await screen.findByText("Inside the midday ban")).toBeInTheDocument();
+    expect(await screen.findByText("Stopped by law")).toBeInTheDocument();
+    expect(screen.getByText(/stops only when the law says so/).closest("li")).toHaveTextContent(
+      "it lost 214 hours per person. The best shift inside your limits would have lost 182 hours. " +
+        "With night work until 04:00, that falls to 5 hours.",
+    );
   });
 
   it("states both what moving gives back and what keeping to limits costs", async () => {

@@ -49,8 +49,8 @@ function Gain({ plan }: { plan: PlanResponse }) {
       </p>
       {a.banned > 0 && (
         <p className="mt-2 text-sm font-medium text-slate-900 dark:text-slate-50">
-          {hours(a.banned)} a day of your usual shift falls inside the midday ban. Outdoor work must
-          stop then, so the plan leaves it out.
+          The law stops outdoor work for {hours(a.banned)} a day of your usual shift. The plan uses
+          other hours.
         </p>
       )}
     </>
@@ -93,7 +93,7 @@ function Levers({
 }
 
 function Timetable({ day }: { day: PlanDay }) {
-  const arrivals = day.new_arrivals != null;
+  const arrivals = day.new_arrivals != null && !day.new_arrivals.as_crew;
   return (
     <Table
       caption="Timetable"
@@ -123,6 +123,12 @@ function Timetable({ day }: { day: PlanDay }) {
       }))}
     />
   );
+}
+
+function newArrivalsLine({ task, as_crew, blocks }: NonNullable<PlanDay["new_arrivals"]>): string {
+  if (as_crew) return "the same plan as the crew. It is cool enough for people who aren't used to the heat.";
+  if (!blocks.length) return "no work in the heat on this day. It is too hot for them, or they start later.";
+  return `${task} only, ${spans(blocks)}. Work is short on purpose while their bodies adapt.`;
 }
 
 function ByTask({ day }: { day: PlanDay }) {
@@ -190,12 +196,7 @@ function DayDetail({ plan, day, offset }: { plan: PlanResponse; day: PlanDay; of
                 and salts matter as much as water that day.
               </li>
             )}
-            {day.new_arrivals && (
-              <li>
-                New arrivals: {day.new_arrivals.task} only, {spans(day.new_arrivals.blocks)}. Work is short on
-                purpose while their bodies adapt.
-              </li>
-            )}
+            {day.new_arrivals && <li>New arrivals: {newArrivalsLine(day.new_arrivals)}</li>}
           </ul>
         </>
       )}

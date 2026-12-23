@@ -16,7 +16,7 @@ import { WeatherNote } from "../ui/WeatherNote";
 import { SeasonHeatmap } from "./SeasonHeatmap";
 
 const CURRENCY: Record<Country, string> = {
-  AE: "AED", SA: "SAR", QA: "QAR", KW: "KWD", OM: "OMR", BH: "BHD", ZZ: "",
+  AE: "AED", SA: "SAR", QA: "QAR", KW: "KWD", OM: "OMR", BH: "BHD", SG: "SGD", ZZ: "",
 };
 
 const QUESTIONS = [
@@ -101,6 +101,15 @@ function Worth({
   return (
     <>
       <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-200">
+        {w.banned_h > 0 && (
+          <li>
+            <strong>If your site stops only when the law says so:</strong> it lost {hours(w.banned_h)}{" "}
+            per person{priced && `, or about ${money(w.banned_h)} for ${crew} people`}. The best shift inside
+            your limits would have lost {hours(w.banned_moved_h)}.
+            {w.banned_night_h < w.banned_moved_h &&
+              ` With night work until 04:00, that falls to ${hours(w.banned_night_h)}.`}
+          </li>
+        )}
         <li>
           <strong>If your crew already rests when it should:</strong> moving the shift gives back{" "}
           {hours(w.recovered_h)} of work per person over the season
@@ -176,6 +185,7 @@ export function SeasonView({ form, onChange }: Props) {
   }
 
   const w = check.per_worker;
+  const ban = check.ban_season_start;
   const less = squeezed(check.tasks, 0.05 * w.scheduled_h);
   const copy = async () => {
     try {
@@ -202,33 +212,31 @@ export function SeasonView({ form, onChange }: Props) {
             </button>
           </div>
         </div>
-        <h1 className="mt-1 max-w-3xl text-balance font-display text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-50">
+        <h1 className="mt-4 max-w-3xl text-balance font-display text-2xl font-bold text-slate-900 sm:mt-1 sm:text-3xl dark:text-slate-50">
           {lead(check)}
         </h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           Shift checked: {spans(usualBlocks(form))}, {form.tasks.map((t) => `${t.name} ${t.hours} h`).join(", ")}.{" "}
           {check.legal.description}
         </p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className={`mt-5 grid gap-3 ${ban ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           <Stat
             label="Past heat limits"
             value={`${w.over_h} h`}
             hint="per person over the season, if nobody took extra rest"
           />
-          <Stat
-            label="Before the ban season"
-            value={`${check.over_h_before_ban_season} h`}
-            hint={
-              check.ban_season_start
-                ? `of those, before ${longDate(check.ban_season_start)}`
-                : "no midday ban on file for this country"
-            }
-          />
+          {ban && (
+            <Stat
+              label="Before the ban season"
+              value={`${check.over_h_before_ban_season} h`}
+              hint={`of those, before ${longDate(ban)}`}
+            />
+          )}
           {w.banned_h > 0 ? (
             <Stat
-              label="Inside the midday ban"
+              label="Stopped by law"
               value={`${w.banned_h} h`}
-              hint="of your usual shift: outdoor work must stop then"
+              hint="of your usual shift, when outdoor work must stop"
             />
           ) : (
             <Stat
@@ -289,7 +297,7 @@ export function SeasonView({ form, onChange }: Props) {
       <Section title="The hottest days">
         <Table
           caption="The hottest days"
-          head={["Day", "Peak WBGT", "Past limits", "Your shift", "Moved", "Midday ban"]}
+          head={["Day", "Peak WBGT", "Past limits", "Your shift", "Moved", ...(ban ? ["Midday ban"] : [])]}
           numeric={[1, 2, 3, 4]}
           wideOnly={[2, 5]}
           rows={check.hot_days.map((d) => ({
@@ -297,7 +305,7 @@ export function SeasonView({ form, onChange }: Props) {
             cells: [
               <span className="whitespace-nowrap">{dayLabel(d.date)}</span>,
               `${d.peak_wbgt_c.toFixed(1)} °C`, `${d.over_h} h`, `${d.usual_inside_h} h`,
-              `${d.plan_inside_h} h`, d.ban_applied ? "In force" : "Not in force",
+              `${d.plan_inside_h} h`, ...(ban ? [d.ban_applied ? "In force" : "Not in force"] : []),
             ],
           }))}
         />

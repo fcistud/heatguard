@@ -100,6 +100,25 @@ def test_new_workers_are_never_given_hours_when_nobody_is_on_site(grids, arrived
     assert crossed or arrived < 3
 
 
+def test_the_card_never_goes_quiet_about_new_workers(grids):  # noqa: F811
+    """On some days the crew can work and no hour is cool enough for them. Silence would send them out too."""
+    eight_hours = replace(
+        REQUEST, usual=P.ShiftPattern(5 * 60, 18 * 60 + 30, 10 * 60, 330),
+        tasks=tuple(replace(t, hours=h) for t, h in zip(REQUEST.tasks, (3, 3, 2))),
+    )
+    plan = P.plan_day(grids["doha"], date(2024, 8, 26), eight_hours)
+    assert plan.status == "moved" and not plan.new_arrival_blocks()
+    assert "\nNew workers: no work in the heat today.\n" in _card(plan)
+    for language in LANGUAGES:
+        assert crew_card.phrases()[language]["new_workers_none"] in _card(plan, language)
+
+
+def test_a_cool_day_asks_nothing_special_of_new_workers():
+    plan = P.plan_day(_grid(tdb=14.0, sun=100.0), date(2024, 7, 15), REQUEST)
+    assert plan.new_arrivals_as_crew
+    assert "New workers" not in _card(plan)
+
+
 def test_a_crew_with_nobody_new_has_no_new_worker_line(grids):  # noqa: F811
     plan = P.plan_day(grids["dubai"], DAY, replace(REQUEST, crew=P.Crew(50)))
     assert "New workers" not in _card(plan)

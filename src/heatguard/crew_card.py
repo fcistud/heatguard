@@ -84,6 +84,8 @@ def render(
             *earlier, (times, task) = new
             before = "".join(f"{t} ({what}), " for t, what in earlier)
             lines.append(p["new_workers"].format(range=before + times, task=task))
+        elif plan.new_arrival_task and not plan.new_arrivals_as_crew:
+            lines.append(p["new_workers_none"])
     lines += ["", p["signs"], p["emergency"].format(contact=contact.strip() or p["contact_blank"])]
     if ban and plan.status == "too_hot":
         lines.insert(2, ban)

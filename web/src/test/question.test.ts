@@ -27,6 +27,14 @@ describe("the questions the page asks", () => {
     }
     expect(new Set(CITIES.map((c) => c.country)).size).toBe(COUNTRIES.length - 1);
   });
+
+  it("send a point for a listed place that has no sample weather", () => {
+    const singapore = { ...DEFAULT_FORM, key: "singapore", ...defaultShift("SG") };
+    expect(shiftQuestion(singapore).site).toEqual({ name: "Singapore", lat: 1.35, lon: 103.82, country: "SG" });
+    expect(shiftQuestion({ ...singapore, name: " Block 9 " }).site.name).toBe("Block 9");
+    expect(shiftQuestion(singapore).limits).toMatchObject({ earliest_min: 420, latest_min: 1140 });
+    expect(formProblem(singapore)).toBeNull();
+  });
 });
 
 describe("a shift that the Gulf's break rule changes", () => {
@@ -38,7 +46,8 @@ describe("a shift that the Gulf's break rule changes", () => {
     ["a half day", { start: 360, end: 660, hasBreak: false }, false],
     ["a half day with half an hour's break", { start: 360, end: 630, breakStart: 480, breakEnd: 510 }, false],
     ["twelve hours in two halves", { start: 300, end: 1140, breakStart: 660, breakEnd: 780 }, false],
-    ["half an hour for lunch in Singapore", { key: "", country: "ZZ", end: 870, breakStart: 600, breakEnd: 630 }, false],
+    ["half an hour for lunch in Singapore", { key: "singapore", end: 870, breakStart: 600, breakEnd: 630 }, false],
+    ["and in another country", { key: "", country: "ZZ", end: 870, breakStart: 600, breakEnd: 630 }, false],
   ] as const)("%s: %j", (_, change, changes) => {
     expect(breaksTooLittle({ ...DEFAULT_FORM, ...change })).toBe(changes);
   });

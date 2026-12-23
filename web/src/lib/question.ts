@@ -2,7 +2,7 @@ import type { Country, PlanQuestion, ShiftQuestion, TaskInput, TimeBlock } from 
 
 /** What the form holds. One question drives both the plan and the season check. */
 export interface SiteForm {
-  /** A listed city, or "" for a place given by coordinates. */
+  /** A listed place, or "" for one given by coordinates. */
   key: string;
   name: string;
   lat: string;
@@ -19,6 +19,7 @@ export interface SiteForm {
   tasks: TaskInput[];
   crewSize: number;
   newArrivals: number;
+  /** Days since their first in the heat. -1: they start tomorrow. */
   newArrivalDay: number;
   meterOffset: number;
   contact: string;
@@ -33,10 +34,12 @@ export const COUNTRIES: { code: Country; name: string }[] = [
   { code: "KW", name: "Kuwait" },
   { code: "OM", name: "Oman" },
   { code: "BH", name: "Bahrain" },
+  { code: "SG", name: "Singapore" },
   { code: "ZZ", name: "Another country" },
 ];
 
-export const CITIES: { key: string; name: string; country: Country }[] = [
+/** A place with a point of its own has no sample weather, so the planner is asked for the point. */
+export const CITIES: { key: string; name: string; country: Country; at?: { lat: number; lon: number } }[] = [
   { key: "dubai", name: "Dubai", country: "AE" },
   { key: "abu_dhabi", name: "Abu Dhabi", country: "AE" },
   { key: "riyadh", name: "Riyadh", country: "SA" },
@@ -44,21 +47,28 @@ export const CITIES: { key: string; name: string; country: Country }[] = [
   { key: "kuwait_city", name: "Kuwait City", country: "KW" },
   { key: "muscat", name: "Muscat", country: "OM" },
   { key: "manama", name: "Manama", country: "BH" },
+  { key: "singapore", name: "Singapore", country: "SG", at: { lat: 1.35, lon: 103.82 } },
 ];
 
 /** Last hour of each country's midday ban, to start the form from a lawful shift. */
 const BAN_ENDS: Record<Country, number | null> = {
-  AE: 900, SA: 900, QA: 930, KW: 960, OM: 930, BH: 960, ZZ: null,
+  AE: 900, SA: 900, QA: 930, KW: 960, OM: 930, BH: 960, SG: null, ZZ: null,
 };
+
+export const hasMiddayBan = (country: Country) => BAN_ENDS[country] != null;
 
 /** Eight hours. In the Gulf: five in the morning, three once the midday ban is over. */
 export function defaultShift(country: Country) {
   const banEnds = BAN_ENDS[country];
   if (banEnds == null) {
-    return { start: 480, end: 1020, hasBreak: true, breakStart: 720, breakEnd: 780, earliest: 360 };
+    // Singapore's noise limits near homes are looser from 07:00 to 19:00.
+    const [earliest, latest] = country === "SG" ? [420, 1140] : [360, 1200];
+    return { start: 480, end: 1020, hasBreak: true, breakStart: 720, breakEnd: 780, earliest, latest };
   }
   const start = country === "QA" ? 300 : 360; // Qatar's ban starts at 10:00
-  return { start, end: banEnds + 180, hasBreak: true, breakStart: start + 300, breakEnd: banEnds, earliest: 240 };
+  return {
+    start, end: banEnds + 180, hasBreak: true, breakStart: start + 300, breakEnd: banEnds, earliest: 240, latest: 1200,
+  };
 }
 
 export const DEFAULT_FORM: SiteForm = {
@@ -68,7 +78,6 @@ export const DEFAULT_FORM: SiteForm = {
   lon: "",
   country: "AE",
   ...defaultShift("AE"),
-  latest: 1200,
   splitOk: true,
   tasks: [
     { name: "Rebar and formwork", intensity: "heavy", place: "sun", hours: 3, critical: false },
@@ -77,7 +86,7 @@ export const DEFAULT_FORM: SiteForm = {
   ],
   crewSize: 50,
   newArrivals: 0,
-  newArrivalDay: 0,
+  newArrivalDay: -1,
   meterOffset: 0,
   contact: "",
   hourCost: 0,
@@ -106,7 +115,7 @@ export function breaksTooLittle(form: SiteForm): boolean {
   const longest = second.start_min - first.end_min < 60
     ? second.end_min - first.start_min
     : Math.max(long(first), long(second));
-  return countryOf(form) !== "ZZ" && longest > Math.max(300, Math.ceil(worked / 60) * 30);
+  return hasMiddayBan(countryOf(form)) && longest > Math.max(300, Math.ceil(worked / 60) * 30);
 }
 
 /** The first thing to fix, in words, or null when the form can be sent. */
@@ -137,11 +146,14 @@ export function formProblem(form: SiteForm): string | null {
 
 export function shiftQuestion(form: SiteForm): ShiftQuestion {
   const name = form.name.trim();
+  const listed = CITIES.find((c) => c.key === form.key);
   const hasBreak = form.hasBreak && form.breakEnd > form.breakStart;
   return {
-    site: form.key
-      ? { key: form.key, name }
-      : { name, lat: Number(form.lat), lon: Number(form.lon), country: form.country },
+    site: listed?.at
+      ? { name: name || listed.name, ...listed.at, country: listed.country }
+      : form.key
+        ? { key: form.key, name }
+        : { name, lat: Number(form.lat), lon: Number(form.lon), country: form.country },
     usual: {
       start_min: form.start,
       end_min: form.end,

@@ -34,7 +34,8 @@ Open **Shift plan**. The site and jobs carry over.
 - **On the day, read a heat meter** gives the highest reading each part of the plan can take, and what to
   do above it. Ask if they own a meter and who reads it. **Print a sheet for the readings** gives the
   supervisor something to fill in.
-- **New arrivals** get a shorter day that builds up over five days.
+- **New arrivals** get a shorter day that builds up over five days, or a week in Singapore. On some days no
+  hour is cool enough for them, and the plan says so. Ask how the site starts people off today.
 - **Card for the crew** prints the plan or sends it to a phone. Only the English is checked.
 
 Without live weather this uses a sample forecast from June 2026, for Dubai, Abu Dhabi, Riyadh and Doha.

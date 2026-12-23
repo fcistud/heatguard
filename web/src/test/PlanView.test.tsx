@@ -61,7 +61,9 @@ describe("PlanView", () => {
   it("says which meter reading each stretch can take, and what to do above it", async () => {
     const answer = planAnswer();
     const [day] = answer.days;
-    day.new_arrivals = { task: "Snagging", blocks: [{ start_min: 240, end_min: 300 }, { start_min: 960, end_min: 990 }] };
+    day.new_arrivals = {
+      task: "Snagging", as_crew: false, blocks: [{ start_min: 240, end_min: 300 }, { start_min: 960, end_min: 990 }],
+    };
     day.meter.push({
       start_min: 960, end_min: 990, task: "Snagging", new_arrivals: true, work_min: 15, up_to_c: 30, less: [],
     });
@@ -74,6 +76,21 @@ describe("PlanView", () => {
     expect(rows[0]).toHaveTextContent("Above that: 30 min work an hour up to 29.0, 15 min up to 30.5, then stop");
     expect(rows[rows.length - 1]).toHaveTextContent("Snagging, new arrivalsUp to 30.0 °C: as plannedAbove that: stop");
     expect(screen.getByText(/New arrivals: Snagging only, 04:00–05:00 and 16:00–16:30/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [false, "no work in the heat on this day. It is too hot for them", "no work in the heat on this day."],
+    [true, "the same plan as the crew. It is cool enough", "as the crew. If the meter reads over 2 °C more"],
+  ])("never goes quiet about new arrivals who have no hours of their own", async (as_crew, onScreen, onSheet) => {
+    const answer = planAnswer();
+    answer.days[0].new_arrivals = { task: "Snagging", as_crew, blocks: [] };
+    plan.mockResolvedValue(answer);
+    show();
+    expect(await screen.findByText(/^New arrivals: /, { selector: "li" })).toHaveTextContent(onScreen);
+    expect(screen.getByText(/^New arrivals: /, { selector: ".print-meter p" })).toHaveTextContent(onSheet);
+    const column = within(screen.getByRole("table", { name: "Timetable" })).queryByText("New arrivals");
+    if (as_crew) expect(column).not.toBeInTheDocument();
+    else expect(column).toBeInTheDocument();
   });
 
   it("tells a site that has already entered a difference to adjust it, not to replace it", async () => {
@@ -107,7 +124,7 @@ describe("PlanView", () => {
     for (const d of answer.days) d.usual.banned_h = 1.5;
     plan.mockResolvedValue(answer);
     show();
-    expect(await screen.findByText(/1.5 hours a day of your usual shift falls inside the midday ban/)).toBeInTheDocument();
+    expect(await screen.findByText(/The law stops outdoor work for 1.5 hours a day of your usual shift/)).toBeInTheDocument();
   });
 
   it("names the tasks that lose out", async () => {

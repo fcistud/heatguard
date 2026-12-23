@@ -28,7 +28,7 @@ SHIFT = {
         {"name": "Blockwork", "intensity": "moderate", "place": "sun", "hours": 3, "critical": False},
         {"name": "Snagging", "intensity": "light", "place": "sun", "hours": 2, "critical": False},
     ],
-    "crew": {"size": 50, "new_arrivals": 0, "new_arrival_day": 0},
+    "crew": {"size": 50, "new_arrivals": 0, "new_arrival_day": -1},
     "meter_offset_c": 0,
 }
 QUESTIONS = {

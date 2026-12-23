@@ -83,6 +83,18 @@ def test_the_claims_page_quotes_the_published_figures():
         assert sentence in text, sentence
 
 
+def test_only_qatars_law_stops_an_ordinary_shift_and_the_claims_page_says_by_how_much():
+    for key, city in PUBLISHED.items():
+        assert (city["stopped_by_law_h"] > 0) == (key == "doha"), key
+    text, d = _flat(ROOT / "docs" / "ROI_AND_CLAIMS.md"), PUBLISHED["doha"]
+    lost = f"{d['stopped_by_law_h']} of its {d['scheduled_h']} hours"
+    assert f"{lost} to that rule, or two hours a day" in text
+    assert d["stopped_by_law_h"] / d["days"] == pytest.approx(2, abs=0.1)
+    assert lost.replace(" its", "") in text  # in the table of claims
+    assert f"would have lost {d['stopped_by_law_moved_h']}. Moving the day helps little" in text
+    assert f"With night work until 04:00, the best shift would have lost {d['stopped_by_law_with_nights_h']}." in text
+
+
 def _flat(path: Path) -> str:
     return re.sub(r"\s+", " ", path.read_text(encoding="utf-8").replace("**", ""))
 

@@ -20,7 +20,7 @@ layers =
     impact : scale : planner : borders : economics : compliance : risk_model : datasets : sites : cache_integrity : canonical : policy_retrieval
     legal_precedence
     slots
-    scheduler : calendar_ban : worktables : acclimatization : hydration : wbgt : solar : weather : policy_rag
+    scheduler : calendar_ban : singapore : worktables : acclimatization : hydration : wbgt : solar : weather : policy_rag
     types : _paths : contracts : identity
 
 [importlinter:contract:types-leaf]

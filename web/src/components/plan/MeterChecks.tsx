@@ -82,6 +82,14 @@ export function MeterChecks({ day, site, offset }: { day: PlanDay; site: string;
               Above that: {whenHotter(c)}. No other work in the heat.
             </p>
           ))}
+          {day.new_arrivals && !newArrivals.length && (
+            <p className="mt-3">
+              New arrivals:{" "}
+              {day.new_arrivals.as_crew
+                ? "as the crew. If the meter reads over 2 °C more than the forecast, take them out of the heat."
+                : "no work in the heat on this day."}
+            </p>
+          )}
           <p className="mt-3">
             Read the WBGT where the crew works, not the air temperature. If it reads lower than the
             forecast, keep the planned rest.

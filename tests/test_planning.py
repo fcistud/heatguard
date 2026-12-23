@@ -142,6 +142,8 @@ def test_site_check_adds_up_and_names_its_period():
     (55.27, 25.20, "AE", "not in United Arab Emirates"),       # swapped coordinates
     (25.20, 55.27, "ZZ", "has a midday ban"),
     (29.37, 47.98, "ZZ", "has a midday ban"),
+    (1.29, 103.64, "ZZ", "Choose Singapore as the country"),
+    (1.49, 103.74, "SG", "not in Singapore"),                  # Johor Bahru, across the strait
 ])
 def test_a_wrong_country_is_refused_before_the_wrong_ban_is_applied(lat, lon, picked, says):
     response = ask(site={"name": "x", "lat": lat, "lon": lon, "country": picked})
@@ -153,7 +155,8 @@ def test_a_wrong_country_is_refused_before_the_wrong_ban_is_applied(lat, lon, pi
     (24.21, 55.74, "AE", "Asia/Dubai"),     # Al Ain
     (24.25, 55.79, "OM", "Asia/Muscat"),    # Buraimi, across the fence
     (25.15, 52.87, "AE", "Asia/Dubai"),     # Das Island, offshore
-    (1.29, 103.64, "ZZ", "Asia/Singapore"),
+    (1.29, 103.64, "SG", "Asia/Singapore"),  # Tuas
+    (1.44, 103.79, "SG", "Asia/Singapore"),  # Woodlands, a kilometre from Malaysia
     (36.74, -119.78, "ZZ", "America/Los_Angeles"),  # Fresno
     (57.50, 1.50, "ZZ", "Etc/GMT"),         # the North Sea
 ])
@@ -162,8 +165,19 @@ def test_real_sites_near_borders_and_offshore_are_accepted(lat, lon, country, tz
     assert (site.country, site.tz) == (country, tz)
 
 
-def test_every_country_offered_has_its_ban_on_file():
-    assert set(planning.COUNTRIES) - {"ZZ"} == set(calendar_ban.GCC_BANS)
+def test_every_country_offered_has_its_rules_on_file():
+    assert set(planning.COUNTRIES) - {"SG", "ZZ"} == set(calendar_ban.GCC_BANS)
+    singapore = planning._legal_payload("SG", calendar_ban.CHECKED_FOR)
+    assert singapore["known"] and singapore["description"].startswith("Singapore bans no hours.")
+
+
+def test_new_arrivals_who_start_tomorrow_are_kept_out_today_but_not_in_a_replay():
+    crew = {"size": 40, "new_arrivals": 6, "new_arrival_day": -1}
+    ahead = [d["new_arrivals"] for d in ask(crew=crew).json()["days"]]
+    assert ahead[0]["blocks"] == [] and not ahead[0]["as_crew"] and ahead[1]["blocks"]
+    past = [ask(replay=True, crew=crew | {"new_arrival_day": n}).json()["days"] for n in (-1, 0)]
+    assert past[0] == past[1] and past[0][0]["new_arrivals"]["blocks"]
+    assert ask(crew=crew | {"new_arrival_day": -2}).status_code == 422
 
 
 def test_elsewhere_is_told_that_no_law_is_built_in():

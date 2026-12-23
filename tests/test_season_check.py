@@ -10,6 +10,7 @@ import pytest
 from heatguard import calendar_ban
 from heatguard import planner as P
 from heatguard import season_check
+from heatguard.types import Exposure
 from heatguard.types import MetabolicCategory as MC
 
 from test_planner import REQUEST, TASKS, _grid, grids  # noqa: F401  (fixture)
@@ -60,6 +61,32 @@ def test_heatmap_is_the_average_limit_for_the_main_task(grids, dubai):  # noqa: 
     limit = grid.limit(dubai.main_task)
     six_am = [limit[grid.day_start(d) + s] for d in grid.days() if d.month == 7 for s in (12, 13)]
     assert rows["2025-07"][6] == round(float(np.mean(six_am)))
+
+
+def test_what_the_law_alone_stops_and_what_moving_saves(grids):  # noqa: F811
+    """Qatar stops outdoor work above 32.1 °C WBGT at any hour, so there the ban follows the shift."""
+    split = replace(REQUEST, usual=P.ShiftPattern(5 * 60, 18 * 60 + 30, 10 * 60, 330))
+    doha = season_check.check_season(grids["doha"], split)
+    assert doha.banned_h > doha.banned_moved_h > 100 > 10 > doha.banned_night_h
+    # A fixed window can be stepped around, and then the law stops nothing.
+    straight = replace(REQUEST, usual=P.ShiftPattern(7 * 60, 16 * 60, 12 * 60, 60))
+    riyadh = season_check.check_season(grids["riyadh"], straight)
+    assert riyadh.banned_h > 100 and riyadh.banned_moved_h == riyadh.banned_night_h == 0
+
+
+def test_least_stopped_hours_is_the_best_of_every_shift(grids):  # noqa: F811
+    grid, days = grids["doha"], [date(2024, 8, d) for d in range(1, 8)]
+    eight_hours = replace(REQUEST, usual=P.ShiftPattern(5 * 60, 18 * 60 + 30, 10 * 60, 330))
+    usual = eight_hours.usual.slot_offsets()
+    shapes, _ = P._candidates(eight_hours, usual, P._ban_slots("QA", days), strict_breaks=True)
+    lost = [
+        sum(grid.banned[grid.day_start(d) + P._slots_of(s)].sum() for d in days) / P.SLOTS_PER_HOUR
+        for s in shapes if len(P._slots_of(s)) == len(usual)
+    ]
+    assert P.least_stopped_hours(grid, days, eight_hours) == pytest.approx(min(lost))
+    # Work indoors goes on, whatever the law says about outdoors.
+    inside = replace(eight_hours, tasks=(replace(TASKS[0], exposure=Exposure.INDOOR), *TASKS[1:]))
+    assert P.least_stopped_hours(grid, days, inside) <= 0.6 * min(lost) + 1e-9
 
 
 def test_a_country_without_a_calendar_ban_still_gets_a_check():

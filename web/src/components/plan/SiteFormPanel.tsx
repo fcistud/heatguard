@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { Country, Intensity, Place, TaskInput } from "../../types";
 import { halfHours } from "../../lib/time";
-import { CITIES, COUNTRIES, countryOf, defaultShift, formProblem } from "../../lib/question";
+import {
+  CITIES, COUNTRIES, countryOf, defaultShift, formProblem, hasMiddayBan,
+} from "../../lib/question";
 import type { SiteForm } from "../../lib/question";
 import { BUTTON, CONTROL, Field, NumberInput, TimeSelect } from "../ui/Field";
 
@@ -17,6 +19,7 @@ const PLACES: { value: Place; label: string }[] = [
   { value: "indoor", label: "Indoors, no cooling" },
 ];
 const MAX_TASKS = 4;
+const FIRST_DAYS = ["Tomorrow", "Today", "Yesterday", ...Array.from({ length: 12 }, (_, i) => `${i + 2} days ago`)];
 
 const STARTS = halfHours(0, 1410);
 const ENDS = halfHours(60, 1800);
@@ -45,11 +48,12 @@ export function SiteFormPanel({ form, onChange }: Props) {
   const setTask = (i: number, change: Partial<TaskInput>) =>
     set({ tasks: form.tasks.map((t, j) => (j === i ? { ...t, ...change } : t)) });
   const problem = formProblem(form);
+  const country = countryOf(form);
 
-  /** A new country has a different ban, so the starting shift changes with it. */
+  /** A new country has other rules, so the starting shift changes with it. */
   const moveTo = (change: Partial<SiteForm>) => {
     const next = { ...form, ...change };
-    onChange(countryOf(next) === countryOf(form) ? next : { ...next, ...defaultShift(countryOf(next)) });
+    onChange(countryOf(next) === country ? next : { ...next, ...defaultShift(countryOf(next)) });
   };
 
   const locate = () => {
@@ -76,7 +80,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
           <select
             className={CONTROL}
             value={form.key}
-            onChange={(e) => moveTo({ key: e.target.value })}
+            onChange={(e) => moveTo({ key: e.target.value, country })}
           >
             {CITIES.map((c) => (
               <option key={c.key} value={c.key}>
@@ -88,7 +92,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
         </Field>
         {!form.key && (
           <>
-            <Field label="Country" hint="Decides which midday ban applies.">
+            <Field label="Country" hint="Decides which heat rules apply.">
               <select
                 className={CONTROL}
                 value={form.country}
@@ -142,7 +146,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
         </Field>
       </Section>
 
-      <Section title="Your usual summer shift">
+      <Section title={hasMiddayBan(country) ? "Your usual summer shift" : "Your usual shift"}>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Start">
             <TimeSelect value={form.start} options={STARTS} onChange={(start) => set({ start })} />
@@ -158,7 +162,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
             checked={form.hasBreak}
             onChange={(e) => set({ hasBreak: e.target.checked })}
           />
-          Long midday break
+          Midday break
         </label>
         {form.hasBreak && (
           <div className="grid grid-cols-2 gap-3">
@@ -202,6 +206,12 @@ export function SiteFormPanel({ form, onChange }: Props) {
           />
           The day can be split by a break longer than today's
         </label>
+        {country === "SG" && (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Within 150 m of homes or a hospital, building noise limits are stricter outside 07:00 to
+            19:00. Check them before you widen these hours.
+          </p>
+        )}
       </Section>
 
       <Section title="The work, per person per day">
@@ -332,17 +342,17 @@ export function SiteFormPanel({ form, onChange }: Props) {
         </div>
         {form.newArrivals > 0 && (
           <Field
-            label="Their day in the heat"
-            hint="Arrived less than two weeks ago, or back from a long break."
+            label="Their first day in the heat"
+            hint="New means arrived less than two weeks ago, or back from a long break. Count only the days they worked."
           >
             <select
               className={CONTROL}
               value={form.newArrivalDay}
               onChange={(e) => set({ newArrivalDay: Number(e.target.value) })}
             >
-              {Array.from({ length: 14 }, (_, d) => (
-                <option key={d} value={d}>
-                  Day {d + 1}
+              {FIRST_DAYS.map((day, i) => (
+                <option key={day} value={i - 1}>
+                  {day}
                 </option>
               ))}
             </select>

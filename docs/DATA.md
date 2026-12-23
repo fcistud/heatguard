@@ -48,7 +48,8 @@ The files below are **samples**. They make tests and demos repeatable, and nothi
   Everything else works without it.
 - **Time zones** for sites outside the Gulf come from `tzfpy`. Its map is made from
   [OpenStreetMap](https://www.openstreetmap.org/copyright) by
-  [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder) (ODbL).
+  [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder) (ODbL). It also
+  tells us whether a point is in Singapore.
 
 ## Committed weather caches
 

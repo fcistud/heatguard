@@ -35,6 +35,7 @@ recorded summer.
 | `hydration.py` | The ISO 7933 body model: core temperature, sweat and time to the limit |
 | `acclimatization.py` | The five-day build-up for new arrivals |
 | `calendar_ban.py` | The midday bans of the six Gulf states |
+| `singapore.py` | Singapore's heat rules, which ask for rest and slow starts instead of banning hours |
 | `borders.py` | Which country's law covers a pair of coordinates |
 | `scheduler.py` | Advice for one worker in one hour: the strictest of the three limits |
 | `legal_precedence.py` | Puts the law over that advice |
@@ -75,6 +76,8 @@ Ministries can change the dates each year. Every spring:
 3. Set `CHECKED_FOR` to the new year. Until you do, every plan for that year tells the user to check
    the dates.
 4. Update `data/policy/` and the table in `website/problem.html`.
+5. Read [Singapore's rules](https://www.mom.gov.sg/heat-stress-measures-for-outdoor-work) too, and correct
+   `singapore.py`. We wrote it from search results, so the first reading matters most.
 
 ### Add a city that works offline
 
@@ -85,7 +88,7 @@ Add it to `data/locales.json`, list its weather under `weather.archive` in `data
 
 Add a `BanRule` to `calendar_ban.py`, its border to `data/gcc_borders.json` and its name to `COUNTRIES`
 in `planning.py`. `BanRule` can hold hours, a season and one WBGT limit. A country with other duties,
-such as training or fixed breaks, needs more than that.
+such as fixed breaks or slower first days, needs a module of its own. `singapore.py` is the example.
 
 ### Approve a translation of the crew card
 

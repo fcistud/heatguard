@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import threading
 from collections import OrderedDict
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
 
@@ -15,7 +16,7 @@ import numpy as np
 import tzfpy
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from . import borders, calendar_ban, crew_card, meter, planner, season_check
+from . import borders, calendar_ban, crew_card, meter, planner, season_check, singapore
 from .sites import get_site
 from .slots import SLOT_MINUTES, build_slots
 from .types import Exposure, MetabolicCategory, Site
@@ -31,6 +32,7 @@ COUNTRIES: dict[str, tuple[str, str | None]] = {  # name, time zone (None: look 
     "KW": ("Kuwait", "Asia/Kuwait"),
     "OM": ("Oman", "Asia/Muscat"),
     "BH": ("Bahrain", "Asia/Bahrain"),
+    "SG": ("Singapore", "Asia/Singapore"),
     "ZZ": ("Another country", None),
 }
 BORDER_TOWN_KM = 5     # our borders are rough, and towns like Al Ain and Buraimi touch
@@ -68,7 +70,7 @@ class SiteInput(_Input):
     name: Line = Field("", max_length=60)
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
-    country: Literal["AE", "SA", "QA", "KW", "OM", "BH", "ZZ"] | None = None
+    country: Literal["AE", "SA", "QA", "KW", "OM", "BH", "SG", "ZZ"] | None = None
 
 
 class UsualShiftInput(_Input):
@@ -117,7 +119,9 @@ class TaskInput(_Input):
 class CrewInput(_Input):
     size: int = Field(50, ge=1, le=100_000)
     new_arrivals: int = Field(0, ge=0, le=100_000)
-    new_arrival_day: int = Field(0, ge=0, le=13, description="0 = first day in the heat")
+    new_arrival_day: int = Field(0, ge=-1, le=13, description=(
+        "their day in the heat on the first day planned: 0 = the first, -1 = they start the day after"
+    ))
 
     @model_validator(mode="after")
     def _makes_sense(self) -> "CrewInput":
@@ -172,10 +176,19 @@ def resolve_site(spec: SiteInput) -> Site:
     if spec.lat is None or spec.lon is None or spec.country is None:
         raise PlanningError("Give a listed city, or a latitude, a longitude and a country.")
     name, tz = COUNTRIES[spec.country]
+    # The time zone map follows the border with Malaysia, which our own rough borders leave out.
+    in_singapore = tzfpy.get_tz(spec.lon, spec.lat) == COUNTRIES["SG"][1]
     away = borders.distances_km(spec.lat, spec.lon)
     nearest = min(away, key=away.get)
     place = f"{'in' if away[nearest] == 0 else 'near'} {COUNTRIES[nearest][0]}"
-    if spec.country == "ZZ":
+    if spec.country == "SG":
+        if not in_singapore:
+            raise PlanningError("That point is not in Singapore. Check the country and the coordinates.")
+    elif spec.country == "ZZ":
+        if in_singapore:
+            raise PlanningError(
+                "That point is in Singapore. Choose Singapore as the country, so its heat rules apply."
+            )
         if away[nearest] <= NEAR_A_BAN_KM:
             raise PlanningError(
                 f"That point is {place}, which has a midday ban. Choose the country so the "
@@ -232,6 +245,8 @@ def _site_payload(site: Site, spec: SiteInput) -> dict:
 
 
 def _legal_payload(country: str, year: int) -> dict:
+    if country == "SG":
+        return {"known": True, "description": singapore.IN_WORDS}
     known = country in calendar_ban.GCC_BANS
     return {
         "known": known,
@@ -319,13 +334,15 @@ def _day_payload(
             }
             for s in plan.slots
         ],
+        # No blocks means that new arrivals stay out of the heat that day, unless they work as the crew does.
         "new_arrivals": {
             "task": plan.new_arrival_task.name,
+            "as_crew": plan.new_arrivals_as_crew,
             "blocks": [
                 {"start_min": minute(run[0].start), "end_min": minute(run[-1].start + step)}
                 for run in plan.new_arrival_blocks()
             ],
-        } if plan.new_arrival_blocks() else None,
+        } if plan.new_arrival_task else None,
         "meter": [
             {
                 "start_min": minute(c.start),
@@ -411,6 +428,8 @@ def plan(q: PlanQuestion) -> dict:
     feed = LIVE.last_summer(site) if past else LIVE.forecast(site)
     grid = _grid(site, feed, q.meter_offset_c)
     request = q.to_request()
+    if past and q.crew.new_arrival_day < 0:  # "from tomorrow" means nothing for days gone by
+        request = replace(request, crew=replace(request.crew, new_arrival_day=0))
     days = _days_to_plan(q, grid, feed)
     name = q.site.name or site.name
     plans = planner.plan_days(grid, days, request)
@@ -453,6 +472,8 @@ def site_check(q: ShiftQuestion) -> dict:
         "per_worker": {
             "scheduled_h": round(c.scheduled_h),
             "banned_h": round(c.banned_h),
+            "banned_moved_h": round(c.banned_moved_h),
+            "banned_night_h": round(c.banned_night_h),
             "usual_inside_h": round(c.usual_inside_h),
             "over_h": round(c.over_h),
             "reordered_h": round(c.reordered_h),

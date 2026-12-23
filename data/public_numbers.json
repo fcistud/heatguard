@@ -26,6 +26,9 @@
    "fits_moved_h": 629,
    "hours_past_limits": 720,
    "hours_past_limits_before_ban_season": 173,
+   "stopped_by_law_h": 0,
+   "stopped_by_law_moved_h": 0,
+   "stopped_by_law_with_nights_h": 0,
    "fits_today_h_per_day": 2.7,
    "fits_moved_h_per_day": 4.6,
    "july": {
@@ -93,6 +96,9 @@
    "fits_moved_h": 544,
    "hours_past_limits": 753,
    "hours_past_limits_before_ban_season": 176,
+   "stopped_by_law_h": 0,
+   "stopped_by_law_moved_h": 0,
+   "stopped_by_law_with_nights_h": 0,
    "fits_today_h_per_day": 2.5,
    "fits_moved_h_per_day": 4.0,
    "july": {
@@ -160,6 +166,9 @@
    "fits_moved_h": 725,
    "hours_past_limits": 227,
    "hours_past_limits_before_ban_season": 28,
+   "stopped_by_law_h": 0,
+   "stopped_by_law_moved_h": 0,
+   "stopped_by_law_with_nights_h": 0,
    "fits_today_h_per_day": 5.9,
    "fits_moved_h_per_day": 6.8,
    "july": {
@@ -231,6 +240,9 @@
    "fits_moved_h": 403,
    "hours_past_limits": 315,
    "hours_past_limits_before_ban_season": 0,
+   "stopped_by_law_h": 214,
+   "stopped_by_law_moved_h": 182,
+   "stopped_by_law_with_nights_h": 5,
    "fits_today_h_per_day": 3.0,
    "fits_moved_h_per_day": 3.8,
    "july": {
@@ -302,6 +314,9 @@
    "fits_moved_h": 586,
    "hours_past_limits": 343,
    "hours_past_limits_before_ban_season": 0,
+   "stopped_by_law_h": 0,
+   "stopped_by_law_moved_h": 0,
+   "stopped_by_law_with_nights_h": 0,
    "fits_today_h_per_day": 4.8,
    "fits_moved_h_per_day": 5.5,
    "july": {
@@ -373,6 +388,9 @@
    "fits_moved_h": 441,
    "hours_past_limits": 549,
    "hours_past_limits_before_ban_season": 0,
+   "stopped_by_law_h": 0,
+   "stopped_by_law_moved_h": 0,
+   "stopped_by_law_with_nights_h": 0,
    "fits_today_h_per_day": 2.8,
    "fits_moved_h_per_day": 4.2,
    "july": {
@@ -444,6 +462,9 @@
    "fits_moved_h": 330,
    "hours_past_limits": 613,
    "hours_past_limits_before_ban_season": 60,
+   "stopped_by_law_h": 0,
+   "stopped_by_law_moved_h": 0,
+   "stopped_by_law_with_nights_h": 0,
    "fits_today_h_per_day": 2.2,
    "fits_moved_h_per_day": 3.1,
    "july": {

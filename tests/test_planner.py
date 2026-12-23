@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from scipy.optimize import linear_sum_assignment
 
-from heatguard import calendar_ban, hydration, scheduler
+from heatguard import calendar_ban, hydration, scheduler, worktables
 from heatguard import planner as P
 from heatguard import slots as S
 from heatguard._paths import CACHE_DIR
@@ -493,12 +493,42 @@ def test_reclaimable_hours_are_analysis_and_stay_out_of_the_plan(grids):
 
 @pytest.mark.parametrize(("day_number", "share"), [(0, 0.2), (1, 0.4), (2, 0.6), (3, 0.8), (4, 1.0)])
 def test_new_arrivals_follow_the_niosh_ramp(day_number, share):
-    grid = _grid(tdb=20.0, sun=100.0)
+    grid = _grid(tdb=26.0, rh=50.0)
     crew = P.Crew(50, 5, day_number)
     plan = P.plan_day(grid, date(2024, 7, 16), replace(REQUEST, crew=crew))
     exposed = sum(s.new_arrival_min_per_hour > 0 for s in plan.slots)
     assert exposed <= share * len(plan.slots) + 1e-9
     assert exposed >= share * len(plan.slots) - 1
+
+
+def _hours_in_heat(plans) -> list[float]:
+    return [sum(s.new_arrival_min_per_hour > 0 for s in p.slots) / 2 for p in plans]
+
+
+def test_new_arrivals_move_up_a_step_on_every_day_of_the_plan():
+    grid = _grid(tdb=26.0, rh=50.0, days=6)
+    # Ten hours a day: 20% is two.
+    for starts, hours in ((-1, [0, 2, 4, 6, 8]), (0, [2, 4, 6, 8, 10]), (3, [8, 10, 10, 10, 10])):
+        request = replace(REQUEST, crew=P.Crew(50, 5, starts))
+        assert _hours_in_heat(P.plan_days(grid, grid.days()[:5], request)) == hours
+
+
+def test_a_gap_in_the_weather_does_not_stop_the_count():
+    grid = _grid(tdb=26.0, rh=50.0, days=6)
+    days = grid.days()
+    assert _hours_in_heat(P.plan_days(grid, [days[0], days[2]], REQUEST)) == [2, 6]
+
+
+def test_a_cool_day_needs_no_limits_for_new_arrivals():
+    """Only heat calls for a ramp. A forecast close to their limit still counts as heat."""
+    limit = worktables.highest_wbgt(60, MC.HEAVY, acclimatized=False)
+    for tdb, cool in ((24.0, True), (28.0, False)):
+        grid = _grid(tdb=tdb, rh=50.0, sun=100.0)
+        plan = P.plan_day(grid, date(2024, 7, 16), REQUEST)
+        hottest = max(s.wbgt_c for s in plan.slots if s.task.category is MC.HEAVY)
+        assert cool == (hottest <= limit - P.CLEARLY_COOL_C) and hottest < limit
+        assert plan.new_arrivals_as_crew is cool
+        assert bool(plan.new_arrival_blocks()) is not cool
 
 
 def test_new_arrivals_get_the_lightest_outdoor_task_and_no_hidden_extra(grids):
@@ -512,7 +542,7 @@ def test_new_arrivals_get_the_lightest_outdoor_task_and_no_hidden_extra(grids):
 def test_first_day_share_never_rounds_up_on_a_short_shift():
     slots = list(range(8))  # a four-hour shift: 20% is 48 minutes, so one half hour
     grid = _grid(tdb=20.0, sun=0.0)
-    minutes = P._new_arrival_minutes(grid, slots, TASKS[2], CREW)
+    minutes = P._new_arrival_minutes(grid, slots, TASKS[2], 0)
     assert sum(m > 0 for m in minutes) == 1
 
 
