@@ -6,19 +6,19 @@ pages themselves.** Read https://www.mom.gov.sg/heat-stress-measures-for-outdoor
 them, and once a year after that.
 
 * The site reads the WBGT every hour. Larger building sites need a meter of their own.
-* Heavy work gets 10 minutes of rest an hour from 32 degC WBGT, and 15 from 33 degC. Our limits stop
-  heavy work before that, so a plan needs nothing added.
+* Heavy work gets 10 minutes of rest an hour from 32 degC WBGT, and 15 from 33 degC. The rest is one
+  unbroken stretch, and paid. Our limits stop heavy work before that, so a plan needs nothing added.
 * From 33 degC, outdoor work moves to a cooler part of the day where it can.
-* New workers get at least seven days to get used to the heat.
+* People who are new, or back from more than a week away, get at least seven days to get used to the heat.
 """
 from __future__ import annotations
 
 from datetime import datetime
 
 IN_WORDS = (
-    "Singapore bans no hours. Its rules ask for a heat meter reading every hour, and for a rest from "
-    "heavy work each hour: 10 minutes from 32 °C WBGT, 15 minutes from 33 °C. Our limits ask for more "
-    "rest than that. We last checked in December 2026."
+    "Singapore bans no hours. Its rules ask for a heat meter reading every hour, and for one unbroken "
+    "rest from heavy work each hour: 10 minutes from 32 °C WBGT, 15 minutes from 33 °C. Our limits ask "
+    "for more rest than that. We last checked in December 2026."
 )
 
 # Least rest for heavy work: from this WBGT, minutes in every hour.

@@ -16,7 +16,7 @@ Neither holds up. Both are withdrawn, and the reasons are below.
 | Our heat estimate was **within 2 °C 88% of the time** against those stations. | The same check | That a building site can differ from an airport |
 | On **30 real forecasts** in autumn 2026, our shift times and a heat meter fitted **4.8 hours a day inside the limits**. A meter at today's times fitted **3.7**. | [The forecast test](#checked-against-heat-meters-and-past-forecasts) | "At 13 Gulf weather stations", and that it is a calculation |
 | Against **31 government heat meters** in Singapore, our heat estimate was **within 2 °C 79% of the time**. | The same test | That it read 1.1 °C too cool when it was hottest |
-| In Qatar the law itself stopped **214 of 848 hours** of an ordinary Doha shift in summer 2024. | [Our engine and Qatar's rule](#what-qatars-own-rule-stops) | That it is a calculation, and that the rule has to be read off a meter on site |
+| In summer 2024, Qatar's own law would have stopped **214 of the 848 hours** of an ordinary Doha shift. | [Our engine and Qatar's rule](#what-qatars-own-rule-stops) | That it is a calculation, and that the rule has to be read off a meter on site |
 | HeatGuard never plans work in banned hours. | The code, and tests that fail if it does | Nothing |
 | New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
 | Rest, shade and water can protect kidneys. At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters fell from 21% to 1% over three harvests. | [Hansson et al. 2025](https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/) | One mill, the group at highest risk, and a programme that supervisors ran on site |
@@ -60,7 +60,7 @@ Per person, per day, averaged over one summer. Every shift is 8 hours and avoids
 Five Gulf states ban fixed hours, so a shift that keeps clear of them loses nothing to the law. Qatar
 also stops outdoor work whenever the WBGT is above 32.1 °C, at any hour. On our weather for summer 2024:
 
-- An ordinary Doha shift lost **214 of its 848 hours** to that rule, or two hours a day.
+- An ordinary Doha shift would have lost **214 of its 848 hours** to that rule, or two hours a day.
 - The best shift between 04:00 and 20:00 would have lost 182. Moving the day helps little there.
 - With night work until 04:00, the best shift would have lost 5.
 
@@ -124,6 +124,9 @@ our figure on five days of every month of 2026, from 07:00 to 19:00.
   2 °C 79% of the time.
 - **It was too cool when it was hottest.** When a meter read 32 °C or more, ours was 1.1 °C lower on
   average.
+- **Three days of a site's own readings help, but not in the hottest hours.** With the correction that
+  the form asks for, ours was within 2 °C of the meter on the next two days 84% of the time. When the
+  meter read 32 °C or more, ours was still 1.4 °C lower. So a corrected plan still needs a meter.
 
 ### Plans made from forecasts
 

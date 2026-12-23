@@ -1,205 +1,372 @@
 {
- "about": "Written by scripts/instrument_check.py. Differences are ours minus the instrument's, in C of WBGT. Hours are per person per day out of eight: usual_h and inside_h when the crew rests by the reading, planned_past_h when it doesn't. 'Corrected' plans use the average difference over the three days before, where it was 1 C or more, and are left out where that changed nothing. known_h is the best plan had the weather been known in advance, and gain_kept_pct how much of its gain over usual_h the forecast and a meter kept.",
+ "about": "Written by scripts/instrument_check.py. Differences are ours minus the instrument's, in C of WBGT. Hours are per person per day out of eight: usual_h and inside_h when the crew rests by the reading, planned_past_h when it doesn't. 'Corrected' plans use the average difference over the three days before, where it was 1 C or more, and are left out where that changed nothing; the 'corrected' heat figure does the same with the first three of each month's days, on the other two. known_h is the best plan had the weather been known in advance, and gain_kept_pct how much of its gain over usual_h the forecast and a meter kept.",
  "heat_figure": {
   "meters": 31,
   "days": 60,
+  "hot_from_c": 32.0,
   "half_hours": 36052,
   "difference_c": 0.9,
   "within_1c_pct": 51,
   "within_2c_pct": 79,
-  "hot_from_c": 32.0,
+  "hot_half_hours": 1000,
   "hot": {
    "difference_c": -1.1,
    "within_1c_pct": 34,
    "within_2c_pct": 74
   },
-  "hot_half_hours": 1000,
+  "corrected": {
+   "half_hours": 14448,
+   "difference_c": 0.4,
+   "within_1c_pct": 56,
+   "within_2c_pct": 84,
+   "hot_half_hours": 364,
+   "hot": {
+    "difference_c": -1.4,
+    "within_1c_pct": 26,
+    "within_2c_pct": 69
+   }
+  },
   "by_meter": [
    {
     "meter": "Upper Changi Road North",
     "difference_c": 0.7,
     "within_1c_pct": 62,
-    "within_2c_pct": 87
+    "within_2c_pct": 87,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 64,
+     "within_2c_pct": 91
+    }
    },
    {
     "meter": "Woodlands Street 13",
     "difference_c": 1.0,
     "within_1c_pct": 48,
-    "within_2c_pct": 78
+    "within_2c_pct": 78,
+    "corrected": {
+     "difference_c": 0.7,
+     "within_1c_pct": 52,
+     "within_2c_pct": 82
+    }
    },
    {
     "meter": "Old Chua Chu Kang Road",
     "difference_c": 1.0,
     "within_1c_pct": 45,
-    "within_2c_pct": 74
+    "within_2c_pct": 74,
+    "corrected": {
+     "difference_c": 0.4,
+     "within_1c_pct": 51,
+     "within_2c_pct": 82
+    }
    },
    {
     "meter": "Stadium Road",
     "difference_c": 0.2,
     "within_1c_pct": 62,
-    "within_2c_pct": 86
+    "within_2c_pct": 86,
+    "corrected": {
+     "difference_c": 0.2,
+     "within_1c_pct": 64,
+     "within_2c_pct": 88
+    }
    },
    {
     "meter": "Bishan Street",
     "difference_c": 0.7,
     "within_1c_pct": 50,
-    "within_2c_pct": 78
+    "within_2c_pct": 78,
+    "corrected": {
+     "difference_c": 0.2,
+     "within_1c_pct": 56,
+     "within_2c_pct": 82
+    }
    },
    {
     "meter": "Bedok North Street 2",
     "difference_c": 0.6,
     "within_1c_pct": 62,
-    "within_2c_pct": 87
+    "within_2c_pct": 87,
+    "corrected": {
+     "difference_c": 0.3,
+     "within_1c_pct": 63,
+     "within_2c_pct": 90
+    }
    },
    {
     "meter": "West Coast Road",
     "difference_c": 0.9,
     "within_1c_pct": 55,
-    "within_2c_pct": 80
+    "within_2c_pct": 80,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 61,
+     "within_2c_pct": 88
+    }
    },
    {
     "meter": "Hougang Stadium",
     "difference_c": 0.4,
     "within_1c_pct": 61,
-    "within_2c_pct": 85
+    "within_2c_pct": 85,
+    "corrected": {
+     "difference_c": 0.6,
+     "within_1c_pct": 58,
+     "within_2c_pct": 81
+    }
    },
    {
     "meter": "Jurong West Street 93",
     "difference_c": 0.8,
     "within_1c_pct": 49,
-    "within_2c_pct": 80
+    "within_2c_pct": 80,
+    "corrected": {
+     "difference_c": 0.4,
+     "within_1c_pct": 51,
+     "within_2c_pct": 82
+    }
    },
    {
     "meter": "Cathay Green",
     "difference_c": 1.2,
     "within_1c_pct": 46,
-    "within_2c_pct": 76
+    "within_2c_pct": 76,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 54,
+     "within_2c_pct": 84
+    }
    },
    {
     "meter": "Bird Paradise",
     "difference_c": 0.6,
     "within_1c_pct": 50,
-    "within_2c_pct": 80
+    "within_2c_pct": 80,
+    "corrected": {
+     "difference_c": 0.3,
+     "within_1c_pct": 50,
+     "within_2c_pct": 81
+    }
    },
    {
     "meter": "Sakra Road",
     "difference_c": 0.7,
     "within_1c_pct": 56,
-    "within_2c_pct": 82
+    "within_2c_pct": 82,
+    "corrected": {
+     "difference_c": 0.3,
+     "within_1c_pct": 58,
+     "within_2c_pct": 84
+    }
    },
    {
     "meter": "Stirling Road",
     "difference_c": 0.9,
     "within_1c_pct": 55,
-    "within_2c_pct": 82
+    "within_2c_pct": 82,
+    "corrected": {
+     "difference_c": 0.6,
+     "within_1c_pct": 64,
+     "within_2c_pct": 86
+    }
    },
    {
     "meter": "Tuas Terminal Gateway",
     "difference_c": 1.5,
     "within_1c_pct": 41,
-    "within_2c_pct": 70
+    "within_2c_pct": 70,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 46,
+     "within_2c_pct": 77
+    }
    },
    {
     "meter": "Choa Chu Kang Stadium",
     "difference_c": 1.3,
     "within_1c_pct": 44,
-    "within_2c_pct": 72
+    "within_2c_pct": 72,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 53,
+     "within_2c_pct": 82
+    }
    },
    {
     "meter": "Yio Chu Kang Stadium",
     "difference_c": 1.0,
     "within_1c_pct": 49,
-    "within_2c_pct": 78
+    "within_2c_pct": 78,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 54,
+     "within_2c_pct": 85
+    }
    },
    {
     "meter": "Sentosa Palawan Green",
     "difference_c": 0.4,
     "within_1c_pct": 41,
-    "within_2c_pct": 72
+    "within_2c_pct": 72,
+    "corrected": {
+     "difference_c": 0.1,
+     "within_1c_pct": 45,
+     "within_2c_pct": 76
+    }
    },
    {
     "meter": "Punggol North",
     "difference_c": 0.9,
     "within_1c_pct": 53,
-    "within_2c_pct": 82
+    "within_2c_pct": 82,
+    "corrected": {
+     "difference_c": 0.8,
+     "within_1c_pct": 54,
+     "within_2c_pct": 83
+    }
    },
    {
     "meter": "Upper Pickering Street",
     "difference_c": 1.1,
     "within_1c_pct": 48,
-    "within_2c_pct": 72
+    "within_2c_pct": 72,
+    "corrected": {
+     "difference_c": 0.4,
+     "within_1c_pct": 51,
+     "within_2c_pct": 78
+    }
    },
    {
     "meter": "MacRitchie Reservoir",
     "difference_c": 1.2,
     "within_1c_pct": 49,
-    "within_2c_pct": 76
+    "within_2c_pct": 76,
+    "corrected": {
+     "difference_c": 0.4,
+     "within_1c_pct": 59,
+     "within_2c_pct": 86
+    }
    },
    {
     "meter": "Jalan Bahar",
     "difference_c": 0.8,
     "within_1c_pct": 46,
-    "within_2c_pct": 77
+    "within_2c_pct": 77,
+    "corrected": {
+     "difference_c": 0.1,
+     "within_1c_pct": 57,
+     "within_2c_pct": 85
+    }
    },
    {
     "meter": "Marina Barrage",
     "difference_c": 0.3,
     "within_1c_pct": 54,
-    "within_2c_pct": 87
+    "within_2c_pct": 87,
+    "corrected": {
+     "difference_c": 0.1,
+     "within_1c_pct": 59,
+     "within_2c_pct": 90
+    }
    },
    {
     "meter": "Pasir Ris Walk",
     "difference_c": 1.2,
     "within_1c_pct": 47,
-    "within_2c_pct": 81
+    "within_2c_pct": 81,
+    "corrected": {
+     "difference_c": 0.6,
+     "within_1c_pct": 57,
+     "within_2c_pct": 87
+    }
    },
    {
     "meter": "Tampines Walk",
     "difference_c": 1.1,
     "within_1c_pct": 49,
-    "within_2c_pct": 79
+    "within_2c_pct": 79,
+    "corrected": {
+     "difference_c": 0.4,
+     "within_1c_pct": 57,
+     "within_2c_pct": 87
+    }
    },
    {
     "meter": "Evans Road",
     "difference_c": 1.1,
     "within_1c_pct": 53,
-    "within_2c_pct": 81
+    "within_2c_pct": 81,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 62,
+     "within_2c_pct": 89
+    }
    },
    {
     "meter": "Outward Bound Singapore(Pulau ubin)",
     "difference_c": 0.6,
     "within_1c_pct": 61,
-    "within_2c_pct": 87
+    "within_2c_pct": 87,
+    "corrected": {
+     "difference_c": 0.3,
+     "within_1c_pct": 61,
+     "within_2c_pct": 88
+    }
    },
    {
     "meter": "Bukit Batok Street 22",
     "difference_c": 1.4,
     "within_1c_pct": 42,
-    "within_2c_pct": 70
+    "within_2c_pct": 70,
+    "corrected": {
+     "difference_c": 0.4,
+     "within_1c_pct": 50,
+     "within_2c_pct": 83
+    }
    },
    {
     "meter": "Taman Jurong Greens",
     "difference_c": 1.3,
     "within_1c_pct": 46,
-    "within_2c_pct": 70
+    "within_2c_pct": 70,
+    "corrected": {
+     "difference_c": 0.4,
+     "within_1c_pct": 55,
+     "within_2c_pct": 84
+    }
    },
    {
     "meter": "Sengkang East Avenue",
     "difference_c": 1.0,
     "within_1c_pct": 50,
-    "within_2c_pct": 77
+    "within_2c_pct": 77,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 54,
+     "within_2c_pct": 82
+    }
    },
    {
     "meter": "Bukit Timah(West)",
     "difference_c": 0.8,
     "within_1c_pct": 48,
-    "within_2c_pct": 76
+    "within_2c_pct": 76,
+    "corrected": {
+     "difference_c": 0.3,
+     "within_1c_pct": 54,
+     "within_2c_pct": 85
+    }
    },
    {
     "meter": "Outward Bound Singapore(East Coast)",
     "difference_c": 0.7,
     "within_1c_pct": 64,
-    "within_2c_pct": 89
+    "within_2c_pct": 89,
+    "corrected": {
+     "difference_c": 0.5,
+     "within_1c_pct": 65,
+     "within_2c_pct": 90
+    }
    }
   ]
  },

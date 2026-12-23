@@ -174,6 +174,7 @@ def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
         "stations": json.loads(STATION_CHECK.read_text(encoding="utf-8"))["summary"],
         "meters": checked["heat_figure"],
         "hottest": checked["heat_figure"]["hot"],
+        "corrected": checked["heat_figure"]["corrected"],
         "forecasts": checked["plans"]["gulf"] | {"count": checked["plans"]["forecasts"]},
     }
 

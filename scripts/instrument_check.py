@@ -2,7 +2,8 @@
 """Our heat figure, and plans made from forecasts, against what instruments measured.
 
 1. Is the heat figure right? Compares it with Singapore's government heat-stress meters on five days
-   of every month of 2026.
+   of every month of 2026. Then does so again as a site would see it: readings on the first three of
+   those days, the correction that the dashboard asks for, and a check on the other two.
 2. Does a plan made from a forecast hold? Takes the forecast as it stood on each of 30 days, plans
    the next three days from it, and scores the plans on what weather stations in the Gulf and the
    meters in Singapore then measured. Each plan uses the forecast for the instrument's own place.
@@ -19,6 +20,7 @@ update the pages.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import math
@@ -27,7 +29,7 @@ from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -101,8 +103,11 @@ def closeness(gap: np.ndarray) -> dict:
 # --- 1. the heat figure ------------------------------------------------------------------------------
 
 
-def beside_meter(index: int) -> np.ndarray:
-    """Our figure and one meter's, side by side, by day on the sample days."""
+def beside_meter(index: int, correct: bool = False) -> np.ndarray:
+    """Our figure and one meter's, side by side, by day on the sample days.
+
+    ``correct`` takes the first days of each month as a site's own readings, and compares the days after.
+    """
     e = saved()
     place = e["meters"][index]
     grid = planner.HeatGrid(build_slots(
@@ -110,11 +115,34 @@ def beside_meter(index: int) -> np.ndarray:
         in_singapore(place["lat"], place["lon"]),
     ))
     pairs = []
-    for day in e["sample_days"]:
-        ours = _of_day(grid, date.fromisoformat(day))
-        pairs.append((ours[BY_DAY], half_hours(e["meter_c"][index, e["meter_days"].index(day)])[BY_DAY]))
+    for _, month in itertools.groupby(e["sample_days"], key=lambda day: day[:7]):
+        days = [
+            (_of_day(grid, date.fromisoformat(day)), half_hours(e["meter_c"][index, e["meter_days"].index(day)]))
+            for day in month
+        ]
+        if correct:
+            read = [theirs[t] - ours[t] for ours, theirs in days[:READ_FOR_DAYS] for t in READ_AT]
+            offset = worth_entering(read)
+            days = [(ours + offset, theirs) for ours, theirs in days[READ_FOR_DAYS:]]
+        pairs += [(ours[BY_DAY], theirs[BY_DAY]) for ours, theirs in days]
     ours, theirs = np.concatenate(pairs, axis=1)
     return np.array([ours, theirs])[:, np.isfinite(theirs)]
+
+
+def worth_entering(gaps: Sequence[float]) -> float:
+    """What a site puts on the form after some readings: the average gap, if it is a degree or more."""
+    known = [g for g in gaps if math.isfinite(g)]
+    average = round(float(np.mean(known)), 1) if known else 0.0
+    return average if abs(average) >= WORTH_CORRECTING_C else 0.0
+
+
+def heat_figure(beside: Sequence[np.ndarray]) -> dict:
+    ours, theirs = np.concatenate(beside, axis=1)
+    hot = theirs >= HOT_C
+    return {
+        "half_hours": len(ours), **closeness(ours - theirs),
+        "hot_half_hours": int(hot.sum()), "hot": closeness((ours - theirs)[hot]),
+    }
 
 
 # --- 2. plans made from forecasts ----------------------------------------------------------------------
@@ -196,13 +224,10 @@ def score(
 def correction(there: Reading, said: dict[date, np.ndarray], today: date) -> float:
     """How far the instrument has read above our figure lately, if that is far enough to put on the form."""
     recent = [today - timedelta(days=k) for k in range(READ_FOR_DAYS)]
-    gaps = [
+    return worth_entering([
         there.wbgt_c[there.midnight[day] + t] - said[day][t]
         for day in recent if day in said and day in there.midnight for t in READ_AT
-    ]
-    gaps = [g for g in gaps if math.isfinite(g)]
-    average = round(float(np.mean(gaps)), 1) if gaps else 0.0
-    return average if abs(average) >= WORTH_CORRECTING_C else 0.0
+    ])
 
 
 def _in_square(group: str, square: int) -> tuple[Site, planner.PlanRequest, list[Reading]]:
@@ -308,24 +333,23 @@ def main() -> None:
     jobs = [("gulf", s) for s in in_gulf] + [(group, s) for group in SINGAPORE for s in in_city]
     with ProcessPoolExecutor(4) as pool:
         beside = list(pool.map(beside_meter, range(len(e["meters"]))))
+        after = list(pool.map(partial(beside_meter, correct=True), range(len(e["meters"]))))
         scored = list(pool.map(score_square, jobs))
-    ours, theirs = np.concatenate(beside, axis=1)
-    hot = theirs >= HOT_C
     result = {
         "about": "Written by scripts/instrument_check.py. Differences are ours minus the instrument's, "
                  "in C of WBGT. Hours are per person per day out of eight: usual_h and inside_h when the "
                  "crew rests by the reading, planned_past_h when it doesn't. 'Corrected' plans use "
                  "the average difference over the three days before, where it was 1 C or more, and are "
-                 "left out where that changed nothing. known_h is the best plan had "
+                 "left out where that changed nothing; the 'corrected' heat figure does the same "
+                 "with the first three of each month's days, on the other two. known_h is the best plan had "
                  "the weather been known in advance, and gain_kept_pct how much of its gain over "
                  "usual_h the forecast and a meter kept.",
         "heat_figure": {
-            "meters": len(beside), "days": len(e["sample_days"]), "half_hours": len(ours),
-            **closeness(ours - theirs),
-            "hot_from_c": HOT_C, "hot": closeness((ours - theirs)[hot]), "hot_half_hours": int(hot.sum()),
+            "meters": len(beside), "days": len(e["sample_days"]), "hot_from_c": HOT_C,
+            **heat_figure(beside), "corrected": heat_figure(after),
             "by_meter": [
-                {"meter": m["name"], **closeness(mine - its)}
-                for m, (mine, its) in zip(e["meters"], beside)
+                {"meter": m["name"], **closeness(mine - its), "corrected": closeness(again - later)}
+                for m, (mine, its), (again, later) in zip(e["meters"], beside, after)
             ],
         },
         "plans": {

@@ -90,7 +90,7 @@ def test_only_qatars_law_stops_an_ordinary_shift_and_the_claims_page_says_by_how
     lost = f"{d['stopped_by_law_h']} of its {d['scheduled_h']} hours"
     assert f"{lost} to that rule, or two hours a day" in text
     assert d["stopped_by_law_h"] / d["days"] == pytest.approx(2, abs=0.1)
-    assert lost.replace(" its", "") in text  # in the table of claims
+    assert lost.replace("its", "the") in text  # in the table of claims
     assert f"would have lost {d['stopped_by_law_moved_h']}. Moving the day helps little" in text
     assert f"With night work until 04:00, the best shift would have lost {d['stopped_by_law_with_nights_h']}." in text
 
@@ -144,6 +144,9 @@ def test_the_claims_page_quotes_the_heat_meters_and_the_forecasts_as_they_came_o
         f"On average ours was {METERS['difference_c']} °C too hot. It was within 1 °C of the meter "
         f"{METERS['within_1c_pct']}% of the time, and within 2 °C {METERS['within_2c_pct']}% of the time",
         f"When a meter read {METERS['hot_from_c']:.0f} °C or more, ours was {-METERS['hot']['difference_c']} °C lower",
+        f"within 2 °C of the meter on the next two days {METERS['corrected']['within_2c_pct']}% of the time. When "
+        f"the meter read {METERS['hot_from_c']:.0f} °C or more, ours was still "
+        f"{-METERS['corrected']['hot']['difference_c']} °C lower",
         f"our shift times and a heat meter fitted {f['inside_h']} hours a day inside the limits. A meter at "
         f"today's times fitted {f['usual_h']}",
         f"on each of {INSTRUMENTS['plans']['forecasts']} days from 20 September 2026",

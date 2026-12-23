@@ -37,8 +37,9 @@ def _reading(wbgt_c, days=(DAY,)):
 def test_the_published_check_of_the_heat_figure_is_current():
     published = REPORT["heat_figure"]["by_meter"]
     for index in (0, 15):
-        ours, theirs = ic.beside_meter(index)
-        assert {"meter": ic.saved()["meters"][index]["name"], **ic.closeness(ours - theirs)} == published[index]
+        plain, corrected = (ic.closeness(np.subtract(*ic.beside_meter(index, c))) for c in (False, True))
+        name = ic.saved()["meters"][index]["name"]
+        assert {"meter": name, **plain, "corrected": corrected} == published[index]
 
 
 def test_the_published_check_of_the_plans_is_current():
@@ -101,6 +102,20 @@ def test_the_correction_is_what_the_dashboard_asks_a_site_to_enter(gaps, put_on_
     said = {d: np.full(48, 30.0 - gap) for d, gap in zip(days, gaps)}
     assert ic.correction(there, said, today=days[3]) == put_on_the_form
     assert ic.correction(there, {}, today=days[3]) == 0.0
+
+
+@pytest.mark.parametrize("read, left", [
+    (2.0, -1.0),  # three days at 2 above ours go on the form, so 3 above leaves 1
+    (0.5, -3.0),  # under a degree doesn't, so 3 above stays 3
+])
+def test_a_meter_corrects_us_for_three_days_and_scores_the_next_two(monkeypatch, read, left):
+    e = ic.saved()
+    days = np.array([[np.full(96, 30 + (read if day[-2:] <= "03" else 3.0)) for day in e["meter_days"]]])
+    monkeypatch.setattr(ic, "saved", lambda: e | {"meter_c": days})
+    monkeypatch.setattr(ic, "_of_day", lambda grid, day: np.full(48, 30.0))
+    ours, theirs = ic.beside_meter(0, correct=True)
+    assert set(ours - theirs) == {left}
+    assert len(ours) == 12 * 2 * 24  # two days in each month, from 07:00 to 19:00
 
 
 # --- the stored data --------------------------------------------------------------------------------
