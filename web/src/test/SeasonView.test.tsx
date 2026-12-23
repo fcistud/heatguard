@@ -20,7 +20,10 @@ describe("SeasonView", () => {
     siteCheck.mockResolvedValue(siteCheckAnswer());
     show();
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "Your usual shift went past heat limits every day in summer 2025. It began before the midday ban did.",
+      "The usual shift went past heat limits every day in summer 2025",
+    );
+    expect(screen.getByText(/^Of 1,096 scheduled hours per person, 720 were past the limits/)).toHaveTextContent(
+      "173 of those came before the midday ban season. The first was on 1 May, 45 days before the ban began.",
     );
   });
 
@@ -38,8 +41,9 @@ describe("SeasonView", () => {
     answer.site.country = "SG";
     siteCheck.mockResolvedValue(answer);
     show({ ...DEFAULT_FORM, hourCost: 10 });
-    expect(await screen.findByText("Days past limits")).toBeInTheDocument();
-    expect(screen.queryByText("Before the ban season")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(/before the midday ban season/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Midday ban")).not.toBeInTheDocument();
     const days = screen.getByRole("table", { name: "The hottest days" });
     expect(within(days).getAllByRole("columnheader").map((h) => h.textContent)).not.toContain("Midday ban");
     expect(screen.getByText(/already rests when it should/).closest("li")).toHaveTextContent("SGD");
@@ -48,9 +52,10 @@ describe("SeasonView", () => {
   it("points out hours that the law stopped only when there are some", async () => {
     siteCheck.mockResolvedValueOnce(siteCheckAnswer());
     const { unmount } = show();
-    expect(await screen.findByText("Days past limits")).toBeInTheDocument();
-    unmount();
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText(/stops only when the law says so/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Stopped by law")).not.toBeInTheDocument();
+    unmount();
     const answer = siteCheckAnswer();
     Object.assign(answer.per_worker, { banned_h: 214, banned_moved_h: 182, banned_night_h: 5 });
     siteCheck.mockResolvedValue(answer);

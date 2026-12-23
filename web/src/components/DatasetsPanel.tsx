@@ -7,9 +7,9 @@ import { Stat } from "./ui/Stat";
 function CacheBadge({ cached }: { cached: boolean }) {
   return (
     <span
-      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-        cached ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
-      }`}
+      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+ cached ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
+ }`}
     >
       {cached ? "Cached" : "Missing"}
     </span>
@@ -18,7 +18,7 @@ function CacheBadge({ cached }: { cached: boolean }) {
 
 function MonoPath({ path }: { path: string }) {
   return (
-    <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+    <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
       {path}
     </code>
   );
@@ -123,12 +123,12 @@ export function DatasetsPanel() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="min-w-0">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <h3 className="text-xs font-semibold text-slate-500">
             Weather archives
           </h3>
           <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>
                   <th className="px-3 py-2 font-medium">Site</th>
                   <th className="px-3 py-2 font-medium">Season</th>
@@ -144,7 +144,7 @@ export function DatasetsPanel() {
                         <div className="mt-0.5 text-xs text-slate-400">{row.note}</div>
                       )}
                       {DEMO_SITE_KEYS.has(row.site_key) && (
-                        <span className="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
+                        <span className="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">
                           Demo
                         </span>
                       )}
@@ -152,7 +152,7 @@ export function DatasetsPanel() {
                     <td className="px-3 py-2 tabular-nums text-xs text-slate-600">
                       {row.start}
                       <br />
-                      → {row.end}
+                      to {row.end}
                     </td>
                     <td className="px-3 py-2">
                       <CacheBadge cached={row.cached} />
@@ -169,12 +169,12 @@ export function DatasetsPanel() {
 
         <div className="min-w-0 space-y-5">
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <h3 className="text-xs font-semibold text-slate-500">
               Near-live forecasts
             </h3>
             <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full border-collapse text-left text-sm">
-                <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                <thead className="bg-slate-50 text-xs text-slate-500">
                   <tr>
                     <th className="px-3 py-2 font-medium">Site</th>
                     <th className="px-3 py-2 font-medium">Window</th>
@@ -199,7 +199,7 @@ export function DatasetsPanel() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <h3 className="text-xs font-semibold text-slate-500">
               Policy & evidence files
             </h3>
             <ul className="mt-2 space-y-2 rounded-xl border border-slate-200 divide-y divide-slate-100">

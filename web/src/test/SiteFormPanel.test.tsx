@@ -21,7 +21,7 @@ function Panel({ start }: { start: SiteForm }) {
   );
 }
 const show = (start: Partial<SiteForm> = {}) => render(<Panel start={{ ...DEFAULT_FORM, ...start }} />);
-const site = () => screen.getAllByLabelText("Where")[0]; // the tasks have one each, below
+const site = () => screen.getByLabelText("Place");
 
 describe("SiteFormPanel", () => {
   beforeEach(() => changed.mockReset());
@@ -34,7 +34,7 @@ describe("SiteFormPanel", () => {
       expect.objectContaining({ key: "singapore", start: 480, end: 1020, earliest: 420, latest: 1140 }),
     );
     expect(screen.getByText(/noise limits are stricter outside 07:00 to 19:00/)).toBeInTheDocument();
-    expect(screen.getByText("Your usual shift")).toBeInTheDocument();
+    expect(screen.getByText("Usual shift")).toBeInTheDocument();
   });
 
   it("keeps the country when a site is not one of the listed places", async () => {

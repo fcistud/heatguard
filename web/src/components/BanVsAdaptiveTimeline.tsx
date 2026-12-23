@@ -54,7 +54,7 @@ function Cell({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`group relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md text-[11px] font-semibold text-white transition ${
+      className={`group relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md text-xs font-semibold text-white transition ${
         selected ? "ring-2 ring-offset-2 ring-slate-900" : ""
       }`}
       style={{
@@ -67,14 +67,14 @@ function Cell({
       {conflict && (
         <>
           <span
-            className="pointer-events-none absolute bottom-0.5 right-0.5 rounded bg-slate-900/70 px-0.5 text-[8px] font-bold uppercase tracking-wide text-slate-200"
+            className="pointer-events-none absolute bottom-0.5 right-0.5 rounded bg-slate-900/70 px-0.5 text-[8px] font-bold text-slate-200"
             aria-hidden
           >
             ≠<span className="hidden sm:inline">instr</span>
           </span>
           <span
             role="tooltip"
-            className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-20 hidden w-56 -translate-x-1/2 rounded-lg border border-slate-600 bg-slate-900 px-2.5 py-2 text-left text-[10px] font-normal leading-snug text-slate-200 shadow-lg group-hover:block group-focus-visible:block"
+            className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-20 hidden w-56 -translate-x-1/2 rounded-lg border border-slate-600 bg-slate-900 px-2.5 py-2 text-left text-xs font-normal leading-snug text-slate-200 group-hover:block group-focus-visible:block"
           >
             <span className="font-semibold text-white">Operational instruction above.</span>{" "}
             <span className="text-slate-400">{SCIENCE_NOT_INSTRUCTION}</span> Scientific
@@ -118,9 +118,10 @@ export function BanVsAdaptiveTimeline({
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs font-medium text-slate-500">Day</label>
           <select
+            aria-label="Day"
             value={focusDay}
             onChange={(e) => onSelectDay(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
           >
             {availableDays.map((d) => (
               <option key={d} value={d}>
@@ -131,6 +132,7 @@ export function BanVsAdaptiveTimeline({
           {availableDays.length > 1 && (
             <input
               type="range"
+              aria-label="Day of the season"
               min={0}
               max={availableDays.length - 1}
               value={Math.max(0, availableDays.indexOf(focusDay))}
@@ -249,7 +251,7 @@ export function BanVsAdaptiveTimeline({
             {rows.map((r) => (
               <div
                 key={r.hour}
-                className="min-w-0 flex-1 text-center text-[10px] tabular-nums text-slate-400"
+                className="min-w-0 flex-1 text-center text-xs tabular-nums text-slate-400"
               >
                 {r.time.slice(0, 2)}
               </div>
@@ -274,13 +276,13 @@ export function BanVsAdaptiveTimeline({
           MISSED by ban (gap)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-bold uppercase text-slate-200">
+          <span className="rounded bg-slate-800 px-1 py-0.5 text-xs font-bold text-slate-200">
             ≠instr
           </span>
           Legal conflict — science shown as analysis only, not an instruction
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800">
+          <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-xs font-semibold text-orange-800">
             ELEVATED
           </span>
           ML personal risk (advisory)

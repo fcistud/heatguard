@@ -22,9 +22,8 @@ export function ComplianceFeed({ compliance, siteKey }: Props) {
       {/* Privacy by design — surfaces what the record does and does not capture. */}
       {(privacy || summary.purpose) && (
         <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-            <span aria-hidden="true">🔒</span>
-            Privacy by design
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+            What it records
           </div>
           {privacy?.does_not_record && (
             <p className="mt-1 text-slate-600">{privacy.does_not_record}</p>
@@ -39,29 +38,29 @@ export function ComplianceFeed({ compliance, siteKey }: Props) {
         <div className="flex items-center gap-2">
           {summary.verified ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              ✓ chain verified — tamper-evident
+              Chain verified
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
-              ✗ chain broken
+              Chain broken
             </span>
           )}
-          <span className="font-mono text-[11px] text-slate-400">
+          <span className="font-mono text-xs text-slate-400">
             head {summary.head_hash.slice(0, 12)}…
           </span>
         </div>
         <a
           href={api.complianceExportUrl(siteKey, "csv")}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           download
         >
-          ⬇ Download CSV
+          Download CSV
         </a>
       </div>
 
       <div className="scroll-thin max-h-72 overflow-y-auto rounded-xl border border-slate-200">
         <table className="w-full border-collapse text-left text-sm">
-          <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+          <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500">
             <tr>
               <th className="px-3 py-2 font-medium">Time</th>
               <th className="px-3 py-2 font-medium">Signal</th>
@@ -81,7 +80,7 @@ export function ComplianceFeed({ compliance, siteKey }: Props) {
                   </td>
                   <td className="px-3 py-2">
                     <span
-                      className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-semibold ${SIGNAL_BG_SOFT[sig]}`}
+                      className={`inline-block rounded-md border px-2 py-0.5 text-xs font-semibold ${SIGNAL_BG_SOFT[sig]}`}
                     >
                       {SIGNAL_SHORT[sig]}
                     </span>
@@ -96,9 +95,9 @@ export function ComplianceFeed({ compliance, siteKey }: Props) {
                   </td>
                   <td className="px-3 py-2 text-center">
                     {p.water_available ? (
-                      <span className="text-emerald-600">✓</span>
+                      "Yes"
                     ) : (
-                      <span className="text-red-500">✗</span>
+                      "No"
                     )}
                   </td>
                 </tr>
@@ -108,8 +107,7 @@ export function ComplianceFeed({ compliance, siteKey }: Props) {
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-400">
-        {summary.records} hash-chained records · genesis → head. Each row's hash
-        commits to the previous, so any edit breaks the chain.
+        {summary.records} records. Each row's hash covers the row before it, so any edit breaks the chain.
       </p>
     </div>
   );

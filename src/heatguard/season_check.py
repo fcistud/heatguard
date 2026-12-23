@@ -78,7 +78,10 @@ class SeasonCheck:
     months: tuple[MonthCheck, ...]
     hot_days: tuple[HotDay, ...]
     main_task: Task
+    no_work_h: float         # hours of an average day in which the limits leave the main task no time
+    no_work_banned_h: float  # and how many of those the law already stops
     heatmap: tuple[tuple[str, tuple[int, ...]], ...]  # month, average work min/h by hour
+    field: tuple[tuple[date, tuple[float | None, ...]], ...]  # WBGT in the sun, each day by hour
 
 
 def _main_task(request: PlanRequest) -> Task:
@@ -103,6 +106,25 @@ def _heatmap(grid: HeatGrid, days: Sequence[date], task: Task) -> list[tuple[str
         by_hour = np.nanmean(np.array(rows).reshape(len(rows), 24, SLOTS_PER_HOUR), axis=(0, 2))
         out.append((month, tuple(int(round(x)) for x in by_hour)))
     return out
+
+
+def _field(grid: HeatGrid, days: Sequence[date]) -> list[tuple[date, tuple[float | None, ...]]]:
+    """The heat itself: every hour of every day, None where there is no weather."""
+    sun = grid.load(Exposure.SUN).wbgt_c
+    out = []
+    for d in days:
+        by_hour = sun[(i := grid.day_start(d)): i + DAY_SLOTS].reshape(24, SLOTS_PER_HOUR).mean(axis=1)
+        out.append((d, tuple(float(x) if np.isfinite(x) else None for x in by_hour)))
+    return out
+
+
+def _no_work(grid: HeatGrid, days: Sequence[date], task: Task) -> tuple[float, float]:
+    """Hours of an average day with no time for ``task``, and how many of them are banned."""
+    stopped = grid.limit(task) == 0
+    slots = np.concatenate([np.arange(i := grid.day_start(d), i + DAY_SLOTS) for d in days])
+    slots = slots[grid.slots.valid[slots]]
+    per_day = SLOTS_PER_HOUR * len(days)
+    return float(stopped[slots].sum() / per_day), float((stopped & grid.banned)[slots].sum() / per_day)
 
 
 def check_season(grid: HeatGrid, request: PlanRequest, *, worst: int = 5) -> SeasonCheck:
@@ -145,6 +167,8 @@ def check_season(grid: HeatGrid, request: PlanRequest, *, worst: int = 5) -> Sea
         return float(np.nanmax(sun[i:i + DAY_SLOTS]))
 
     hottest = sorted(good, key=lambda p: (-round(p.usual.over_h, 1), -peak(p)))[:worst]
+    main = _main_task(request)
+    no_work, no_work_banned = _no_work(grid, [p.day for p in good], main)
     over = [p for p in good if p.usual.over_h >= 1.0]
     return SeasonCheck(
         start=good[0].day,
@@ -181,6 +205,9 @@ def check_season(grid: HeatGrid, request: PlanRequest, *, worst: int = 5) -> Sea
             HotDay(p.day, peak(p), p.usual.over_h, p.usual.inside_h, p.inside_h, p.day in ban_days)
             for p in hottest
         ),
-        main_task=_main_task(request),
-        heatmap=tuple(_heatmap(grid, [p.day for p in good], _main_task(request))),
+        main_task=main,
+        no_work_h=no_work,
+        no_work_banned_h=no_work_banned,
+        heatmap=tuple(_heatmap(grid, [p.day for p in good], main)),
+        field=tuple(_field(grid, everyday)),
     )

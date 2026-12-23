@@ -94,7 +94,7 @@ export function ForecastPanel({ siteKey }: { siteKey: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-indigo-50 px-4 py-3">
+      <div className="rounded-xl border border-sky-200 px-4 py-3">
         <p className="text-sm font-medium text-slate-800">{summary.headline}</p>
         <p className="mt-1 text-xs text-slate-500">
           {data.intensity.replace("_", " ")} work by people used to the heat. Counts only hours with
@@ -160,7 +160,7 @@ export function ForecastPanel({ siteKey }: { siteKey: string }) {
         <button
           type="button"
           onClick={load}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm hover:border-slate-300"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300"
         >
           Refresh
         </button>
@@ -196,7 +196,7 @@ export function ForecastPanel({ siteKey }: { siteKey: string }) {
                       } ${r.banned ? "opacity-50" : ""}`}
                       style={{ backgroundColor: SIGNAL_COLOR[sig] }}
                     />
-                    <span className="text-[9px] font-medium tabular-nums text-slate-500">
+                    <span className="text-xs font-medium tabular-nums text-slate-500">
                       {r.time.slice(0, 5)}
                     </span>
                   </div>

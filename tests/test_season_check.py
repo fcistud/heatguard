@@ -63,6 +63,33 @@ def test_heatmap_is_the_average_limit_for_the_main_task(grids, dubai):  # noqa: 
     assert rows["2025-07"][6] == round(float(np.mean(six_am)))
 
 
+def test_the_field_is_the_heat_in_the_sun_for_every_hour_of_every_day(grids, dubai):  # noqa: F811
+    grid = grids["dubai"]
+    assert [d for d, _ in dubai.field] == list(grid.days())
+    assert all(len(hours) == 24 for _, hours in dubai.field)
+    day, hours = dubai.field[70]
+    sun = grid.load(Exposure.SUN).wbgt_c[grid.day_start(day):]
+    assert hours[13] == pytest.approx((sun[26] + sun[27]) / 2)
+
+
+def test_hours_with_no_time_for_the_main_task_and_how_many_the_ban_covers(grids, dubai):  # noqa: F811
+    grid = grids["dubai"]
+    stopped = grid.limit(dubai.main_task) == 0
+    per_day = [sum(stopped[grid.day_start(d) + s] for s in range(48)) / 2 for d in grid.days()]
+    assert dubai.no_work_h == pytest.approx(np.mean(per_day))
+    assert 0 < dubai.no_work_banned_h <= 2.5 < dubai.no_work_h  # the ban is two and a half hours long
+    cool = season_check.check_season(_grid(tdb=18.0, sun=100.0, days=3), REQUEST)
+    assert cool.no_work_h == cool.no_work_banned_h == 0.0
+
+
+def test_a_day_without_weather_is_a_gap_in_the_field_not_a_cool_day():
+    slots = _grid(tdb=38.0, days=3).slots
+    tdb = slots.tdb_c.copy()
+    tdb[48:96] = np.nan
+    check = season_check.check_season(P.HeatGrid(replace(slots, tdb_c=tdb)), REQUEST)
+    assert [set(map(type, hours)) for _, hours in check.field] == [{float}, {type(None)}, {float}]
+
+
 def test_what_the_law_alone_stops_and_what_moving_saves(grids):  # noqa: F811
     """Qatar stops outdoor work above 32.1 °C WBGT at any hour, so there the ban follows the shift."""
     split = replace(REQUEST, usual=P.ShiftPattern(5 * 60, 18 * 60 + 30, 10 * 60, 330))

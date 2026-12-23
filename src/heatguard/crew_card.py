@@ -20,7 +20,8 @@ from ._paths import data_file
 from .planner import DayPlan, PlannedSlot, Task
 from .slots import SLOT_MINUTES
 
-_LTR_START, _LTR_END = "\u2066", "\u2069"  # keep "04:30-09:30" in order inside Arabic text
+_LTR_START, _END = "\u2066", "\u2069"  # keep "04:30-09:30" in order inside Arabic text
+_OWN_START = "\u2068"  # the same for typed text, which may itself be Arabic
 
 
 @lru_cache(maxsize=1)
@@ -38,7 +39,12 @@ def languages() -> list[dict]:
 
 def _span(start: datetime, end: datetime, rtl: bool) -> str:
     text = f"{start:%H:%M}-{end:%H:%M}"
-    return f"{_LTR_START}{text}{_LTR_END}" if rtl else text
+    return f"{_LTR_START}{text}{_END}" if rtl else text
+
+
+def _contact(typed: str, rtl: bool) -> str:
+    """Without the marks, "+971 50 000 0000" reads "0000 000 50 971+" in Arabic and Urdu."""
+    return f"{_OWN_START}{typed}{_END}" if rtl and typed else typed
 
 
 def water_ml_per_20_min(slots: Sequence[PlannedSlot]) -> int:
@@ -50,54 +56,82 @@ def water_ml_per_20_min(slots: Sequence[PlannedSlot]) -> int:
     return max(150, min(450, math.ceil(per_hour * 1000 / 3 / 50) * 50))
 
 
-def render(
+def notice(
     plan: DayPlan, *, site_name: str, country: str, language: str = "en", contact: str = "",
-) -> str:
-    """The card as plain text, one instruction per line."""
+) -> dict:
+    """The card in its parts, in the order they are read. ``text`` is the same thing to send."""
     p = phrases()[language]
     rtl = p["rtl"]
-    lines = [f"{p['title']} · {site_name} · {plan.day:%d/%m/%Y}"]
-
+    stay_out = plan.status == "too_hot" or not plan.slots
+    parts: dict = {
+        "title": p["title"],
+        "site": site_name,
+        "date": f"{plan.day:%d/%m/%Y}",
+        "work": p["work"],
+        "times": [] if stay_out else [_span(a, b, rtl) for a, b in plan.blocks()],
+        "too_hot": p["too_hot"] if stay_out else None,
+        "ban": None,
+        "rows": [],
+        "water": None,
+        "new_workers": None,
+        "signs": p["signs"],
+        "emergency": p["emergency"].format(contact=_contact(contact.strip(), rtl) or p["contact_blank"]),
+    }
     window = calendar_ban.ban_window_today(country, plan.day)
-    ban = None
     if window:
         begin, finish = (datetime.combine(plan.day, t) for t in window)
-        ban = p["ban"].format(range=_span(begin, finish, rtl))
-
-    if plan.status == "too_hot" or not plan.slots:
-        lines += ["", p["too_hot"]]
-    else:
-        blocks = ", ".join(_span(a, b, rtl) for a, b in plan.blocks())
-        lines += [f"{p['work']}: {blocks}"]
-        if ban:
-            lines.append(ban)
-        lines.append("")
+        parts["ban"] = p["ban"].format(range=_span(begin, finish, rtl))
+    if not stay_out:
         for run in plan.stretches():
-            what = _task(p, run[0].task, run[0].work_min_per_hour)
-            lines.append(f"{_times(run, rtl)}  {what}")
-        lines += ["", p["water"].format(ml=water_ml_per_20_min(plan.slots))]
-        new = [
-            (_times(run, rtl), _task(p, plan.new_arrival_task, min(s.new_arrival_min_per_hour for s in run)))
-            for run in plan.new_arrival_blocks()
-        ]
-        if new:
-            *earlier, (times, task) = new
-            before = "".join(f"{t} ({what}), " for t, what in earlier)
-            lines.append(p["new_workers"].format(range=before + times, task=task))
-        elif plan.new_arrival_task and not plan.new_arrivals_as_crew:
-            lines.append(p["new_workers_none"])
-    lines += ["", p["signs"], p["emergency"].format(contact=contact.strip() or p["contact_blank"])]
-    if ban and plan.status == "too_hot":
-        lines.insert(2, ban)
-    return "\n".join(lines)
+            work = run[0].work_min_per_hour
+            parts["rows"].append({
+                "times": _times(run, rtl), "task": run[0].task.name if work else None,
+                "how": _how(p, work), "work_min": work,
+            })
+        parts["water"] = p["water"].format(ml=water_ml_per_20_min(plan.slots))
+        parts["new_workers"] = _new_workers(plan, p)
+    return parts | {"text": _as_text(parts)}
+
+
+def render(plan: DayPlan, **who: str) -> str:
+    """The card as plain text, one instruction per line."""
+    return notice(plan, **who)["text"]
+
+
+def _as_text(n: dict) -> str:
+    lines = [f"{n['title']} · {n['site']} · {n['date']}"]
+    if n["too_hot"]:
+        lines += ["", *filter(None, [n["ban"], n["too_hot"]])]
+    else:
+        lines += [f"{n['work']}: {', '.join(n['times'])}", *filter(None, [n["ban"]]), ""]
+        lines += [f"{r['times']}  {r['task']}: {r['how']}" if r["task"] else f"{r['times']}  {r['how']}"
+                  for r in n["rows"]]
+        lines += ["", n["water"], *filter(None, [n["new_workers"]])]
+    return "\n".join([*lines, "", n["signs"], n["emergency"]])
+
+
+def _new_workers(plan: DayPlan, p: dict) -> str | None:
+    """Their own hours, or that they have none. Nothing when nobody is new, or they work as the crew does."""
+    new = [
+        (_times(run, p["rtl"]), _task(p, plan.new_arrival_task, min(s.new_arrival_min_per_hour for s in run)))
+        for run in plan.new_arrival_blocks()
+    ]
+    if new:
+        *earlier, (times, task) = new
+        before = "".join(f"{t} ({what}), " for t, what in earlier)
+        return p["new_workers"].format(range=before + times, task=task)
+    return p["new_workers_none"] if plan.new_arrival_task and not plan.new_arrivals_as_crew else None
 
 
 def _times(run: Sequence[PlannedSlot], rtl: bool) -> str:
     return _span(run[0].start, run[-1].start + timedelta(minutes=SLOT_MINUTES), rtl)
 
 
-def _task(p: dict, task: Task, work_min: int) -> str:
+def _how(p: dict, work_min: int) -> str:
     if work_min == 0:
         return p["rest_only"]
-    how = p["steady"] if work_min >= 60 else p["cycle"].format(work=work_min, rest=60 - work_min)
-    return f"{task.name}: {how}"
+    return p["steady"] if work_min >= 60 else p["cycle"].format(work=work_min, rest=60 - work_min)
+
+
+def _task(p: dict, task: Task, work_min: int) -> str:
+    return f"{task.name}: {_how(p, work_min)}" if work_min else _how(p, work_min)

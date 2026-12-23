@@ -8,14 +8,12 @@ interface Props {
 }
 
 export function Notice({ tone = "plain", children, action }: Props) {
-  const look =
-    tone === "warn"
-      ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-heat-orange/40 dark:bg-orange-950/40 dark:text-amber-100"
-      : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
   return (
     <div
       role={tone === "warn" ? "alert" : "status"}
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${look}`}
+      className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border px-4 py-3 text-base ${
+        tone === "warn" ? "border-alert" : "border-rule bg-wash"
+      }`}
     >
       <p className="min-w-0 flex-1">{children}</p>
       {action && (

@@ -78,8 +78,8 @@ def test_the_page_gets_numbers_that_agree_with_each_other():
         assert sum(s["work_min"] for s in day["slots"]) / 120 == pytest.approx(day["inside_h"], abs=0.06)
         assert sum(t["plan_h"] for t in day["tasks"]) == pytest.approx(day["inside_h"], abs=0.16)
         assert day["recovered_h"] == pytest.approx(day["inside_h"] - day["usual"]["inside_h"], abs=0.11)
-        assert set(day["cards"]) == {"en", "ar", "hi", "ur", "bn", "ne"}
-        assert "Al Quoz 4" in day["cards"]["en"]
+        assert set(day["notices"]) == {"en", "ar", "hi", "ur", "bn", "ne"}
+        assert "Al Quoz 4" in day["notices"]["en"]["text"]
 
 
 def test_every_stretch_comes_with_the_meter_reading_it_can_take():
@@ -133,6 +133,10 @@ def test_site_check_adds_up_and_names_its_period():
     assert sum(m["days"] for m in body["months"]) == 137
     assert all(m["blocks"] for m in body["months"])
     assert body["ban_season_start"] == "2025-06-15" and body["over_h_before_ban_season"] > 0
+    assert [f["date"] for f in body["field"]][::136] == ["2025-05-01", "2025-09-14"]
+    assert max(max(f["wbgt_c"]) for f in body["field"]) <= max(d["peak_wbgt_c"] for d in body["hot_days"]) + 1
+    heat = body["heatmap"]
+    assert 0 < heat["no_work_banned_h"] < heat["no_work_h"] < 24
 
 
 # --- the right law for the right place -------------------------------------------
@@ -242,7 +246,7 @@ def test_names_cannot_break_the_printed_card():
     body = ask(
         replay=True, site={"key": "dubai", "name": "  Tower\n\u202e 9 "}, emergency_contact="1\n2",
     ).json()
-    card = body["days"][0]["cards"]["en"]
+    card = body["days"][0]["notices"]["en"]["text"]
     assert card.splitlines()[0].startswith("Heat plan · Tower 9 · ")
     assert "call 1 2." in card
 

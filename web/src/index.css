@@ -1,118 +1,351 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@font-face {
+  font-family: Archivo;
+  src: url("./assets/archivo.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+/* Crew notices. A browser fetches one of these only when a notice in that script is on screen. */
+@font-face {
+  font-family: "Noto Sans Arabic";
+  src: url("@fontsource-variable/noto-sans-arabic/files/noto-sans-arabic-arabic-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  src: url("@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: "Noto Sans Bengali";
+  src: url("@fontsource-variable/noto-sans-bengali/files/noto-sans-bengali-bengali-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
 }
 
-body {
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply m-0 bg-white font-sans text-base text-ink;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-balance font-semibold;
+    letter-spacing: -0.012em;
+  }
+  h1 {
+    letter-spacing: -0.02em;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-ink;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-9 items-center justify-center whitespace-nowrap border border-ink bg-white px-3.5 text-sm font-semibold text-ink no-underline hover:bg-wash disabled:border-line disabled:text-line;
+  }
+  .btn-main {
+    @apply bg-ink text-white hover:bg-ink-soft;
+  }
+  /* 16 px on a phone, or iOS zooms in when the field is tapped. */
+  .control {
+    @apply h-9 w-full border border-line bg-white px-2 text-[16px] text-ink hover:border-ink focus:border-ink focus:outline focus:outline-1 focus:outline-offset-0 focus:outline-ink sm:text-[15px];
+  }
+  select.control {
+    @apply cursor-pointer appearance-none truncate pr-6;
+    background: #fff
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2317181b' stroke-width='1.4'/%3E%3C/svg%3E")
+      no-repeat right 8px center;
+  }
+  .quiet {
+    @apply h-7 cursor-pointer appearance-none border-0 bg-transparent pr-4 text-[16px] text-mid hover:text-ink sm:text-sm;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%2350535a' stroke-width='1.3'/%3E%3C/svg%3E")
+      no-repeat right 1px center;
+  }
+  .tick {
+    @apply mt-[3px] h-4 w-4 shrink-0 cursor-pointer;
+    accent-color: #17181b;
+  }
+  /* Text on a bar goes when the bar is too short for it. */
+  .fits {
+    container-type: inline-size;
+  }
+  .fits > .times,
+  .fits > .hours {
+    white-space: nowrap;
+  }
+  .fits > .hours {
+    display: none;
+  }
+  @container (max-width: 80px) {
+    .fits > .times {
+      display: none;
+    }
+    .fits > .hours {
+      display: block;
+    }
+  }
+  @container (max-width: 40px) {
+    .fits > .hours {
+      display: none;
+    }
+  }
+  @container (max-width: 58px) {
+    .fits > .words {
+      display: none;
+    }
+  }
+  .link {
+    @apply underline decoration-1 hover:decoration-2;
+  }
+}
+
+/* Drawn over a chart: hours in which outdoor work is against the law. */
+.ban {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, #17181b38 5px 6px);
+  border-inline: 1px solid #17181b;
+}
+
+/* The crew notice: an A4 page. Every size follows its width; --fit shrinks a busy day onto one sheet. */
+.notice {
+  container-type: inline-size;
+  background: #fff;
+}
+.notice-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 141.4cqw;
+  padding: 6cqw;
+  font-size: calc(2.9cqw * var(--fit, 1));
+  line-height: 1.4;
+}
+.notice-page p {
   margin: 0;
-  background-color: #f1f5f9; /* slate-100 */
-  color: #0f172a; /* slate-900 */
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.notice-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1em;
+  padding-bottom: 0.8em;
+  border-bottom: 0.24em solid #17181b;
+  line-height: 1.3;
+  text-align: end;
+}
+.notice-top .notice-title {
+  font-size: 2.2em;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-align: start;
+}
+.notice-work {
+  padding: 1.1em 0 1.2em;
+}
+.notice-work > p:first-child {
+  font-size: 1.25em;
+  font-weight: 650;
+}
+.notice-time {
+  white-space: nowrap;
+  font-size: 5.1em;
+  font-weight: 750;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.notice-time-two {
+  font-size: 4.1em;
+}
+.notice-stop {
+  padding: 0.7em 0;
+  font-size: 3.1em;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.notice-ban,
+.notice-emergency {
+  padding: 0.6em 0.75em;
+  color: #fff;
+  font-size: 1.25em;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.notice-ban {
+  background: #17181b;
+}
+.notice-emergency {
+  background: #a12026;
+}
+.notice table {
+  width: 100%;
+  margin-top: 0.5em;
+  border-collapse: collapse;
+}
+.notice tr {
+  border-bottom: 0.08em solid #8d9097;
+}
+.notice th,
+.notice td {
+  padding: 0.55em 0;
+  text-align: start;
+  vertical-align: top;
+}
+/* A time inside right-to-left text is itself left-to-right, and "start" would push it to the wrong side. */
+.notice[dir="rtl"] th,
+.notice[dir="rtl"] td {
+  text-align: right;
+}
+.notice th {
+  width: 9.2em;
+}
+.notice th bdi,
+.notice td b {
+  display: block;
+  font-size: 1.25em;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.notice td span {
+  display: block;
+}
+.notice td span::first-letter {
+  text-transform: uppercase;
+}
+.notice .notice-hour {
+  width: 7em;
+  padding-inline-start: 1em;
+}
+.notice .notice-hour span {
+  height: 1.2em;
+  border: 0.12em solid #17181b;
+}
+.notice-hour i {
+  display: block;
+  height: 100%;
+  background: #17181b;
+}
+.notice-text {
+  margin-top: auto;
+  padding: 1em 0;
+}
+.notice-text p + p {
+  margin-top: 0.45em;
 }
 
-html.dark body {
-  background-color: #020617; /* slate-950 */
-  color: #e2e8f0; /* slate-200 */
+/* Held up on a phone, it has to be read at arm's length. */
+@container (max-width: 420px) {
+  .notice-page {
+    min-height: 0;
+    padding: 5cqw;
+    font-size: 4cqw;
+  }
+  .notice-time {
+    font-size: 3.7em;
+  }
+  .notice th {
+    width: 8.2em;
+  }
+  .notice .notice-hour {
+    width: 4.4em;
+  }
 }
 
-/* thin scrollbars for the log feed */
-.scroll-thin::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* The sheet for meter readings, with boxes big enough to write in. */
+.meter-sheet {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
 }
-.scroll-thin::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 9999px;
+.meter-sheet th,
+.meter-sheet td {
+  height: 46px;
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid #8d9097;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
 }
-.scroll-thin::-webkit-scrollbar-track {
-  background-color: transparent;
+.meter-sheet thead th {
+  height: auto;
+  border-bottom: 2px solid #17181b;
+  vertical-align: bottom;
 }
-html.dark .scroll-thin::-webkit-scrollbar-thumb {
-  background-color: #334155; /* slate-700 */
-}
-
-/* Chart roles. One accent for the plan, grey for today's shift, one orange ramp for heat. */
-.viz {
-  --viz-plan: #257de0;
-  --viz-plan-track: #dcebfd;
-  --viz-usual: #738198;
-  --viz-usual-track: #e8edf3;
-  --viz-grid: #e2e8f0;
-  --viz-ink: #334155;
-  --viz-ink-2: #64748b;
-  --viz-ban: #475569;
-  --heat-0: #fff4ea;
-  --heat-1: #ffdab6;
-  --heat-2: #fcbd86;
-  --heat-3: #f79950;
-  --heat-4: #e87722;
-  --heat-5: #c1570d;
-  --heat-6: #863906;
-  --heat-ink-0: #0f172a;
-  --heat-ink-1: #0f172a;
-  --heat-ink-2: #0f172a;
-  --heat-ink-3: #0f172a;
-  --heat-ink-4: #0f172a;
-  --heat-ink-5: #ffffff;
-  --heat-ink-6: #ffffff;
-}
-html.dark .viz {
-  --viz-plan: #338ced;
-  --viz-plan-track: #1c3353;
-  --viz-usual: #8b99ae;
-  --viz-usual-track: #263349;
-  --viz-grid: #1e293b;
-  --viz-ink: #cbd5e1;
-  --viz-ink-2: #94a3b8;
-  --viz-ban: #cbd5e1;
-  --heat-0: #2c2019;
-  --heat-1: #462a19;
-  --heat-2: #6d3a12;
-  --heat-3: #9b4e0d;
-  --heat-4: #cc6714;
-  --heat-5: #f28535;
-  --heat-6: #ffba85;
-  --heat-ink-0: #ffffff;
-  --heat-ink-1: #ffffff;
-  --heat-ink-2: #ffffff;
-  --heat-ink-3: #ffffff;
-  --heat-ink-4: #0f172a;
-  --heat-ink-5: #0f172a;
-  --heat-ink-6: #0f172a;
+.meter-sheet .write {
+  width: 88px;
+  padding-left: 8px;
+  border-left: 1px solid #8d9097;
 }
 
-/* Printing: the season report prints as it stands; the crew card and the meter sheet print alone. */
-.print-card,
+/* A long list that scrolls inside itself. */
+.scroll-thin {
+  scrollbar-width: thin;
+}
+
+/* Printing: the season report prints as it stands; the notice and the meter sheet print alone. */
 .print-meter {
   display: none;
 }
+/* Laid out at the size of the paper but out of sight, so that CrewNotice.tsx can measure it. */
+.print-card {
+  position: absolute;
+  top: 0;
+  left: -400mm;
+  width: 186mm;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.print-card .notice-page {
+  min-height: 272mm;
+  padding: 0;
+  font-size: calc(2.95cqw * var(--fit, 1));
+}
 @media print {
   @page {
+    size: A4;
     margin: 12mm;
   }
+  .print-card {
+    display: none;
+  }
   body {
-    background: #fff;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
   body[data-print] #root {
     display: none;
   }
-  body[data-print="card"] .print-card {
-    display: block;
-    font-size: 17pt;
-    line-height: 1.5;
-    white-space: pre-wrap;
-  }
+  body[data-print="card"] .print-card,
   body[data-print="meter"] .print-meter {
     display: block;
-    font-size: 10pt;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    visibility: visible;
   }
 }

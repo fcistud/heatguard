@@ -23,7 +23,7 @@ export function EngineToolbar({
 }: Props) {
   return (
     <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-5 pt-5">
-      <p className="max-w-md text-sm text-slate-500 dark:text-slate-400">
+      <p className="max-w-md text-sm text-slate-500">
         Hour-by-hour engine output for the demo cities, on recorded summer weather.
       </p>
       <div className="ml-auto flex flex-wrap items-center gap-4">
@@ -31,7 +31,7 @@ export function EngineToolbar({
           <div
             role="group"
             aria-label="View mode"
-            className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+            className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs font-semibold"
           >
             <button
               type="button"
@@ -39,8 +39,8 @@ export function EngineToolbar({
               onClick={() => onView("simple")}
               className={`rounded-md px-3 py-1 transition ${
                 view === "simple"
-                  ? "bg-heat-orange text-white"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  ? "bg-heat text-white"
+                  : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               Simple
@@ -51,8 +51,8 @@ export function EngineToolbar({
               onClick={() => onView("full")}
               className={`rounded-md px-3 py-1 transition ${
                 view === "full"
-                  ? "bg-slate-900 text-white dark:bg-slate-200 dark:text-slate-900"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               Full
@@ -60,18 +60,18 @@ export function EngineToolbar({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               Site
             </span>
-            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800">
+            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold">
               {demos.map((d) => (
                 <button
                   key={d}
                   onClick={() => onSelect(d)}
                   className={`rounded-md px-3 py-1 transition ${
                     selected === d
-                      ? "bg-slate-900 text-white dark:bg-slate-200 dark:text-slate-900"
-                      : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   {prettySiteKey(d)}
@@ -81,7 +81,7 @@ export function EngineToolbar({
           </div>
 
           <label className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               Crew size
             </span>
             <input
@@ -90,7 +90,7 @@ export function EngineToolbar({
               max={100000}
               value={crew}
               onChange={(e) => onCrew(Math.max(1, Number(e.target.value) || 1))}
-              className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
             />
           </label>
       </div>

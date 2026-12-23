@@ -17,6 +17,8 @@ const show = (form = DEFAULT_FORM, onChange = vi.fn()) => {
   return { ...view, onChange };
 };
 
+const newArrivals = () => screen.getByText("New arrivals:").closest("p");
+
 describe("PlanView", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -27,10 +29,48 @@ describe("PlanView", () => {
     plan.mockResolvedValue(planAnswer());
     show();
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "Work 04:00–08:00 and 16:00–18:00.",
+      "Work 04:00–08:00 and 16:00–18:00",
     );
     expect(screen.getByText(/The UAE bans outdoor work from 12:30 to 15:00/)).toBeInTheDocument();
-    expect(screen.getByText("This plan").closest("div")).toHaveTextContent("4.4 h");
+    expect(screen.getByText(/4.4 hours of a person's day stay inside heat limits, against 2.5 at your usual times/)).toBeInTheDocument();
+    const choices = screen.getByRole("table", { name: "Hours inside heat limits under each choice" });
+    expect(within(choices).getByText(/^This plan, 04:00–08:00/).closest("tr")).toHaveTextContent("4.4 h");
+    expect(within(choices).getByText(/^Usual shift, 06:00–11:00/).closest("tr")).toHaveTextContent("2.5 h");
+  });
+
+  it("puts every day on one clock, and opens the one that is picked", async () => {
+    plan.mockResolvedValue(planAnswer());
+    show();
+    const days = within(await screen.findByRole("group", { name: "Day" })).getAllByRole("button");
+    expect(days).toHaveLength(planAnswer().days.length);
+    expect(days[1]).toHaveTextContent(/Mon 22 Jun.*04:00–08:00 and 16:00–18:00/);
+    expect(days[1]).toHaveTextContent("4.4 h");
+    await userEvent.click(days[1]);
+    expect(days[1]).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: /^Monday 22 June/ })).toBeInTheDocument();
+  });
+
+  it("says when hotter days finish before the shift in the title does", async () => {
+    const answer = planAnswer();
+    plan.mockResolvedValueOnce(answer);
+    const { unmount } = show();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(/Hotter days finish sooner/)).not.toBeInTheDocument();
+    unmount();
+    answer.days[1].blocks[0].end_min -= 30;
+    plan.mockResolvedValue(answer);
+    show();
+    expect(await screen.findByText(/Hotter days finish sooner/)).toBeInTheDocument();
+  });
+
+  it("points to last summer's hottest days when the coming ones are mild", async () => {
+    const answer = planAnswer();
+    for (const d of answer.days) d.status = "as_usual";
+    plan.mockResolvedValue(answer);
+    show();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Keep your usual hours");
+    await userEvent.click(screen.getByRole("button", { name: "See last summer's hottest days" }));
+    await waitFor(() => expect(plan.mock.lastCall?.[0].replay).toBe(true));
   });
 
   it("says what time it is at a site outside the Gulf, so that a wrong clock stands out", async () => {
@@ -51,7 +91,7 @@ describe("PlanView", () => {
   it("lists every stretch of the day with its work and rest", async () => {
     plan.mockResolvedValue(planAnswer());
     show();
-    const table = await screen.findByRole("table", { name: "Timetable" });
+    const table = await screen.findByRole("table", { name: "Shift sheet" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("04:00–05:30");
     expect(rows[0]).toHaveTextContent("45 min work, 15 min rest");
@@ -69,13 +109,16 @@ describe("PlanView", () => {
     });
     plan.mockResolvedValue(answer);
     show();
-    const table = await screen.findByRole("table", { name: "Meter readings" });
+    const table = await screen.findByRole("table", { name: "Shift sheet" });
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows[0]).toHaveTextContent("04:00–05:30");
-    expect(rows[0]).toHaveTextContent("Up to 27.5 °C: as planned");
-    expect(rows[0]).toHaveTextContent("Above that: 30 min work an hour up to 29.0, 15 min up to 30.5, then stop");
-    expect(rows[rows.length - 1]).toHaveTextContent("Snagging, new arrivalsUp to 30.0 °C: as plannedAbove that: stop");
-    expect(screen.getByText(/New arrivals: Snagging only, 04:00–05:00 and 16:00–16:30/)).toBeInTheDocument();
+    const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells(rows[0]).slice(4)).toEqual([
+      "27.5\u00a0°C", "30 min work an hour up to 29.0, 15 min up to 30.5, then stop",
+    ]);
+    const last = cells(rows[rows.length - 1]);
+    expect(last[1]).toMatch(/^Snagging, new arrivals/);
+    expect(last.slice(4)).toEqual(["30.0\u00a0°C", "stop"]);
+    expect(newArrivals()).toHaveTextContent("Snagging only, 04:00–05:00 and 16:00–16:30");
   });
 
   it.each([
@@ -86,17 +129,15 @@ describe("PlanView", () => {
     answer.days[0].new_arrivals = { task: "Snagging", as_crew, blocks: [] };
     plan.mockResolvedValue(answer);
     show();
-    expect(await screen.findByText(/^New arrivals: /, { selector: "li" })).toHaveTextContent(onScreen);
+    await screen.findByRole("table", { name: "Shift sheet" });
+    expect(newArrivals()).toHaveTextContent(onScreen);
     expect(screen.getByText(/^New arrivals: /, { selector: ".print-meter p" })).toHaveTextContent(onSheet);
-    const column = within(screen.getByRole("table", { name: "Timetable" })).queryByText("New arrivals");
-    if (as_crew) expect(column).not.toBeInTheDocument();
-    else expect(column).toBeInTheDocument();
   });
 
   it("tells a site that has already entered a difference to adjust it, not to replace it", async () => {
     plan.mockResolvedValue(planAnswer());
     show({ ...DEFAULT_FORM, meterOffset: 2 });
-    expect(await screen.findByText(/already include the 2\s°C from your form/)).toHaveTextContent(
+    expect(await screen.findByText(/These figures include the 2\s°C from your form/)).toHaveTextContent(
       "adjust that number by the difference",
     );
     expect(screen.queryByText(/enter the difference on the form/)).not.toBeInTheDocument();
@@ -124,7 +165,7 @@ describe("PlanView", () => {
     for (const d of answer.days) d.usual.banned_h = 1.5;
     plan.mockResolvedValue(answer);
     show();
-    expect(await screen.findByText(/The law stops outdoor work for 1.5 hours a day of your usual shift/)).toBeInTheDocument();
+    expect(await screen.findByText(/It stops 1.5 hours a day of your usual shift/)).toBeInTheDocument();
   });
 
   it("names the tasks that lose out", async () => {
@@ -140,7 +181,7 @@ describe("PlanView", () => {
   it("applies a lever to the form rather than to the plan", async () => {
     plan.mockResolvedValue(planAnswer());
     const { onChange } = show();
-    const shade = (await screen.findByText("Put shade over the tasks now in the sun")).closest("li")!;
+    const shade = (await screen.findByText("This plan with shade over the tasks now in the sun")).closest("tr")!;
     await userEvent.click(within(shade).getByRole("button", { name: "Try it" }));
     expect(onChange).toHaveBeenCalledTimes(1);
     const next = onChange.mock.calls[0][0] as typeof DEFAULT_FORM;
@@ -150,24 +191,49 @@ describe("PlanView", () => {
   it("marks a translation nobody has checked as a draft", async () => {
     plan.mockResolvedValue(planAnswer());
     show();
-    await userEvent.selectOptions(await screen.findByLabelText("Card language"), "ur");
+    await userEvent.selectOptions(await screen.findByLabelText("Notice language"), "ur");
     expect(screen.getByText(/Have a fluent speaker check it/)).toBeInTheDocument();
-    const [card] = document.querySelectorAll('p[lang="ur"]');
-    expect(card).toHaveAttribute("dir", "rtl");
+    const notices = document.querySelectorAll('.notice[lang="ur"]');
+    expect(notices).toHaveLength(2); // on screen, and on paper
+    for (const n of notices) expect(n).toHaveAttribute("dir", "rtl");
+  });
+
+  it("puts the same words on the notice as in the text to send", async () => {
+    const answer = planAnswer();
+    plan.mockResolvedValue(answer);
+    show();
+    await screen.findByText("Notice for the crew");
+    const bare = (s: string | null | undefined) => (s ?? "").replace(/[\s·:,–\-\u2066\u2069]/g, "").toLowerCase();
+    const { text } = answer.days[0].notices.en;
+    expect(bare(document.querySelector(".notice")!.textContent)).toBe(bare(text));
+  });
+
+  it("tells the crew plainly when nobody should be out", async () => {
+    const answer = planAnswer();
+    for (const day of answer.days) {
+      Object.assign(day, { status: "too_hot", blocks: [], slots: [], meter: [], inside_h: 0 });
+      Object.assign(day.notices.en, { times: [], rows: [], water: null, too_hot: "No outdoor work today. It is too hot." });
+    }
+    plan.mockResolvedValue(answer);
+    show();
+    expect(await screen.findByText(/would be mostly rest/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("No worthwhile shift fits");
+    expect(document.querySelector(".notice")).toHaveTextContent("No outdoor work today. It is too hot.");
+    expect(document.querySelector(".notice-time")).toBeNull();
   });
 
   it("takes the old plan down when the next one fails", async () => {
     plan.mockResolvedValueOnce(planAnswer());
     const { rerender } = show();
-    await screen.findByText("Card for the crew");
+    await screen.findByText("Notice for the crew");
     plan.mockRejectedValue(new ApiError("Too many requests. Try again in a minute.", 429));
     rerender(<PlanView form={{ ...DEFAULT_FORM, crewSize: 70 }} onChange={vi.fn()} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Try again in a minute");
-    expect(screen.queryByText("Card for the crew")).not.toBeInTheDocument();
+    expect(screen.queryByText("Notice for the crew")).not.toBeInTheDocument();
 
     plan.mockResolvedValue(planAnswer());
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Card for the crew")).toBeInTheDocument();
+    expect(await screen.findByText("Notice for the crew")).toBeInTheDocument();
   });
 
   it("asks for nothing until the form makes sense", async () => {

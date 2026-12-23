@@ -60,6 +60,29 @@ def test_times_stay_in_order_inside_right_to_left_text(plan):
             assert span[0] == "\u2066" and span[-1] == "\u2069", span
 
 
+@pytest.mark.parametrize("language", ("ar", "ur"))
+def test_the_emergency_number_is_not_reversed_inside_right_to_left_text(plan, language):
+    """Its groups would otherwise be drawn in the wrong order: "0000 000 50 971+"."""
+    assert "\u2068+971 50 000 0000\u2069" in _card(plan, language, contact=" +971 50 000 0000 ")
+    assert crew_card.phrases()[language]["contact_blank"] in _card(plan, language, contact=" ")
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_printed_notice_and_the_text_to_send_are_the_same(plan, language):
+    n = crew_card.notice(plan, site_name="Al Quoz 4", country="AE", language=language, contact="050 000 0000")
+    printed = [n["title"], n["site"], n["date"], n["work"], *n["times"], n["ban"],
+               *(part for r in n["rows"] for part in (r["times"], r["task"], r["how"]) if part),
+               n["water"], n["new_workers"], n["signs"], n["emergency"]]
+    rest = n["text"]
+    assert rest == _card(plan, language, contact="050 000 0000")
+    for part in printed:  # each once, in this order, and nothing else but punctuation
+        before, found, rest = rest.partition(part)
+        assert found and not re.search(r"\w", before), (part, before)
+    assert not rest.strip()
+    assert n["times"] and n["too_hot"] is None
+    assert [r["work_min"] for r in n["rows"]] == [run[0].work_min_per_hour for run in plan.stretches()]
+
+
 def test_no_number_means_a_blank_to_fill_in_never_a_guess(plan):
     card = _card(plan)
     assert "the site emergency number: ____" in card
@@ -131,6 +154,9 @@ def test_a_day_too_hot_to_work_says_so_and_still_states_the_law():
     assert "No outdoor work today. It is too hot." in card
     assert "No outdoor work 12:00-15:00. This is the law." in card
     assert "Work:" not in card
+    n = crew_card.notice(plan, site_name="Site", country="SA")
+    assert (n["times"], n["rows"], n["water"], n["new_workers"]) == ([], [], None, None)
+    assert n["too_hot"] in card and n["ban"] in card
 
 
 def test_water_covers_the_need_without_passing_the_safe_maximum(plan):

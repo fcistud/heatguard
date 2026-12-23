@@ -6,7 +6,7 @@ import {
   wbgtSourceLabel,
 } from "../lib/signals";
 import { LEGAL_GOVERNS_LINE } from "../lib/advisoryLane";
-import { Logo } from "./ui/Brand";
+import { Mark } from "./ui/Brand";
 
 type WorkerKey = "veteran" | "newcomer";
 
@@ -113,12 +113,12 @@ export function SimpleView({
       {/* Header line: site + worker */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Logo />
+          <Mark />
           <div>
-            <div className="text-lg font-display font-bold text-slate-900 dark:text-slate-50">
+            <div className="text-lg font-display font-bold text-slate-900">
               {siteName}
             </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
+            <div className="text-sm text-slate-500">
               {currentRow.time} · {worker === "veteran" ? "Experienced worker" : `New worker (day ${newcomerDays})`}
             </div>
           </div>
@@ -127,15 +127,15 @@ export function SimpleView({
         {/* Site + worker toggles */}
         <div className="flex flex-wrap items-center gap-2">
           {demos.length > 1 && (
-            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800">
+            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold">
               {demos.map((d) => (
                 <button
                   key={d}
                   onClick={() => onSelectSite(d)}
                   className={`rounded-md px-3 py-1 transition ${
                     selectedSite === d
-                      ? "bg-slate-900 text-white dark:bg-slate-200 dark:text-slate-900"
-                      : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   {pretty(d)}
@@ -143,13 +143,13 @@ export function SimpleView({
               ))}
             </div>
           )}
-          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800">
+          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold">
             <button
               onClick={() => onSelectWorker("veteran")}
               className={`rounded-md px-3 py-1 transition ${
                 worker === "veteran"
                   ? "bg-emerald-500 text-white"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               Experienced
@@ -158,8 +158,8 @@ export function SimpleView({
               onClick={() => onSelectWorker("newcomer")}
               className={`rounded-md px-3 py-1 transition ${
                 worker === "newcomer"
-                  ? "bg-heat-orange text-white"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  ? "bg-heat text-white"
+                  : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               New worker
@@ -169,21 +169,21 @@ export function SimpleView({
       </div>
 
       {/* Hour picker */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-card dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
         <button
           type="button"
           disabled={prevHour == null}
           onClick={() => prevHour != null && onSelectHour(prevHour)}
-          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-300 text-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-300 text-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"
           aria-label="Previous hour"
         >
           ‹
         </button>
         <div className="text-center">
-          <div className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          <div className="text-xs text-slate-400">
             Showing the hour
           </div>
-          <div className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+          <div className="font-display text-2xl font-bold tabular-nums text-slate-900">
             {currentRow.time}
           </div>
         </div>
@@ -191,7 +191,7 @@ export function SimpleView({
           type="button"
           disabled={nextHour == null}
           onClick={() => nextHour != null && onSelectHour(nextHour)}
-          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-300 text-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-300 text-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-30"
           aria-label="Next hour"
         >
           ›
@@ -200,13 +200,13 @@ export function SimpleView({
 
       {/* The big signal */}
       <div
-        className="rounded-3xl p-8 text-white shadow-card"
+        className="rounded-3xl p-8 text-white"
         style={{ backgroundColor: color }}
       >
-        <div className="text-xs font-semibold uppercase tracking-widest text-white/80">
+        <div className="text-xs font-semibold text-white/80">
           Right now the crew should
         </div>
-        <div className="mt-2 font-display text-5xl font-bold leading-none tracking-tight sm:text-6xl">
+        <div className="mt-2 font-display text-5xl font-bold leading-none sm:text-6xl">
           {SIGNAL_LABEL[advisory.signal]}
         </div>
         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-white/95">
@@ -215,18 +215,18 @@ export function SimpleView({
       </div>
 
       {/* Right now: ban vs HeatGuard */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
-        <div className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="text-sm font-semibold text-slate-500">
           Right now
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
-            <div className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="text-xs text-slate-400">
               The calendar ban would say
             </div>
             <div
               className={`mt-1 font-display text-xl font-bold ${
-                banned ? "text-heat-red" : "text-emerald-600 dark:text-emerald-400"
+                banned ? "text-alert" : "text-emerald-600"
               }`}
             >
               {banSays}
@@ -236,7 +236,7 @@ export function SimpleView({
             className="rounded-xl border px-4 py-3"
             style={{ borderColor: color, backgroundColor: `${color}14` }}
           >
-            <div className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            <div className="text-xs text-slate-400">
               HeatGuard says (operational)
             </div>
             <div
@@ -247,7 +247,7 @@ export function SimpleView({
             </div>
           </div>
         </div>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="mt-3 text-sm leading-relaxed text-slate-600">
           {banMissesDanger
             ? `The fixed calendar ban would let work continue — but the real conditions are dangerous, so HeatGuard calls a ${SIGNAL_SHORT[scientific.signal]}.`
             : legalConflict
@@ -257,45 +257,45 @@ export function SimpleView({
       </div>
 
       {/* Conditions */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex items-center justify-between gap-3">
-          <div className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <div className="text-sm font-semibold text-slate-500">
             Conditions
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-heat-orange" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-heat" />
             {wbgtSourceLabel(source)}
           </span>
         </div>
 
         <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-display text-4xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+          <span className="font-display text-4xl font-bold tabular-nums text-slate-900">
             {wbgt.toFixed(0)}°C
           </span>
-          <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+          <span className="text-sm font-semibold text-slate-500">
             heat index (WBGT)
           </span>
         </div>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+        <p className="mt-1 text-sm text-slate-600">
           What it means: {wbgtMeaning(wbgt)}. WBGT blends temperature, humidity,
           sun and wind, so it reflects real heat stress far better than air
           temperature alone.
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-slate-50 px-4 py-3 text-center dark:bg-slate-800">
-            <div className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          <div className="rounded-xl bg-slate-50 px-4 py-3 text-center">
+            <div className="text-xs text-slate-400">
               Air temperature
             </div>
-            <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+            <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-slate-800">
               {currentRow.tdb_c.toFixed(0)}°C
             </div>
           </div>
-          <div className="rounded-xl bg-slate-50 px-4 py-3 text-center dark:bg-slate-800">
-            <div className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          <div className="rounded-xl bg-slate-50 px-4 py-3 text-center">
+            <div className="text-xs text-slate-400">
               Humidity
             </div>
-            <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+            <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-slate-800">
               {Math.round(currentRow.rh_pct)}%
             </div>
           </div>
@@ -304,7 +304,7 @@ export function SimpleView({
 
       {/* Acclimatization note — only for a new worker */}
       {worker === "newcomer" && (
-        <div className="rounded-2xl border border-heat-orange/40 bg-orange-50 px-5 py-4 text-sm text-orange-900 dark:border-heat-orange/40 dark:bg-orange-950/40 dark:text-orange-200">
+        <div className="rounded-2xl border border-heat bg-orange-50 px-5 py-4 text-sm text-orange-900">
           <span className="font-semibold">New worker (day {newcomerDays}):</span>{" "}
           {advisory.cycle.capped_by_acclimatization
             ? "they aren't fully used to the heat yet, so HeatGuard keeps their work time shorter than usual until they build up over their first days on site."
@@ -312,7 +312,7 @@ export function SimpleView({
         </div>
       )}
 
-      <p className="pt-2 text-center text-xs text-slate-400 dark:text-slate-500">
+      <p className="pt-2 text-center text-xs text-slate-400">
         Simple view · one safety call per hour for {siteName}. Switch to Full for
         the analytics.
       </p>

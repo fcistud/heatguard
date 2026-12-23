@@ -109,9 +109,10 @@ export function WhatIfPanel({ siteKey }: Props) {
         <div className="flex flex-wrap items-center gap-3">
           <label className="text-xs font-medium text-slate-500">Intensity</label>
           <select
+            aria-label="Intensity"
             value={intensity}
             onChange={(e) => setIntensity(e.target.value as Intensity)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
           >
             {INTENSITIES.map((i) => (
               <option key={i} value={i}>
@@ -158,7 +159,7 @@ export function WhatIfPanel({ siteKey }: Props) {
           disabled={loading}
           className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
         >
-          {loading ? "Deciding…" : "Run the engine →"}
+          {loading ? "Deciding…" : "Run the engine"}
         </button>
         {error && (
           <p className="text-sm text-red-600">{error}</p>
@@ -195,7 +196,7 @@ export function WhatIfPanel({ siteKey }: Props) {
 
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
               <div className="rounded-lg bg-white px-3 py-2">
-                <div className="text-[11px] uppercase tracking-wide text-slate-400">
+                <div className="text-xs text-slate-400">
                   Work / Rest
                 </div>
                 <div className="font-semibold tabular-nums text-slate-800">
@@ -203,7 +204,7 @@ export function WhatIfPanel({ siteKey }: Props) {
                 </div>
               </div>
               <div className="rounded-lg bg-white px-3 py-2">
-                <div className="text-[11px] uppercase tracking-wide text-slate-400">
+                <div className="text-xs text-slate-400">
                   Hydration
                 </div>
                 <div className="font-semibold tabular-nums text-slate-800">
@@ -211,7 +212,7 @@ export function WhatIfPanel({ siteKey }: Props) {
                 </div>
               </div>
               <div className="rounded-lg bg-white px-3 py-2">
-                <div className="text-[11px] uppercase tracking-wide text-slate-400">
+                <div className="text-xs text-slate-400">
                   Table
                 </div>
                 <div className="font-semibold text-slate-800">
@@ -220,7 +221,7 @@ export function WhatIfPanel({ siteKey }: Props) {
                 </div>
               </div>
               <div className="rounded-lg bg-white px-3 py-2">
-                <div className="text-[11px] uppercase tracking-wide text-slate-400">
+                <div className="text-xs text-slate-400">
                   Calendar ban
                 </div>
                 <div

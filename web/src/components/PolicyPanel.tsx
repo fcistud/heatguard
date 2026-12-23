@@ -49,7 +49,7 @@ export function PolicyPanel() {
                 key={p}
                 type="button"
                 onClick={() => run(p)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50"
               >
                 {p}
               </button>
@@ -61,7 +61,7 @@ export function PolicyPanel() {
           onChange={(e) => setQuestion(e.target.value)}
           rows={3}
           placeholder="Ask about GCC midday bans, Qatar WBGT, or ILO WRS evidence…"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
         />
         <button
           type="button"
@@ -98,7 +98,7 @@ export function PolicyPanel() {
             </div>
             {result.sources.length > 0 && (
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <div className="text-xs font-semibold text-slate-500">
                   Sources
                 </div>
                 <ul className="mt-2 space-y-2">

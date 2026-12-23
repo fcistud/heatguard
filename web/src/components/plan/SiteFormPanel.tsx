@@ -5,7 +5,7 @@ import {
   CITIES, COUNTRIES, countryOf, defaultShift, formProblem, hasMiddayBan,
 } from "../../lib/question";
 import type { SiteForm } from "../../lib/question";
-import { BUTTON, CONTROL, Field, NumberInput, TimeSelect } from "../ui/Field";
+import { BUTTON, Check, CONTROL, Field, NumberInput, TimeSelect } from "../ui/Field";
 
 const INTENSITY: { value: Intensity; label: string }[] = [
   { value: "light", label: "Light" },
@@ -27,12 +27,27 @@ const ANY = halfHours(0, 1800);
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="border-t border-slate-200 pt-4 first:border-t-0 first:pt-0 dark:border-slate-800">
-      <legend className="float-left mb-3 w-full text-sm font-semibold text-slate-900 dark:text-slate-50">
-        {title}
-      </legend>
+    <fieldset className="border-t border-rule py-5 first:border-t-0 first:pt-0 last:pb-0">
+      <legend className="float-left mb-3 w-full font-semibold">{title}</legend>
       <div className="clear-both space-y-3">{children}</div>
     </fieldset>
+  );
+}
+
+const Pair = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
+
+/** A choice inside a task: plain text with an arrow, so that the task names stay readable. */
+function Quiet<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+  return (
+    <select className="quiet" aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -74,9 +89,9 @@ export function SiteFormPanel({ form, onChange }: Props) {
   };
 
   return (
-    <form className="space-y-5" onSubmit={(e) => e.preventDefault()} aria-label="Your site">
+    <form onSubmit={(e) => e.preventDefault()} aria-label="Your site">
       <Section title="Site">
-        <Field label="Where">
+        <Field label="Place">
           <select
             className={CONTROL}
             value={form.key}
@@ -87,12 +102,12 @@ export function SiteFormPanel({ form, onChange }: Props) {
                 {c.name}
               </option>
             ))}
-            <option value="">Another place…</option>
+            <option value="">Another place</option>
           </select>
         </Field>
         {!form.key && (
           <>
-            <Field label="Country" hint="Decides which heat rules apply.">
+            <Field label="Country, for its heat rules">
               <select
                 className={CONTROL}
                 value={form.country}
@@ -105,7 +120,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
                 ))}
               </select>
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <Pair>
               <Field label="Latitude">
                 <input
                   className={CONTROL}
@@ -124,105 +139,82 @@ export function SiteFormPanel({ form, onChange }: Props) {
                   onChange={(e) => set({ lon: e.target.value })}
                 />
               </Field>
-            </div>
+            </Pair>
             <button type="button" className={BUTTON} onClick={locate}>
               Use my location
             </button>
             {locating && (
-              <p role="status" className="text-xs text-slate-500 dark:text-slate-400">
+              <p role="status" className="text-xs text-mid">
                 {locating}
               </p>
             )}
           </>
         )}
-        <Field label="Site name (printed on the card)">
+        <Field label="Site name, for the notice">
           <input
             className={CONTROL}
             maxLength={60}
-            placeholder="Tower 4, block B"
+            placeholder="Tower 4"
             value={form.name}
             onChange={(e) => set({ name: e.target.value })}
           />
         </Field>
       </Section>
 
-      <Section title={hasMiddayBan(country) ? "Your usual summer shift" : "Your usual shift"}>
-        <div className="grid grid-cols-2 gap-3">
+      <Section title={hasMiddayBan(country) ? "Usual summer shift" : "Usual shift"}>
+        <Pair>
           <Field label="Start">
             <TimeSelect value={form.start} options={STARTS} onChange={(start) => set({ start })} />
           </Field>
           <Field label="Finish">
             <TimeSelect value={form.end} options={ENDS} onChange={(end) => set({ end })} />
           </Field>
-        </div>
-        <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-heat-orange"
-            checked={form.hasBreak}
-            onChange={(e) => set({ hasBreak: e.target.checked })}
-          />
+        </Pair>
+        <Check checked={form.hasBreak} onChange={(hasBreak) => set({ hasBreak })}>
           Midday break
-        </label>
+        </Check>
         {form.hasBreak && (
-          <div className="grid grid-cols-2 gap-3">
+          <Pair>
             <Field label="Break starts">
-              <TimeSelect
-                value={form.breakStart}
-                options={ANY}
-                onChange={(breakStart) => set({ breakStart })}
-              />
+              <TimeSelect value={form.breakStart} options={ANY} onChange={(breakStart) => set({ breakStart })} />
             </Field>
             <Field label="Break ends">
-              <TimeSelect
-                value={form.breakEnd}
-                options={ANY}
-                onChange={(breakEnd) => set({ breakEnd })}
-              />
+              <TimeSelect value={form.breakEnd} options={ANY} onChange={(breakEnd) => set({ breakEnd })} />
             </Field>
-          </div>
+          </Pair>
         )}
       </Section>
 
-      <Section title="How far it could move">
-        <div className="grid grid-cols-2 gap-3">
+      <Section title="How far it can move">
+        <Pair>
           <Field label="Earliest start">
-            <TimeSelect
-              value={form.earliest}
-              options={STARTS}
-              onChange={(earliest) => set({ earliest })}
-            />
+            <TimeSelect value={form.earliest} options={STARTS} onChange={(earliest) => set({ earliest })} />
           </Field>
           <Field label="Latest finish">
             <TimeSelect value={form.latest} options={ENDS} onChange={(latest) => set({ latest })} />
           </Field>
-        </div>
-        <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4 accent-heat-orange"
-            checked={form.splitOk}
-            onChange={(e) => set({ splitOk: e.target.checked })}
-          />
-          The day can be split by a break longer than today's
-        </label>
+        </Pair>
+        <Check checked={form.splitOk} onChange={(splitOk) => set({ splitOk })}>
+          The break can be longer than today's
+        </Check>
         {country === "SG" && (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Within 150 m of homes or a hospital, building noise limits are stricter outside 07:00 to
-            19:00. Check them before you widen these hours.
+          <p className="text-xs text-mid">
+            Within 150 m of homes or a hospital, building noise limits are stricter outside 07:00 to 19:00. Check them
+            before you widen these hours.
           </p>
         )}
       </Section>
 
-      <Section title="The work, per person per day">
-        <ul className="space-y-3">
+      <Section title="Work, per person per day">
+        <div className="flex justify-between text-xs text-mid" aria-hidden="true">
+          <span>Task</span>
+          <span className="w-14">Hours</span>
+        </div>
+        <ul className="!mt-1 space-y-3">
           {form.tasks.map((t, i) => (
-            <li
-              key={i}
-              className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"
-            >
-              <div className="flex items-end gap-2">
-                <Field label={`Task ${i + 1}`} className="min-w-0 flex-1">
+            <li key={i}>
+              <div className="flex gap-2">
+                <Field label={`Task ${i + 1}`} hideLabel className="min-w-0 flex-1">
                   <input
                     className={CONTROL}
                     maxLength={40}
@@ -230,7 +222,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
                     onChange={(e) => setTask(i, { name: e.target.value })}
                   />
                 </Field>
-                <Field label="Hours" className="w-20">
+                <Field label={`Hours, task ${i + 1}`} hideLabel className="w-14">
                   <NumberInput
                     value={t.hours}
                     min={0.5}
@@ -240,49 +232,29 @@ export function SiteFormPanel({ form, onChange }: Props) {
                   />
                 </Field>
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <Field label="Effort">
-                  <select
-                    className={CONTROL}
-                    value={t.intensity}
-                    onChange={(e) => setTask(i, { intensity: e.target.value as Intensity })}
-                  >
-                    {INTENSITY.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Where">
-                  <select
-                    className={CONTROL}
-                    value={t.place}
-                    onChange={(e) => setTask(i, { place: e.target.value as Place })}
-                  >
-                    {PLACES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+              <div className="mt-1 flex flex-wrap items-center gap-x-4">
+                <Quiet
+                  label={`Effort, task ${i + 1}`}
+                  value={t.intensity}
+                  options={INTENSITY}
+                  onChange={(intensity) => setTask(i, { intensity })}
+                />
+                <Quiet
+                  label={`Where, task ${i + 1}`}
+                  value={t.place}
+                  options={PLACES}
+                  onChange={(place) => setTask(i, { place })}
+                />
               </div>
               {form.tasks.length > 1 && (
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-heat-orange"
-                      checked={t.critical}
-                      onChange={(e) => setTask(i, { critical: e.target.checked })}
-                    />
+                <div className="mt-0.5 flex items-center justify-between text-sm text-mid">
+                  <Check checked={t.critical} onChange={(critical) => setTask(i, { critical })}>
                     Put this first
-                  </label>
+                  </Check>
                   <button
                     type="button"
                     aria-label={`Remove ${t.name || `task ${i + 1}`}`}
-                    className="text-xs font-medium text-slate-500 underline hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+                    className="link hover:text-ink"
                     onClick={() => set({ tasks: form.tasks.filter((_, j) => j !== i) })}
                   >
                     Remove
@@ -314,22 +286,16 @@ export function SiteFormPanel({ form, onChange }: Props) {
             Add a task
           </button>
         )}
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Light: inspecting, driving. Moderate: blockwork, plastering. Heavy: rebar, digging. Very
-          heavy: breaking concrete by hand. Put a task first if the programme waits for it: it then
-          gets the best hours.
+        <p className="text-xs text-mid">
+          Light: inspecting, driving. Moderate: blockwork, plastering. Heavy: rebar, digging. Very heavy: breaking
+          concrete by hand. A task you put first gets the coolest hours.
         </p>
       </Section>
 
       <Section title="Crew">
-        <div className="grid grid-cols-2 gap-3">
+        <Pair>
           <Field label="People">
-            <NumberInput
-              value={form.crewSize}
-              min={1}
-              max={100000}
-              onChange={(crewSize) => set({ crewSize })}
-            />
+            <NumberInput value={form.crewSize} min={1} max={100000} onChange={(crewSize) => set({ crewSize })} />
           </Field>
           <Field label="New to the heat">
             <NumberInput
@@ -339,7 +305,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
               onChange={(newArrivals) => set({ newArrivals })}
             />
           </Field>
-        </div>
+        </Pair>
         {form.newArrivals > 0 && (
           <Field
             label="Their first day in the heat"
@@ -360,8 +326,8 @@ export function SiteFormPanel({ form, onChange }: Props) {
         )}
       </Section>
 
-      <Section title="Optional">
-        <Field label="Site emergency number (printed on the card)">
+      <Section title="On site">
+        <Field label="Emergency number, for the notice">
           <input
             className={CONTROL}
             maxLength={40}
@@ -371,8 +337,8 @@ export function SiteFormPanel({ form, onChange }: Props) {
           />
         </Field>
         <Field
-          label="Site heat meter, difference in °C"
-          hint="How far your WBGT meter reads above our figure, averaged over three days. Use a minus if it reads below. Leave it at 0 if the difference is under 1 °C."
+          label="Heat meter, difference in °C"
+          hint="How far your WBGT meter reads above our forecast, averaged over three days. Use a minus if it reads below, and 0 if the difference is under 1 °C."
         >
           <NumberInput
             value={form.meterOffset}
@@ -385,10 +351,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
       </Section>
 
       {problem && (
-        <p
-          role="alert"
-          className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-heat-orange/40 dark:bg-orange-950/40 dark:text-amber-100"
-        >
+        <p role="alert" className="mt-5 border border-alert px-3 py-2 text-sm">
           {problem}
         </p>
       )}

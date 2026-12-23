@@ -77,33 +77,29 @@ export function SignalTile({ advisory, time, workerLabel }: SignalTileProps) {
 
   return (
     <div
-      className="relative overflow-hidden rounded-2xl p-6 text-white shadow-card transition-colors duration-200"
+      className="relative overflow-hidden rounded-2xl p-6 text-white transition-colors duration-200"
       style={{ backgroundColor: color }}
     >
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-white/80">
+        <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
           <span>Live signal · {workerLabel} · {time}</span>
           {playing && (
             <span className="flex items-center gap-1 rounded-full bg-white/25 px-2 py-0.5 tabular-nums">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              <span className="h-1.5 w-1.5 rounded-full bg-white" />
               {clock}
             </span>
           )}
         </div>
         <button
           onClick={toggle}
-          className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold text-white backdrop-blur transition hover:bg-white/30"
+          className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/30"
         >
-          {playing ? "❚❚ pause" : "▶ simulate the hour"}
+          {playing ? "Pause" : "Play the hour"}
         </button>
       </div>
 
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <div
-          className={`text-5xl font-extrabold leading-none tracking-tight transition-transform duration-150 ${
-            liveSignal === "DRINK_NOW" && playing ? "scale-105 animate-pulse" : ""
-          }`}
-        >
+        <div className="text-5xl font-extrabold leading-none">
           {SIGNAL_LABEL[liveSignal]}
         </div>
         {advisory.elevated_risk && (
@@ -121,19 +117,19 @@ export function SignalTile({ advisory, time, workerLabel }: SignalTileProps) {
 
       <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
         <div className="rounded-xl bg-white/15 px-3 py-2">
-          <div className="text-[11px] uppercase tracking-wide text-white/70">Work / Rest</div>
+          <div className="text-xs text-white/70">Work / Rest</div>
           <div className="mt-0.5 font-semibold tabular-nums">
             {cyc.work_min_per_hour} min · {cyc.rest_min_per_hour} min
           </div>
         </div>
         <div className="rounded-xl bg-white/15 px-3 py-2">
-          <div className="text-[11px] uppercase tracking-wide text-white/70">Hydration</div>
+          <div className="text-xs text-white/70">Hydration</div>
           <div className="mt-0.5 font-semibold tabular-nums">
             {hyd.cups_250ml_per_h.toFixed(1)} cups / h
           </div>
         </div>
         <div className="rounded-xl bg-white/15 px-3 py-2">
-          <div className="text-[11px] uppercase tracking-wide text-white/70">Max continuous</div>
+          <div className="text-xs text-white/70">Max continuous</div>
           <div className="mt-0.5 font-semibold tabular-nums">
             {Math.round(hyd.max_exposure_min)} min
           </div>
@@ -155,14 +151,14 @@ export function SignalTile({ advisory, time, workerLabel }: SignalTileProps) {
           ))}
           {playing && (
             <div
-              className="absolute top-0 h-full w-[2px] bg-white shadow-[0_0_4px_rgba(255,255,255,0.9)]"
+              className="absolute top-0 h-full w-[2px] bg-white"
               style={{ left: `${(minute / 59) * 100}%` }}
             />
           )}
         </div>
-        <div className="mt-1 flex justify-between text-[10px] text-white/70">
+        <div className="mt-1 flex justify-between text-xs text-white/70">
           <span>:00</span>
-          <span>{playing ? `now ${clock}` : "intra-hour broadcast — press ▶"}</span>
+          <span>{playing ? `now ${clock}` : "The hour, minute by minute"}</span>
           <span>:59</span>
         </div>
       </div>

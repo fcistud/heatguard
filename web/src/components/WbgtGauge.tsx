@@ -110,7 +110,7 @@ export function WbgtGauge({ wbgt, riskScore, airTemp, rh, source }: WbgtGaugePro
 
       <div className="mt-3 grid w-full grid-cols-2 gap-2 text-center">
         <div className="rounded-lg bg-slate-50 px-2 py-2">
-          <div className="text-[11px] uppercase tracking-wide text-slate-400">
+          <div className="text-xs text-slate-400">
             Air temp
           </div>
           <div className="font-semibold tabular-nums text-slate-800">
@@ -118,7 +118,7 @@ export function WbgtGauge({ wbgt, riskScore, airTemp, rh, source }: WbgtGaugePro
           </div>
         </div>
         <div className="rounded-lg bg-slate-50 px-2 py-2">
-          <div className="text-[11px] uppercase tracking-wide text-slate-400">
+          <div className="text-xs text-slate-400">
             Humidity
           </div>
           <div className="font-semibold tabular-nums text-slate-800">
@@ -127,7 +127,7 @@ export function WbgtGauge({ wbgt, riskScore, airTemp, rh, source }: WbgtGaugePro
         </div>
       </div>
 
-      <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600">
+      <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600">
         <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
         {wbgtSourceLabel(source)}
       </div>

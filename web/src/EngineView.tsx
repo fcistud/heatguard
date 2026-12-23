@@ -41,20 +41,11 @@ const INTENSITY_OPTIONS: { value: Intensity; label: string }[] = [
 
 function ApiDownBanner({ message }: { message: string }) {
   return (
-    <div className="mx-auto mt-24 max-w-xl rounded-2xl border border-red-200 bg-white p-8 text-center shadow-card dark:border-heat-red/40 dark:bg-slate-900">
-      <div className="text-4xl">🌡️</div>
-      <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-slate-50">
-        Can't reach the HeatGuard API
-      </h2>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{message}</p>
-      <div className="mt-4 rounded-lg bg-slate-900 px-4 py-3 text-left font-mono text-xs text-slate-100">
-        # from the repo root
-        <br />
-        scripts/run_demo.sh
-      </div>
-      <p className="mt-3 text-xs text-slate-400">
-        The dashboard reads <code>VITE_API_BASE</code> (default{" "}
-        <code>http://localhost:8000</code>).
+    <div className="mx-auto mt-10 max-w-xl border border-alert p-5">
+      <h2 className="text-lg">Can't reach the HeatGuard API</h2>
+      <p className="mt-1">{message}</p>
+      <p className="mt-3 text-sm text-mid">
+        Start it with <code>scripts/run_demo.sh</code>. The planner looks for it at <code>VITE_API_BASE</code>.
       </p>
     </div>
   );
@@ -432,10 +423,10 @@ export default function EngineView() {
         ) : (
           <>
             {/* 1. Headline banner */}
-            <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-5 shadow-card dark:border-heat-orange/30 dark:from-slate-900 dark:to-orange-950/40">
+            <div className="rounded-2xl border border-amber-200 p-5">
               {timelineStale && (
                 <p
-                  className="mb-3 rounded-md border border-amber-300 bg-amber-100/80 px-3 py-2 text-xs font-medium text-amber-900 dark:border-heat-orange/40 dark:bg-orange-950/50 dark:text-amber-100"
+                  className="mb-3 rounded-md border border-amber-300 bg-amber-100/80 px-3 py-2 text-xs font-medium text-amber-900"
                   role="status"
                 >
                   {timelineStaleAgeSec == null
@@ -445,21 +436,21 @@ export default function EngineView() {
               )}
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h1 className="font-display text-xl font-bold text-slate-900 dark:text-slate-50">
+                  <h1 className="font-display text-xl font-bold text-slate-900">
                     {demo.headline}
                   </h1>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  <p className="mt-1 text-sm text-slate-600">
                     {demo.ban.description}
                   </p>
                 </div>
-                <div className="rounded-xl border border-amber-300 bg-white px-4 py-2 text-center dark:border-heat-orange/40 dark:bg-slate-900">
-                  <div className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                <div className="rounded-xl border border-amber-300 bg-white px-4 py-2 text-center">
+                  <div className="text-xs text-slate-400">
                     Season peak
                   </div>
-                  <div className="font-display text-2xl font-bold tabular-nums text-heat-red">
+                  <div className="font-display text-2xl font-bold tabular-nums text-alert">
                     {demo.peak.tdb_c.toFixed(1)}°C
                   </div>
-                  <div className="text-[11px] text-slate-400 dark:text-slate-500">
+                  <div className="text-xs text-slate-400">
                     {demo.peak.when}
                   </div>
                 </div>
@@ -473,21 +464,21 @@ export default function EngineView() {
             >
               <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">1 · Conditions → WBGT</div>
-                  <p className="mt-1 text-slate-500 dark:text-slate-400">
-                    WBGT is the heat-stress index — it blends temperature, humidity, sun and wind,
-                    so it tells you far more than air temperature alone. Higher = more dangerous.
+                  <div className="font-semibold text-slate-800">Conditions and WBGT</div>
+                  <p className="mt-1 text-slate-500">
+                    WBGT is the heat-stress index. It takes in temperature, humidity, sun and wind, which air
+                    temperature alone does not.
                   </p>
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">2 · One signal for the crew</div>
-                  <p className="mt-1 text-slate-500 dark:text-slate-400">Each hour, a single instruction is broadcast:</p>
+                  <div className="font-semibold text-slate-800">One signal for the crew</div>
+                  <p className="mt-1 text-slate-500">Each hour, a single instruction is broadcast:</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {([["WORK", "#16a34a"], ["REST", "#f59e0b"], ["DRINK", "#0ea5e9"], ["STOP", "#dc2626"]] as const).map(
                       ([label, color]) => (
                         <span
                           key={label}
-                          className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                          className="rounded px-1.5 py-0.5 text-xs font-semibold text-white"
                           style={{ backgroundColor: color }}
                         >
                           {label}
@@ -497,19 +488,19 @@ export default function EngineView() {
                   </div>
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">3 · Calendar ban vs HeatGuard</div>
-                  <p className="mt-1 text-slate-500 dark:text-slate-400">
+                  <div className="font-semibold text-slate-800">Calendar ban and HeatGuard</div>
+                  <p className="mt-1 text-slate-500">
                     Comparison view only: the timeline contrasts the fixed midday ban with HeatGuard's
-                    <span className="font-medium text-slate-600 dark:text-slate-300"> operational instruction</span>{" "}
+                    <span className="font-medium text-slate-600"> operational instruction</span>{" "}
                     hour by hour. The law always comes first. A{" "}
-                    <span className="font-semibold text-heat-red">!</span> marks an hour outside the ban
+                    <span className="font-semibold text-alert">!</span> marks an hour outside the ban
                     when a veteran or a new worker should rest or stop. Scientific assessment, when shown,
                     is analysis only — not an instruction.
                   </p>
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">4 · Why the shift moves</div>
-                  <p className="mt-1 text-slate-500 dark:text-slate-400">
+                  <div className="font-semibold text-slate-800">Why the shift moves</div>
+                  <p className="mt-1 text-slate-500">
                     Stopping work whenever it is too hot protects people and costs most of the working
                     day. The season panel shows how much. The shift plan tab moves the work to cooler
                     hours instead.
@@ -609,24 +600,24 @@ export default function EngineView() {
                           <span className="font-semibold tabular-nums text-slate-700">
                             {estimatedWbgt?.toFixed(1)}°C
                           </span>{" "}
-                          → meter{" "}
+                          against meter{" "}
                           <span className="font-semibold tabular-nums text-slate-900">
                             {(measuredWbgt ?? estimatedWbgt ?? 0).toFixed(1)}°C
                           </span>
                         </p>
                         {signalChanged && (
                           <p className="mt-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800">
-                            ⚠ Signal changed on the meter reading:{" "}
+                            The signal changes on the meter reading, from{" "}
                             <span className="font-semibold">
                               {SIGNAL_SHORT[estimatedAdvisory!.signal]}
                             </span>{" "}
-                            →{" "}
+                            to{" "}
                             <span className="font-semibold">
                               {SIGNAL_SHORT[hourResult!.advisory.signal]}
                             </span>
                           </p>
                         )}
-                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
                           Drop in a ~$300 on-site WBGT meter and the same engine
                           runs on the measured value instead of the estimate.
                         </p>
@@ -652,7 +643,7 @@ export default function EngineView() {
                       onChange={(e) =>
                         setIntensity(e.target.value as Intensity)
                       }
-                      className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                      className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400"
                     >
                       {INTENSITY_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -785,7 +776,7 @@ export default function EngineView() {
               <DatasetsPanel />
             </Card>
 
-            <footer className="pt-2 text-center text-xs text-slate-400 dark:text-slate-500">
+            <footer className="pt-2 text-center text-xs text-slate-400">
               HeatGuard · WBGT-driven work-rest-hydration scheduler · demo data for{" "}
               {demo.site.name}, {demo.site.country}
             </footer>

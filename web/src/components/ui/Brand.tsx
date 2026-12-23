@@ -1,58 +1,21 @@
-/**
- * HeatGuard brand mark — kept identical to the landing page:
- *  - a ~34px rounded square with a radial orange→red gradient + orange glow,
- *    centered 🌡️ emoji,
- *  - the wordmark "HeatGuard" in the display font, with "Guard" in heat-orange.
- */
-
-interface BrandProps {
-  /** Optional one-line subtitle under the wordmark (TopBar uses it). */
-  subtitle?: string;
-}
-
-export function Logo({ className = "" }: { className?: string }) {
+/** An H: the two halves of the working day, with the hot hours between them. */
+export function Mark({ size = 22 }: { size?: number }) {
   return (
-    <div
-      className={`grid place-items-center text-[1.05rem] leading-none ${className}`}
-      style={{
-        width: 34,
-        height: 34,
-        borderRadius: 9,
-        background:
-          "radial-gradient(circle at 32% 28%, #ffd27a, #ff7a18 45%, #dc2626 92%)",
-        boxShadow: "0 0 22px -2px #ff5a1f",
-      }}
-      aria-hidden="true"
-    >
-      <span role="img" aria-label="thermometer">
-        🌡️
-      </span>
-    </div>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b" />
+      <path d="M8 9.5h8v5H8z" fill="#ce4425" />
+    </svg>
   );
 }
 
-export function Wordmark({ className = "" }: { className?: string }) {
+export function Brand() {
   return (
-    <span
-      className={`font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 ${className}`}
+    <a
+      href={`${import.meta.env.BASE_URL}../`}
+      className="flex items-center gap-2.5 text-[18px] font-bold no-underline"
     >
-      Heat<span className="text-heat-orange">Guard</span>
-    </span>
-  );
-}
-
-export function Brand({ subtitle }: BrandProps) {
-  return (
-    <div className="flex items-center gap-3">
-      <Logo />
-      <div>
-        <Wordmark />
-        {subtitle && (
-          <div className="-mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-            {subtitle}
-          </div>
-        )}
-      </div>
-    </div>
+      <Mark />
+      HeatGuard
+    </a>
   );
 }

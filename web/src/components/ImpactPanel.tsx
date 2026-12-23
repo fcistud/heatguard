@@ -1,6 +1,6 @@
 import type { ImpactReport } from "../types";
 import { ANALYTIC_METRIC_HINT } from "../lib/advisoryLane";
-import { Ladder } from "./ui/Ladder";
+import { Compare } from "./ui/Compare";
 import { Stat } from "./ui/Stat";
 
 /** What the engine measured over one summer. No money and no health outcomes: see docs/ROI_AND_CLAIMS.md. */
@@ -28,15 +28,16 @@ export function ImpactPanel({ impact }: { impact: ImpactReport }) {
         />
       </div>
       <div className="max-w-2xl">
-        <Ladder
+        <Compare
+          caption="Work hours per person over the summer"
+          write={(h) => `${h.toLocaleString("en-GB")} h`}
           whole={ban}
-          unit="h"
-          rungs={[
-            { label: "Work each person can do if only the ban stops it", value: ban },
-            { label: "Work left if every hour past limits stops too", value: signals, accent: true },
+          options={[
+            { key: "ban", label: "Work each person can do if only the ban stops it", value: ban },
+            { key: "signals", label: "Work left if every hour past limits stops too", value: signals, plan: true },
           ]}
         />
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+        <p className="mt-3 text-sm text-slate-600">
           Stopping for the heat at today&apos;s times gives up {(ban - signals).toLocaleString("en-GB")} hours
           per person over the summer. The shift plan tab moves the work to cooler hours instead.
         </p>

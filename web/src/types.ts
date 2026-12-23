@@ -429,8 +429,27 @@ export interface PlanDay {
   };
   reclaimable_h: number;
   strip: StripSlot[];
-  /** Ready-to-send text by language code. */
-  cards: Record<string, string>;
+  /** By language code. */
+  notices: Record<string, CrewNotice>;
+}
+
+/** One day's plan for the crew, in one language. Times come ready to print. */
+export interface CrewNotice {
+  title: string;
+  site: string;
+  date: string;
+  work: string;
+  times: string[];
+  /** In place of the times when nobody should be out. */
+  too_hot: string | null;
+  ban: string | null;
+  rows: { times: string; task: string | null; how: string; work_min: number }[];
+  water: string | null;
+  new_workers: string | null;
+  signs: string;
+  emergency: string;
+  /** All of it as plain text, to copy or send. */
+  text: string;
 }
 
 export type LeverId = "start_earlier" | "split_shift" | "night_work" | "shade_tasks";
@@ -503,7 +522,12 @@ export interface SiteCheckResponse {
     intensity: Intensity;
     place: Place;
     rows: { month: string; work_min: number[] }[];
+    /** Hours of an average day whose limits leave no time for this task, and how many of them the law stops. */
+    no_work_h: number;
+    no_work_banned_h: number;
   };
+  /** WBGT in the sun for every hour of the season. Null where there was no weather. */
+  field: { date: string; wbgt_c: (number | null)[] }[];
   hot_days: {
     date: string;
     peak_wbgt_c: number;

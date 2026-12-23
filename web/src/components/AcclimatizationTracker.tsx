@@ -87,13 +87,13 @@ export function AcclimatizationTracker({
                 />
               </div>
               <div
-                className={`text-[11px] font-semibold tabular-nums ${
+                className={`text-xs font-semibold tabular-nums ${
                   active ? "text-indigo-700" : "text-slate-600"
                 }`}
               >
                 {r.pct}%
               </div>
-              <div className="text-[10px] text-slate-400">
+              <div className="text-xs text-slate-400">
                 Day {r.day}
                 {r.day === 4 ? "+" : ""}
               </div>

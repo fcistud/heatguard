@@ -1,32 +1,34 @@
 import type { ReactNode } from "react";
 
-export const CONTROL =
-  "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800 shadow-sm " +
-  "focus:border-heat-orange focus:outline-none focus:ring-1 focus:ring-heat-orange " +
-  "dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
-
-export const BUTTON =
-  "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition " +
-  "hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-heat-orange " +
-  "disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700";
+export const CONTROL = "control";
+export const BUTTON = "btn";
 
 interface FieldProps {
   label: string;
+  /** Read out, but not shown: the column above already says it. */
+  hideLabel?: boolean;
   hint?: ReactNode;
   children: ReactNode;
   className?: string;
 }
 
-export function Field({ label, hint, children, className = "" }: FieldProps) {
+export function Field({ label, hideLabel, hint, children, className = "" }: FieldProps) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-        {label}
-      </span>
+      <span className={hideLabel ? "sr-only" : "mb-1 block text-xs text-mid"}>{label}</span>
       {children}
-      {hint && (
-        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{hint}</span>
-      )}
+      {hint && <span className="mt-1 block text-xs text-mid">{hint}</span>}
+    </label>
+  );
+}
+
+export function Check({ checked, onChange, children }: {
+  checked: boolean; onChange: (checked: boolean) => void; children: ReactNode;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 text-sm">
+      <input type="checkbox" className="tick" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {children}
     </label>
   );
 }
@@ -41,7 +43,7 @@ interface TimeSelectProps {
 export function TimeSelect({ value, onChange, options, disabled }: TimeSelectProps) {
   return (
     <select
-      className={CONTROL}
+      className={`${CONTROL} tabular-nums`}
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(Number(e.target.value))}
@@ -68,7 +70,7 @@ export function NumberInput({ value, onChange, min, max, step = 1 }: NumberInput
   return (
     <input
       type="number"
-      className={CONTROL}
+      className={`${CONTROL} tabular-nums`}
       defaultValue={value}
       key={value}
       min={min}
@@ -97,22 +99,14 @@ interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800"
-    >
+    <div role="group" aria-label={label} className="flex border border-ink text-sm font-semibold">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1 transition ${
-            value === o.value
-              ? "bg-slate-900 text-white dark:bg-slate-200 dark:text-slate-900"
-              : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-          }`}
+          className={`h-[34px] whitespace-nowrap px-3 ${value === o.value ? "bg-ink text-white" : "hover:bg-wash"}`}
         >
           {o.label}
         </button>

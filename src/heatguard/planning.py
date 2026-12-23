@@ -363,8 +363,8 @@ def _day_payload(
         },
         "reclaimable_h": _hours(plan.reclaimable_h),
         "strip": _strip(grid, plan.day, request) if plan.status != "no_data" else [],
-        "cards": {
-            lang["code"]: crew_card.render(
+        "notices": {
+            lang["code"]: crew_card.notice(
                 plan, site_name=site_name, country=country, language=lang["code"], contact=contact,
             )
             for lang in crew_card.languages()
@@ -520,8 +520,14 @@ def _site_check(q: ShiftQuestion, site: Site, feed: WeatherFeed) -> dict:
             "task": c.main_task.name,
             "intensity": c.main_task.category.value,
             "place": c.main_task.exposure.value,
+            "no_work_h": _hours(c.no_work_h),
+            "no_work_banned_h": _hours(c.no_work_banned_h),
             "rows": [{"month": month, "work_min": list(minutes)} for month, minutes in c.heatmap],
         },
+        "field": [
+            {"date": day.isoformat(), "wbgt_c": [None if x is None else round(x, 1) for x in hours]}
+            for day, hours in c.field
+        ],
         "hot_days": [
             {
                 "date": d.day.isoformat(), "peak_wbgt_c": round(d.peak_wbgt_c, 1),

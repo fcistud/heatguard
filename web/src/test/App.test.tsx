@@ -23,7 +23,7 @@ describe("App", () => {
 
   it("opens on the shift plan", async () => {
     render(<App />);
-    expect(await screen.findByText("Card for the crew")).toBeInTheDocument();
+    expect(await screen.findByText("Notice for the crew")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Shift plan" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -39,9 +39,9 @@ describe("App", () => {
 
   it("keeps the site when the view changes", async () => {
     render(<App />);
-    await screen.findByText("Card for the crew");
+    await screen.findByText("Notice for the crew");
     await userEvent.type(screen.getByLabelText(/Site name/), "Yard 9");
-    await userEvent.click(screen.getByRole("button", { name: "Last summer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Season report" }));
     await waitFor(() => expect(vi.mocked(api.siteCheck).mock.lastCall?.[0].site).toEqual({ key: "dubai", name: "Yard 9" }));
   });
 });

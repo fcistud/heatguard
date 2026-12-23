@@ -1,134 +1,73 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import type { PlanDay, PlanResponse } from "../../types";
 import { api, ApiError } from "../../api";
 import type { SiteForm } from "../../lib/question";
-import { breaksTooLittle, formProblem, planQuestion } from "../../lib/question";
-import {
-  STATUS_TEXT, applyLever, averages, cycle, firstOpenDay, headline, leverText, squeezed, stretches,
-} from "../../lib/plan";
-import { dayLabel, hhmm, hours, span, spans } from "../../lib/time";
+import { breaksTooLittle, CITIES, formProblem, planQuestion, usualBlocks } from "../../lib/question";
+import { applyLever, averages, firstOpenDay, headline, leverText, sameBlocks, squeezed } from "../../lib/plan";
+import { dayLabel, dayRange, hhmm, hours, longDay, perDay, spans } from "../../lib/time";
 import { useAnswer } from "../../lib/useAnswer";
+import { Compare } from "../ui/Compare";
+import type { Option } from "../ui/Compare";
 import { BUTTON, Segmented } from "../ui/Field";
-import { Ladder } from "../ui/Ladder";
 import { Notice } from "../ui/Notice";
 import { Table } from "../ui/Table";
 import { WeatherNote } from "../ui/WeatherNote";
-import { CrewCard } from "./CrewCard";
+import { CrewNotice } from "./CrewNotice";
 import { DayChart } from "./DayChart";
-import { MeterChecks } from "./MeterChecks";
+import { Programme } from "./Programme";
+import { MeterGuide, ShiftSheet } from "./ShiftSheet";
 
 type When = "forecast" | "replay";
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <h2 className="mb-3 text-base font-semibold text-slate-900 dark:text-slate-50">{title}</h2>
+    <section className="mt-12">
+      <h2 className="mb-4 text-2xl">{title}</h2>
       {children}
     </section>
   );
 }
 
-/** What the plan is worth, split into the free part and the part that moves the shift. */
-function Gain({ plan }: { plan: PlanResponse }) {
-  const a = averages(plan.days);
-  return (
-    <>
-      <Ladder
-        whole={a.scheduled}
-        unit="h"
-        rungs={[
-          { label: "Your shift as it is", value: a.usual },
-          { label: "Same hours, heavy work in the cooler part", value: a.reordered },
-          { label: "This plan", value: a.plan, accent: true },
-        ]}
-      />
-      <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-        Hours of work inside heat limits, per person per day, out of {hours(a.scheduled)} scheduled.
-        {a.over > 0 &&
-          ` If nobody took the rests, ${hours(a.over)} of today's shift would be past those limits.`}
-      </p>
-      {a.banned > 0 && (
-        <p className="mt-2 text-sm font-medium text-slate-900 dark:text-slate-50">
-          The law stops outdoor work for {hours(a.banned)} a day of your usual shift. The plan uses
-          other hours.
-        </p>
-      )}
-    </>
-  );
-}
-
-function Levers({
+/** Each choice a site has, and the hours it leaves inside limits. */
+function Choices({
   plan, form, onApply,
 }: { plan: PlanResponse; form: SiteForm; onApply: (form: SiteForm) => void }) {
-  if (!plan.levers.length) return null;
+  const a = averages(plan.days);
+  const usual = usualBlocks(form);
+  const moved = plan.pattern.length > 0 && !sameBlocks(plan.pattern, usual);
+  const options: Option[] = [
+    { key: "usual", label: `Usual shift, ${spans(usual)}`, value: a.usual },
+    { key: "reordered", label: "Usual shift, heavy work in its coolest hours", value: a.reordered },
+    { key: "plan", label: `This plan${moved ? `, ${spans(plan.pattern)}` : ""}`, value: a.plan, plan: true },
+    ...plan.levers.map((l) => ({
+      key: l.id,
+      label: `This plan with ${leverText(l.id, l.limits)}`,
+      value: Math.round((a.plan + l.gain_h) * 10) / 10,
+      action: (
+        <button type="button" className={BUTTON} onClick={() => onApply(applyLever(form, l.id, l.limits))}>
+          Try it
+        </button>
+      ),
+    })),
+  ];
   return (
-    <Panel title="What would add more hours">
-      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-        {plan.levers.map((l) => (
-          <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 first:pt-0 last:pb-0">
-            <span className="min-w-0 flex-1 text-sm text-slate-700 dark:text-slate-200">
-              {leverText(l.id, l.limits)}
-            </span>
-            <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-50">
-              +{l.gain_h} h a day
-            </span>
-            <button
-              type="button"
-              className={BUTTON}
-              onClick={() => onApply(applyLever(form, l.id, l.limits))}
-            >
-              Try it
-            </button>
-          </li>
-        ))}
-      </ul>
-      {plan.levers.some((l) => l.id === "night_work") && (
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          Night work brings its own risks: lighting, sleep and transport. Check permits and noise
-          rules before you use it.
-        </p>
-      )}
-    </Panel>
+    <>
+      <Compare
+        caption="Hours inside heat limits under each choice"
+        write={perDay}
+        whole={a.scheduled}
+        options={options}
+      />
+      <p className="mt-3 max-w-[46em] text-sm text-mid">
+        Hours of work inside heat limits for each person, averaged over these days, out of {hours(a.scheduled)}{" "}
+        scheduled.
+        {a.over > 0 && ` If nobody took the rests, ${hours(a.over)} of the usual shift would be past those limits.`}
+        {plan.levers.some((l) => l.id === "night_work") &&
+          " Night work brings risks of its own: lighting, sleep and transport. Check permits and noise rules first."}
+      </p>
+    </>
   );
-}
-
-function Timetable({ day }: { day: PlanDay }) {
-  const arrivals = day.new_arrivals != null && !day.new_arrivals.as_crew;
-  return (
-    <Table
-      caption="Timetable"
-      head={["Time", "Task", "Each hour", ...(arrivals ? ["New arrivals"] : []), "Heat (WBGT)"]}
-      numeric={[arrivals ? 4 : 3]}
-      wideOnly={[arrivals ? 4 : 3]}
-      rows={stretches(day.slots).map((s) => ({
-        key: String(s.start_min),
-        cells: [
-          <span className="whitespace-nowrap font-medium tabular-nums">{span(s)}</span>,
-          s.slot.dark ? `${s.slot.task} (in the dark)` : s.slot.task,
-          s.slot.held_back ? (
-            <>
-              {cycle(s.slot.work_min)}
-              <span className="block text-xs text-slate-500 dark:text-slate-400">
-                More rest than the hour alone needs: strain builds up over a shift
-              </span>
-            </>
-          ) : (
-            cycle(s.slot.work_min)
-          ),
-          ...(arrivals
-            ? [s.slot.new_arrival_min > 0 ? `${s.slot.new_arrival_min} min work` : "Out of the heat"]
-            : []),
-          `up to ${s.hottest.toFixed(1)} °C`,
-        ],
-      }))}
-    />
-  );
-}
-
-function newArrivalsLine({ task, as_crew, blocks }: NonNullable<PlanDay["new_arrivals"]>): string {
-  if (as_crew) return "the same plan as the crew. It is cool enough for people who aren't used to the heat.";
-  if (!blocks.length) return "no work in the heat on this day. It is too hot for them, or they start later.";
-  return `${task} only, ${spans(blocks)}. Work is short on purpose while their bodies adapt.`;
 }
 
 function ByTask({ day }: { day: PlanDay }) {
@@ -138,81 +77,86 @@ function ByTask({ day }: { day: PlanDay }) {
     <>
       <Table
         caption="Hours by task"
-        head={["Task", "Wanted", "Your shift", "Plan"]}
+        head={["Task", "Wanted", "Usual", "Plan"]}
         numeric={[1, 2, 3]}
         rows={day.tasks.map((t) => ({
           key: t.name,
-          cells: [t.name, `${t.asked_h} h`, `${t.usual_h} h`, `${t.plan_h} h`],
+          cells: [
+            t.name, perDay(t.asked_h), perDay(t.usual_h), <b className="font-semibold">{perDay(t.plan_h)}</b>,
+          ],
         }))}
       />
       {lost.length > 0 && (
-        <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
-          No room inside limits for {lost.map((t) => t.name).join(" or ")}. Move it to shade, indoors
-          with cooling, or a cooler week.
+        <p className="mt-3 text-sm">
+          No room inside limits for {lost.map((t) => t.name).join(" or ")}. Move it to shade, indoors with cooling, or a
+          cooler week.
         </p>
       )}
       {less.length > 0 && (
-        <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
-          {less.map((t) => t.name).join(" and ")} {less.length > 1 ? "get" : "gets"} less time than
-          today, so that the harder work can use the coolest hours. To change that, tick "Put this
-          first" on the task.
+        <p className="mt-3 text-sm">
+          {less.map((t) => t.name).join(" and ")} {less.length > 1 ? "get" : "gets"} less time than today, so that harder
+          work can use the coolest hours. To change that, tick “Put this first” on the task.
         </p>
       )}
     </>
   );
 }
 
-function DayDetail({ plan, day, offset }: { plan: PlanResponse; day: PlanDay; offset: number }) {
+function Day({ plan, day, offset }: { plan: PlanResponse; day: PlanDay; offset: number }) {
   if (day.status === "no_data") {
     return <Notice>There is no weather for {dayLabel(day.date)}, so there is no plan.</Notice>;
   }
   return (
-    <div className="space-y-6">
+    <>
       {day.status === "too_hot" && (
-        <Notice tone="warn">
-          Even the best two hours of {dayLabel(day.date)} would be mostly rest. Move this work
-          indoors, under shade, or to another day.
-        </Notice>
+        <div className="mb-6">
+          <Notice tone="warn">
+            Even the best two hours of {dayLabel(day.date)} would be mostly rest. Move this work indoors, under shade, or
+            to another day.
+          </Notice>
+        </div>
       )}
       <DayChart day={day} />
       {day.slots.length > 0 && (
-        <>
-          <Timetable day={day} />
-          <MeterChecks day={day} site={plan.site.name} offset={offset} />
+        <div className="mt-8">
+          <ShiftSheet day={day} />
+        </div>
+      )}
+      <div className="mt-12 grid gap-x-14 gap-y-10 xl:grid-cols-2">
+        <div className="min-w-0 max-w-[560px]">
+          <h3 className="mb-3 text-lg">Notice for the crew</h3>
+          <CrewNotice day={day} languages={plan.languages} />
+        </div>
+        <div className="max-w-[560px] space-y-9">
+          {day.slots.length > 0 && <MeterGuide day={day} site={plan.site.name} offset={offset} />}
           <div>
-            <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-50">
-              Work inside limits, by task
-            </h3>
+            <h3 className="mb-3 text-lg">Hours inside limits, by task</h3>
             <ByTask day={day} />
           </div>
-          <ul className="space-y-1 text-sm text-slate-700 dark:text-slate-200">
-            <li>
-              Water: about {day.strain.water_ml_per_20_min} ml every 20 minutes for each person.
-              They will sweat about {day.strain.sweat_l} litres.
-            </li>
-            {day.strain.sweat_limit_min != null && (
-              <li>
-                Sweat loss reaches its safe limit around {hhmm(day.strain.sweat_limit_min)}. Meals
-                and salts matter as much as water that day.
-              </li>
-            )}
-            {day.new_arrivals && <li>New arrivals: {newArrivalsLine(day.new_arrivals)}</li>}
-          </ul>
-        </>
-      )}
-      <div>
-        <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-50">
-          Card for the crew
-        </h3>
-        <CrewCard day={day} languages={plan.languages} />
+          {day.slots.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-lg">Water</h3>
+              <p>
+                About {day.strain.water_ml_per_20_min} ml every 20 minutes for each person. They will sweat about{" "}
+                {day.strain.sweat_l} litres over the shift.
+              </p>
+              {day.strain.sweat_limit_min != null && (
+                <p className="mt-2">
+                  Sweat loss reaches its safe limit around {hhmm(day.strain.sweat_limit_min)}. Meals and salts matter as
+                  much as water that day.
+                </p>
+              )}
+            </div>
+          )}
+          {day.reclaimable_h > 0 && (
+            <p className="text-sm text-mid">
+              Scenario analysis only: {hours(day.reclaimable_h)} inside the ban were within heat limits. The ban applies,
+              and the plan keeps to it.
+            </p>
+          )}
+        </div>
       </div>
-      {day.reclaimable_h > 0 && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Scenario analysis only: {hours(day.reclaimable_h)} inside the ban were within heat limits.
-          The ban applies, and the plan keeps to it.
-        </p>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -234,11 +178,21 @@ export function PlanView({ form, onChange }: Props) {
   const index = answer ? Math.min(picked ?? firstOpenDay(answer), answer.days.length - 1) : 0;
   const day = answer?.days[index];
   const quiet = answer?.weather.source !== "archive" &&
-    answer?.days.length && answer.days.every((d) => d.status === "as_usual");
+    !!answer?.days.length && answer.days.every((d) => d.status === "as_usual");
+  const a = answer && averages(answer.days);
+  const trimmed = answer?.days.some((d) => d.blocks.length > 0 && !sameBlocks(d.blocks, answer.pattern));
+  const city = CITIES.find((c) => c.key === form.key)?.name;
+  const place = answer && (city && city !== answer.site.name ? `${answer.site.name}, ${city}` : answer.site.name);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="text-mid">
+          {answer && day
+            ? `${place}, ${dayRange(answer.days[0].date, answer.days[answer.days.length - 1].date)}`
+            : "Shift plan"}
+          {loading && answer && <span role="status"> (updating)</span>}
+        </p>
         <Segmented
           label="Which days"
           value={when}
@@ -248,97 +202,71 @@ export function PlanView({ form, onChange }: Props) {
             { value: "replay", label: "Last summer's hottest" },
           ]}
         />
-        {loading && answer && (
-          <span role="status" className="text-sm text-slate-500 dark:text-slate-400">
-            Updating…
-          </span>
-        )}
       </div>
 
       {error && (
-        <Notice tone="warn" action={{ label: "Try again", onClick: retry }}>
-          {error instanceof ApiError && error.kind === "network"
-            ? "The planner is not reachable. Check your connection."
-            : error.message}
-        </Notice>
+        <div className="mt-6">
+          <Notice tone="warn" action={{ label: "Try again", onClick: retry }}>
+            {error instanceof ApiError && error.kind === "network"
+              ? "The planner is not reachable. Check your connection."
+              : error.message}
+          </Notice>
+        </div>
       )}
       {!answer && !error && !problem && (
-        <p role="status" className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
+        <p role="status" className="py-10 text-mid">
           Working out the plan…
         </p>
       )}
       {!answer && problem && (
-        <Notice>Finish the form to see a plan.</Notice>
+        <div className="mt-6">
+          <Notice>Finish the form to see a plan.</Notice>
+        </div>
       )}
 
-      {answer && day && (
-        <div className={`space-y-5 transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {answer.site.name}, {dayLabel(answer.days[0].date)} to{" "}
-              {dayLabel(answer.days[answer.days.length - 1].date)}
-            </p>
-            <h1 className="mt-1 text-balance font-display text-2xl font-bold text-slate-900 sm:text-3xl dark:text-slate-50">
-              {headline(answer, form)}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+      {answer && a && day && (
+        <div className={loading ? "opacity-50" : ""}>
+          <h1 className="mt-3 text-[30px] leading-[1.08] sm:text-[42px]">{headline(answer, form)}</h1>
+          <div className="mt-4 max-w-[46em] space-y-2 text-[16px] leading-[24px]">
+            {a.days > 0 && (
+              <p>
+                {quiet
+                  ? "These days are mild: your usual shift stays inside heat limits with normal breaks. "
+                  : `${hours(a.plan)} of a person's day stay inside heat limits, against ${a.usual} at your usual times. ${trimmed ? "Hotter days finish sooner." : ""}`}
+                {quiet && (
+                  <button type="button" className="link font-semibold" onClick={() => setWhen("replay")}>
+                    See last summer's hottest days
+                  </button>
+                )}
+              </p>
+            )}
+            <p>
               {answer.legal.description}
+              {a.banned > 0 &&
+                ` It stops ${hours(a.banned)} a day of your usual shift. The plan uses other hours.`}
               {answer.site.country === "ZZ" && answer.local_time &&
                 ` Times are local: it was ${answer.local_time.slice(11)} at the site when we made this plan.`}
             </p>
             {breaksTooLittle(form) && (
-              <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-                Our Gulf plans keep each stretch to about five hours, with at least an hour's break between.
-                Your usual shift doesn't, so it changes even on a mild day.
+              <p>
+                Our Gulf plans keep each stretch to about five hours, with at least an hour's break between. Your usual
+                shift does not, so it changes even on a mild day.
               </p>
             )}
-            <div className="mt-5 max-w-2xl">
-              <Gain plan={answer} />
-            </div>
-            {quiet && (
-              <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-                These days are mild.{" "}
-                <button type="button" className="font-medium underline" onClick={() => setWhen("replay")}>
-                  See last summer's hottest days
-                </button>{" "}
-                to test the planner.
-              </p>
-            )}
-            <div className="mt-4">
-              <WeatherNote weather={answer.weather} />
-            </div>
-          </section>
+            <WeatherNote weather={answer.weather} />
+          </div>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-            <div role="group" aria-label="Day" className="mb-5 flex gap-2 overflow-x-auto pb-1">
-              {answer.days.map((d, i) => (
-                <button
-                  key={d.date}
-                  type="button"
-                  aria-pressed={i === index}
-                  onClick={() => setPicked(i)}
-                  className={`shrink-0 rounded-xl border px-3 py-2 text-left transition ${
-                    i === index
-                      ? "border-slate-900 bg-slate-900 text-white dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900"
-                      : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  <span className="block text-sm font-semibold">{dayLabel(d.date)}</span>
-                  <span className="block text-xs opacity-80">
-                    {STATUS_TEXT[d.status]}
-                    {d.blocks.length > 0 && `, ${d.inside_h} h`}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <h2 className="mb-4 text-base font-semibold text-slate-900 dark:text-slate-50">
-              {dayLabel(day.date)}
-              {day.blocks.length > 0 && `: ${spans(day.blocks)}`}
-            </h2>
-            <DayDetail plan={answer} day={day} offset={form.meterOffset} />
-          </section>
+          <div className="mt-9">
+            <Programme days={answer.days} usual={usualBlocks(form)} selected={index} onSelect={setPicked} />
+          </div>
 
-          <Levers plan={answer} form={form} onApply={onChange} />
+          <Section title={`${longDay(day.date)}${day.blocks.length ? `, ${spans(day.blocks)}` : ""}`}>
+            <Day plan={answer} day={day} offset={form.meterOffset} />
+          </Section>
+
+          <Section title="Hours inside limits, by choice">
+            <Choices plan={answer} form={form} onApply={onChange} />
+          </Section>
         </div>
       )}
     </div>
