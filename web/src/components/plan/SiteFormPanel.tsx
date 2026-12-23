@@ -362,7 +362,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
         </Field>
         <Field
           label="Site heat meter, difference in °C"
-          hint="A WBGT meter that reads 2 above our figure: enter 2. Sites are often hotter than the forecast."
+          hint="Our figure can be 2 °C out. If your WBGT meter reads 2 above it, enter 2."
         >
           <NumberInput
             value={form.meterOffset}

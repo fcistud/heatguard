@@ -134,4 +134,7 @@ Not a substitute for legal advice.
 
 - Individual worker health records (not publicly available)
 - On-site WBGT meter time series (use `measured_wbgt` on `/decide` for ad-hoc input)
+- Hourly weather-station readings. `scripts/station_check.py` downloads them from
+  [NOAA's GHCNh archive](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly)
+  and keeps only the results, in `data/station_check.json`
 - UK/NHS datasets (see [hackathon data page](https://healthinclimate.ai/hackathons/london/data) — not used in this Gulf MVP)

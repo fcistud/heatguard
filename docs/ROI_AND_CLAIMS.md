@@ -12,6 +12,8 @@ Neither holds up. Both are withdrawn, and the reasons are below.
 |---|---|---|
 | In Dubai in summer 2025, an ordinary shift put each person past published heat limits for **720 of 1,096 scheduled hours**. None of them were banned hours. | Our engine on recorded weather | The city, the summer, the shift and the kind of work |
 | Moving that shift to cooler hours fits **4.6 hours a day inside the limits instead of 2.7**. | Our engine on recorded weather | "Of 8 scheduled", and that it is a calculation, not a trial |
+| With readings from **14 weather stations** instead of our own weather, moving the shift added **0.6 to 1.8 hours** a day inside the limits. | [The station check](#checked-against-weather-stations) | "In seven Gulf cities", and that sunlight still came from our weather |
+| Our heat estimate was **within 2 °C 88% of the time** against those stations. | The same check | That a building site can differ from an airport |
 | HeatGuard never plans work in banned hours. | The code, and tests that fail if it does | Nothing |
 | New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
 | Rest, shade and water can protect kidneys. At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters fell from 21% to 1% over three harvests. | [Hansson et al. 2025](https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/) | One mill, the group at highest risk, and a programme that supervisors ran on site |
@@ -43,10 +45,53 @@ Per person, per day, averaged over one summer. Every shift is 8 hours and avoids
   can't do that because of lighting, noise rules, transport or pours. The dashboard takes a site's own
   limits.
 - **The ban** is the 2026 rule, applied to the recorded summer.
-- **The weather** is one recorded summer from Open-Meteo, which is modelled, not measured on a site. We
-  have not compared our heat estimate with a meter on a Gulf site.
+- **The weather** is one recorded summer from Open-Meteo, which is modelled, not measured on a site.
 
 `scripts/public_numbers.py` writes the table. A test fails if the engine stops agreeing with it.
+
+## Checked against weather stations
+
+We swapped our temperature, humidity and wind for hourly readings from every weather station within
+45 km that reported all summer (NOAA's public archive), and worked out the same days again. The hours
+are at today's times → with the shift moved.
+
+<!-- stations:start -->
+| City | Station | Our weather | Station readings | Our heat minus theirs |
+|---|---|---:|---:|---:|
+| Dubai | Dubai Intl | 2.8 → 4.6 h | 2.8 → 4.3 h | −0.1 °C |
+| Dubai | Sharjah Intl | 2.8 → 4.6 h | 3.1 → 4.9 h | +0.3 °C |
+| Dubai | Al Maktoum Intl | 2.8 → 4.6 h | 3.5 → 5.1 h | +0.6 °C |
+| Abu Dhabi | Al Bateen | 2.5 → 4.0 h | 2.7 → 4.0 h | 0.0 °C |
+| Abu Dhabi | Abu Dhabi Intl | 2.5 → 4.0 h | 3.6 → 4.9 h | +1.0 °C |
+| Riyadh | King Khalid Intl | 5.9 → 6.8 h | 5.9 → 6.8 h | +0.4 °C |
+| Doha | Doha Intl | 3.0 → 3.8 h | 2.2 → 2.8 h | −0.9 °C |
+| Doha | Hamad Intl | 3.0 → 3.8 h | 2.6 → 3.3 h | −0.5 °C |
+| Doha | Umm Said | 3.0 → 3.8 h | 3.0 → 3.7 h | −0.1 °C |
+| Kuwait City | Kuwait Intl | 4.8 → 5.5 h | 4.1 → 5.3 h | −0.3 °C |
+| Kuwait City | Ali Al Salem | 4.8 → 5.5 h | 4.8 → 5.8 h | +1.0 °C |
+| Muscat | Muscat Intl | 2.8 → 4.1 h | 2.3 → 3.3 h | −0.5 °C |
+| Manama | Bahrain Intl | 2.2 → 3.1 h | 1.9 → 2.6 h | −0.4 °C |
+| Manama | Dhahran (King Abdulaziz) | 2.2 → 3.1 h | 3.9 → 4.7 h | +1.8 °C |
+<!-- stations:end -->
+
+- **Moving the shift helps on every station's readings**, by 0.6 to 1.8 hours a day. On our own weather
+  it is 0.7 to 1.8.
+- **Our heat figure is rough.** Between 04:00 and 20:00 it was within 1 °C of the station 62% of the
+  time, and within 2 °C 88% of the time.
+- **It reads too cool at the Doha, Muscat and Bahrain airports**, most of all before nine in the morning.
+  Our hours are too generous there. Quote the airport's figures for those cities, not ours.
+- **It reads too hot inland**, as at Al Maktoum and Abu Dhabi airports, where more work fits than we say.
+- **In Dubai**, the usual shift went past the limits for 603 to 704 hours on the three airports'
+  readings, and moving it fitted about half as much work again. On our weather it is two thirds.
+
+What it can't settle:
+
+- Sunlight still came from our weather, because these stations don't report it.
+- Weather models may already use airport readings, so a site far from an airport could do worse.
+- An airport is open and breezy. A building site often isn't. Dhahran is across the sea from Manama.
+
+A heat meter on the site is the only real test, and a basic one costs under £200.
+`scripts/station_check.py` repeats all of this.
 
 ## What it costs an employer
 
@@ -54,7 +99,7 @@ On the Gulf coast, published limits and a full summer shift don't both fit. In D
 fits 4.6 of 8 hours. What that means depends on what a site does today:
 
 - **A site that already stops for the heat gains hours.** In Dubai, 253 per person over the summer
-  (376 to 629).
+  (376 to 629), or about 200 on the airport's own readings.
 - **A site that works through the heat loses hours.** Keeping to the limits at today's times costs 720
   hours per person. With the shift moved it costs 467.
 

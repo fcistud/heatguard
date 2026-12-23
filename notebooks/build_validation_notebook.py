@@ -201,10 +201,28 @@ md(r"""
 A site that already stops for the heat gains the difference between the second line and the fourth. A site
 that works through it loses hours by keeping to the limits, and loses fewer with the shift moved.
 
-## 5. What this leaves out
+## 5. The same hours from weather stations
 
-- **The heat is an estimate.** The weather is modelled, and nobody has compared our figure with a meter on
-  a Gulf site.
+Our weather is modelled, so we worked the same days out again with the temperature, humidity and wind that
+nearby stations measured. `scripts/station_check.py` repeats it from NOAA's archive.
+""")
+
+code(r"""
+check = json.loads((ROOT / "data" / "station_check.json").read_text(encoding="utf-8"))
+print(f"{'':<39}{'Our weather':>16}{'Station':>16}{'Our heat':>11}")
+print(f"{'City':<13}{'Station':<26}{'today  moved':>16}{'today  moved':>16}{'too hot by':>11}")
+for s in check["stations"]:
+    ours, theirs = s["ours_h_per_day"], s["station_h_per_day"]
+    print(f"{s['city']:<13}{s['station']:<26}{ours[0]:>9}{ours[1]:>7}{theirs[0]:>9}{theirs[1]:>7}"
+          f"{s['wbgt_difference_c']:>8} °C")
+t = check["summary"]
+print(f"\nWithin 1 °C of the station {t['within_1c_pct']}% of the time, within 2 °C {t['within_2c_pct']}%")
+""")
+
+md(r"""
+## 6. What this leaves out
+
+- **The heat is an estimate.** Nobody has compared it with a heat meter on a building site.
 - **The limits are for groups** of healthy people. They don't cover someone who is ill or on some medicines.
 - **Nothing here is a health or money result.** An earlier version of this notebook reported injuries
   avoided and a return on investment. We have [withdrawn both](../docs/ROI_AND_CLAIMS.md#what-weve-withdrawn).

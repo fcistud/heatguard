@@ -102,6 +102,17 @@ WBGT = 0.7·T_nwb + 0.3·T_db                  (shade / no sun)</code></pre>
           strain under sun.
         </p>
 
+        <h3>How close is the estimate?</h3>
+        <p>
+          We compared it with hourly readings from <span data-figure="stations.count">14</span> weather stations in and around the
+          seven cities, using the station's temperature, humidity and wind. Between 04:00 and 20:00 it
+          was within 1 °C <span data-figure="stations.within_1c_pct">62</span>% of the time and within 2 °C <span data-figure="stations.within_2c_pct">88</span>%
+          of the time. It reads too cool at the Doha, Muscat and Bahrain airports and too hot inland. On
+          every station's readings, moving the shift still fits more work inside the limits:
+          <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day.
+          <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#checked-against-weather-stations" target="_blank" rel="noopener">The results for each station</a>.
+        </p>
+
         <h2 id="work-rest">The work-rest cycle — ACGIH / ISO 7243 <a class="anchor" href="#work-rest">#</a></h2>
         <div class="explain">
           <div class="plain">

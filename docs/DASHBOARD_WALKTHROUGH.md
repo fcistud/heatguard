@@ -57,8 +57,8 @@ manager or a researcher may want this. Most people don't.
 **"Our people want the hours."** Take this seriously. Fewer hours can mean less pay. Ask how pay works
 and whether other work is available indoors or in shade.
 
-**"Is the heat figure right?"** It is an estimate from weather models. Offer to compare it with a meter
-on their site. That is the cheapest first step we have.
+**"Is the heat figure right?"** It is an estimate. Against 14 weather stations it was within 2 °C 88% of
+the time. Offer to compare it with a meter on their site. That is the cheapest first step we have.
 
 **"Does the inspector accept this?"** We don't know. It helps them keep to the ban. It is not legal advice.
 

@@ -3,7 +3,8 @@
 
 One ordinary shift per city (the one the dashboard starts from) against a recorded summer.
 Writes ``data/public_numbers.json``, the tables in the README, the claims page, the landing page
-and the docs site, and every ``data-figure`` in those pages. ``tests/test_public_numbers.py``
+and the docs site, and every ``data-figure`` in those pages. Figures for ``stations`` come from
+``data/station_check.json``, which ``scripts/station_check.py`` writes. ``tests/test_public_numbers.py``
 fails when any of them is stale.
 
     uv run --extra api --extra ml python scripts/public_numbers.py
@@ -21,11 +22,13 @@ sys.path.insert(0, str(ROOT / "src"))
 from heatguard import planning  # noqa: E402
 
 OUT = ROOT / "data" / "public_numbers.json"
+STATION_CHECK = ROOT / "data" / "station_check.json"
 TABLE_PAGES = (ROOT / "README.md", ROOT / "docs" / "ROI_AND_CLAIMS.md")
 LANDING = ROOT / "landing" / "index.html"
 SITE_CLAIMS = ROOT / "website" / "roi.html"
 HTML_PAGES = (LANDING, *sorted((ROOT / "website").glob("*.html")))
 START, END = "<!-- public-numbers:start -->", "<!-- public-numbers:end -->"
+STATIONS_START, STATIONS_END = "<!-- stations:start -->", "<!-- stations:end -->"
 DATA_START, DATA_END = '<script type="application/json" id="cities">', "</script>"
 ROWS_START, ROWS_END = '<tbody id="city-rows">', "</tbody>"
 FIGURE = re.compile(r'(data-figure="(\w+)\.(\w+)">)([^<]*)(?=<)')
@@ -64,15 +67,20 @@ def _july(check: dict) -> dict:
     }
 
 
-def measure(key: str) -> dict:
+def question(key: str) -> planning.ShiftQuestion:
     start, rest, back, end = USUAL[key]
-    check = planning.site_check(planning.ShiftQuestion.model_validate({
+    return planning.ShiftQuestion.model_validate({
         "site": {"key": key, "name": ""},
         "usual": {"start_min": start, "end_min": end, "break_start_min": rest, "break_min": back - rest},
         "limits": {"earliest_min": 240, "latest_min": 1200, "split_ok": True},
         "tasks": TASKS,
         "crew": {"size": 1, "new_arrivals": 0, "new_arrival_day": 0},
-    }))
+    })
+
+
+def measure(key: str) -> dict:
+    start, rest, back, end = USUAL[key]
+    check = planning.site_check(question(key))
     days, person = check["period"]["days"], check["per_worker"]
     return {
         "city": check["site"]["name"],
@@ -108,6 +116,26 @@ def table(cities: list[dict]) -> str:
     return "\n".join(rows)
 
 
+def station_table(stations: list[dict]) -> str:
+    def hours(pair: list[float]) -> str:
+        return f"{pair[0]} → {pair[1]} h"
+
+    rows = [
+        "| City | Station | Our weather | Station readings | Our heat minus theirs |",
+        "|---|---|---:|---:|---:|",
+    ]
+    rows += [
+        f"| {s['city']} | {s['station']} | {hours(s['ours_h_per_day'])} "
+        f"| {hours(s['station_h_per_day'])} | {_signed(s['wbgt_difference_c'])} °C |"
+        for s in stations
+    ]
+    return "\n".join(rows)
+
+
+def _signed(value: float) -> str:
+    return f"{value:+.1f}".replace("-", "−") if value else "0.0"
+
+
 def landing_data(cities: dict[str, dict]) -> str:
     return json.dumps(cities, ensure_ascii=False, separators=(",", ":"))
 
@@ -120,9 +148,9 @@ def html_rows(cities: dict[str, dict]) -> str:
     )
 
 
-def with_figures(page: str, cities: dict[str, dict]) -> str:
+def with_figures(page: str, figures: dict[str, dict]) -> str:
     """``<span data-figure="dubai.fits_moved_h">629</span>``, filled in from the engine."""
-    return FIGURE.sub(lambda m: f"{m[1]}{cities[m[2]][m[3]]:,}", page)
+    return FIGURE.sub(lambda m: f"{m[1]}{figures[m[2]][m[3]]:,}", page)
 
 
 def _between(text: str, start: str, end: str, body: str) -> str:
@@ -132,6 +160,7 @@ def _between(text: str, start: str, end: str, body: str) -> str:
 
 def main() -> None:
     cities = {key: measure(key) for key in USUAL}
+    stations = json.loads(STATION_CHECK.read_text(encoding="utf-8"))
     rows = table(list(cities.values()))
     OUT.write_text(json.dumps({
         "about": "Per person. Limits are published hourly work and rest times for people used to the "
@@ -142,13 +171,15 @@ def main() -> None:
     }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for page, start, end, body in (
         *((page, START, END, f"\n{rows}\n") for page in TABLE_PAGES),
+        (TABLE_PAGES[1], STATIONS_START, STATIONS_END, f"\n{station_table(stations['stations'])}\n"),
         (LANDING, DATA_START, DATA_END, landing_data(cities)),
         (LANDING, ROWS_START, ROWS_END, html_rows(cities)),
         (SITE_CLAIMS, ROWS_START, ROWS_END, html_rows(cities)),
     ):
         page.write_text(_between(page.read_text(encoding="utf-8"), start, end, body), encoding="utf-8")
     for page in HTML_PAGES:
-        page.write_text(with_figures(page.read_text(encoding="utf-8"), cities), encoding="utf-8")
+        figures = cities | {"stations": stations["summary"]}
+        page.write_text(with_figures(page.read_text(encoding="utf-8"), figures), encoding="utf-8")
     print(rows)
 
 

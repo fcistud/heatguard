@@ -92,11 +92,15 @@ set that language's `review` to `reviewed`. Until then the card says that it is 
 
 ### Change a limit or the planner
 
-Expect three things to move: the golden files, `data/public_numbers.json` and the pages that quote it.
-Run `heatguard golden check` first to see what changed. Then:
+Expect these to move: the golden files, `data/public_numbers.json`, `data/station_check.json` and the
+pages that quote them. Run `heatguard golden check` first to see what changed. Then, in this order:
 
 ```bash
 heatguard golden capture
+```
+
+```bash
+python scripts/station_check.py
 ```
 
 ```bash
@@ -107,8 +111,9 @@ Read the difference before you commit it. Say in the pull request why the new fi
 
 ## What it can't do
 
-- **The heat is an estimate.** Weather models smooth out what happens on one site, and we haven't
-  compared ours with a meter. A site can type in the difference that its own meter shows.
+- **The heat is an estimate.** It was within 2 °C of 14 weather stations 88% of the time, and nobody has
+  compared it with a heat meter on a building site. A site can type in the difference that its own meter
+  shows.
 - **The limits are for groups.** They protect most healthy people who are used to the heat. Someone who
   is ill, older or on some medicines can be in danger well inside them.
 - **It doesn't see the crew.** It knows what it advised, not what happened.
