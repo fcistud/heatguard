@@ -72,7 +72,7 @@ export function monthLabel(month: string): string {
 
 /** For a column of figures: 5 → "5.0 h" */
 export function perDay(h: number): string {
-  return `${h.toFixed(1)} h`;
+  return `${h.toFixed(1)}\u00a0h`;
 }
 
 /** 1 → "1 hour", 2.5 → "2.5 hours" */

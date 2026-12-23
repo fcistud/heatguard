@@ -226,7 +226,7 @@ export function SeasonView({ form, onChange }: Props) {
       <div className="mt-4 max-w-[46em] space-y-2 text-[16px] leading-[24px] print:text-[13px] print:leading-[18px]">
         <Detail check={check} />
         <p className="text-mid">
-          Shift checked: {spans(usual)}, with {form.tasks.map((t) => `${t.name.toLowerCase()} ${t.hours} h`).join(", ")}.{" "}
+          Shift checked: {spans(usual)}, with {form.tasks.map((t) => `${t.name.toLowerCase()} ${t.hours}\u00a0h`).join(", ")}.{" "}
           {check.legal.description}
         </p>
       </div>
