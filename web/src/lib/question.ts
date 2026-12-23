@@ -51,14 +51,14 @@ const BAN_ENDS: Record<Country, number | null> = {
   AE: 900, SA: 900, QA: 930, KW: 960, OM: 930, BH: 960, ZZ: null,
 };
 
-/** Eight hours: five in the morning, three once the midday ban is over. */
+/** Eight hours. In the Gulf: five in the morning, three once the midday ban is over. */
 export function defaultShift(country: Country) {
   const banEnds = BAN_ENDS[country];
   if (banEnds == null) {
-    return { start: 480, end: 1020, hasBreak: true, breakStart: 720, breakEnd: 780 };
+    return { start: 480, end: 1020, hasBreak: true, breakStart: 720, breakEnd: 780, earliest: 360 };
   }
   const start = country === "QA" ? 300 : 360; // Qatar's ban starts at 10:00
-  return { start, end: banEnds + 180, hasBreak: true, breakStart: start + 300, breakEnd: banEnds };
+  return { start, end: banEnds + 180, hasBreak: true, breakStart: start + 300, breakEnd: banEnds, earliest: 240 };
 }
 
 export const DEFAULT_FORM: SiteForm = {
@@ -68,7 +68,6 @@ export const DEFAULT_FORM: SiteForm = {
   lon: "",
   country: "AE",
   ...defaultShift("AE"),
-  earliest: 240,
   latest: 1200,
   splitOk: true,
   tasks: [
@@ -97,6 +96,17 @@ export function usualBlocks(form: SiteForm): TimeBlock[] {
         { start_min: form.breakEnd, end_min: form.end },
       ]
     : [{ start_min: form.start, end_min: form.end }];
+}
+
+/** A stretch too long for a Gulf plan, so the shift changes whatever the weather: `strict_breaks` in planner.py. */
+export function breaksTooLittle(form: SiteForm): boolean {
+  const [first, second = first] = usualBlocks(form);
+  const long = (b: TimeBlock) => b.end_min - b.start_min;
+  const worked = second === first ? long(first) : long(first) + long(second);
+  const longest = second.start_min - first.end_min < 60
+    ? second.end_min - first.start_min
+    : Math.max(long(first), long(second));
+  return countryOf(form) !== "ZZ" && longest > Math.max(300, Math.ceil(worked / 60) * 30);
 }
 
 /** The first thing to fix, in words, or null when the form can be sent. */

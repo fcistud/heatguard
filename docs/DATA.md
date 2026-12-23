@@ -15,10 +15,8 @@ heatguard fetch-datasets --refresh  # force re-download
 All **demo** archives and **forecast** payloads required for offline pytest / dashboard
 are **already committed** under `data/cache/`. CI and golden capture never fetch.
 
-Open-Meteo's **data** is CC-BY 4.0: show the attribution wherever the weather is used (the
-dashboard does). Its **free endpoints** are for non-commercial use, so set
-`HEATGUARD_OPENMETEO_API_KEY` before charging for anything built on them. See their
-[terms](https://open-meteo.com/en/terms) and [licence](https://open-meteo.com/en/licence).
+`fetch-datasets` uses Open-Meteo's free web service. That is for non-commercial use, so keep it to
+refreshing samples by hand. Live weather doesn't use it.
 
 ## Samples and live weather
 
@@ -27,13 +25,30 @@ The files below are **samples**. They make tests and demos repeatable, and nothi
 | `HEATGUARD_LIVE_WEATHER` | Coming days (`/plan`, `/forecast`) | Last summer (`/site-check`, replay) | Which sites |
 |---|---|---|---|
 | unset | June 2026 sample | 2024 or 2025 sample | The seven listed cities (sample forecasts for four) |
-| `1` | Open-Meteo forecast, at most an hour old | Open-Meteo archive, the latest full May to September | Anywhere |
+| `1` | The newest forecast, fetched at most an hour ago | The latest full May to September | Anywhere |
 
+- Live weather comes from [Open-Meteo's open data](https://github.com/open-meteo/open-data): ECMWF's
+  9 km model, updated every six hours. It needs no key. For the seven sample cities it matches the files
+  below value for value, and it is the model that [our plans were tested on](ROI_AND_CLAIMS.md#checked-against-heat-meters-and-past-forecasts).
+- With `HEATGUARD_OPENMETEO_API_KEY` set, Open-Meteo's paid service is asked first. If it fails, the
+  open data steps in.
 - Every answer carries `weather.source` and `weather.as_of`. A forecast that could not be
   refreshed is labelled `stale` and dropped after a day: then there is no plan.
 - Live weather stays in memory. Coordinates are rounded to about a kilometre before they are sent.
 - Open-Meteo stamps radiation with the **end** of its hour and temperature, humidity and wind with
   the moment itself. `wbgt.py` and `slots.py` account for that; keep it in mind if you add a source.
+
+### Licences for live weather
+
+- **The data** is CC BY 4.0, so a business may use it. Show the credit wherever the weather is used, as
+  the dashboard does. Open-Meteo has [the details](https://open-meteo.com/en/licence). The model is by
+  ECMWF (© European Centre for Medium-Range Weather Forecasts), reworked by Open-Meteo and by us.
+- **`omfiles`**, the package that reads the files, is GPL-2.0. Running it on our own server is fine. If
+  you ever give the server to a customer to run, leave this package out and use a paid Open-Meteo key.
+  Everything else works without it.
+- **Time zones** for sites outside the Gulf come from `tzfpy`. Its map is made from
+  [OpenStreetMap](https://www.openstreetmap.org/copyright) by
+  [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder) (ODbL).
 
 ## Committed weather caches
 
@@ -77,7 +92,7 @@ python -c "from heatguard.cache_integrity import write_checksums_manifest; write
 | Dataset | Type | Location | Wired to |
 |---|---|---|---|
 | Gulf site coordinates | Real | `data/locales.json` | `sites.py` |
-| Hourly weather (archive) | Real (Open-Meteo / ERA5-class) | `data/cache/{site}_{start}_{end}.json` | `fetch_archive()` → engine |
+| Hourly weather (archive) | Real (ECMWF's 9 km model, through Open-Meteo) | `data/cache/{site}_{start}_{end}.json` | `fetch_archive()` → engine |
 | Hourly weather (forecast) | Real (Open-Meteo forecast) | `data/cache/{site}_forecast_2d_past1d.json` | `fetch_forecast()` → `/forecast/{site}` |
 | WRS intervention effects | Real (published) | `data/nicaragua_baseline.json` | `impact.py`, `/backtest` |
 | GCC ban summaries | Real (curated from regulations) | `data/policy/*.md` | `/policy/query` retrieval + `/policy/corpus` |

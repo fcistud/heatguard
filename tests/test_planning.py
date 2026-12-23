@@ -153,7 +153,9 @@ def test_a_wrong_country_is_refused_before_the_wrong_ban_is_applied(lat, lon, pi
     (24.21, 55.74, "AE", "Asia/Dubai"),     # Al Ain
     (24.25, 55.79, "OM", "Asia/Muscat"),    # Buraimi, across the fence
     (25.15, 52.87, "AE", "Asia/Dubai"),     # Das Island, offshore
-    (1.29, 103.64, "ZZ", "auto"),           # Singapore
+    (1.29, 103.64, "ZZ", "Asia/Singapore"),
+    (36.74, -119.78, "ZZ", "America/Los_Angeles"),  # Fresno
+    (57.50, 1.50, "ZZ", "Etc/GMT"),         # the North Sea
 ])
 def test_real_sites_near_borders_and_offshore_are_accepted(lat, lon, country, tz):
     site = planning.resolve_site(planning.SiteInput(name="x", lat=lat, lon=lon, country=country))

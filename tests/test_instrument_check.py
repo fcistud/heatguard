@@ -13,11 +13,11 @@ import pytest
 
 from heatguard._paths import cache_file
 from heatguard.types import Exposure, MetabolicCategory
+from heatguard.weather.opendata import squares_near
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import fetch_instruments as fetch  # noqa: E402
 import instrument_check as ic  # noqa: E402
 
 REPORT = json.loads((ROOT / "data" / "instrument_check.json").read_text(encoding="utf-8"))
@@ -106,15 +106,6 @@ def test_the_correction_is_what_the_dashboard_asks_a_site_to_enter(gaps, put_on_
 # --- the stored data --------------------------------------------------------------------------------
 
 
-def test_the_forecast_grid_is_numbered_as_in_the_files():
-    at = 0
-    for y in range(2 * fetch.HALF):
-        _, count, first = fetch.ring(y)
-        assert first == at
-        at += count
-    assert at == fetch.POINTS == 6_599_680
-
-
 @pytest.mark.parametrize("city", ic.saved()["cities"], ids=lambda c: c["id"])
 def test_we_pick_the_square_that_the_planner_gets_its_weather_from(city):
     saved = json.loads(next(cache_file("").glob(f"{city['id']}_20*.json")).read_text(encoding="utf-8"))
@@ -123,11 +114,5 @@ def test_we_pick_the_square_that_the_planner_gets_its_weather_from(city):
 
 def test_every_instrument_is_compared_with_the_weather_for_its_own_place():
     for place in (*ic.saved()["stations"], *ic.saved()["meters"]):
-        near = [[round(lat, 6), round(lon, 6)] for _, lat, lon in fetch.squares_near(place["lat"], place["lon"])]
+        near = [[round(lat, 6), round(lon, 6)] for _, lat, lon in squares_near(place["lat"], place["lon"])]
         assert place["square_at"] in near[:9], place["name"]  # on the coast, the nearest can be sea
-
-
-def test_weather_is_worked_out_and_rounded_as_the_service_does_it():
-    raw = np.array([[40.04], [20.0], [3.0], [-4.0], [700.4], [500.6], [100_500.0]])
-    assert fetch.as_the_planner_gets_it(raw, 0.0)[:, 0] == pytest.approx([40.0, 32, 5.0, 700, 501, 1005.0])
-    assert fetch.as_the_planner_gets_it(raw, 100.0)[-1, 0] == pytest.approx(994.1, abs=0.1)

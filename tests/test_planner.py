@@ -46,11 +46,11 @@ def grids():
     return out
 
 
-def _grid(tdb=24.0, rh=30.0, sun=300.0, days=2, site="riyadh"):
+def _grid(tdb=24.0, rh=30.0, sun=300.0, days=2, site="riyadh", month=7):
     """A flat, mild (or uniformly hot) stretch of weather outside any special case."""
     samples = []
     for h in range(24 * days + 1):
-        w = weather(0, tdb, rh, wind=3.0)
+        w = weather(0, tdb, rh, wind=3.0, month=month)
         hour = h % 24
         sw = sun * math.sin(math.pi * (hour - 5) / 14) if 5 < hour < 19 else 0.0
         samples.append(replace(
@@ -400,6 +400,33 @@ def test_mild_weather_changes_nothing():
     assert plan.status == "as_usual"
     assert [(a.hour, b.hour) for a, b in plan.blocks()] == [(6, 11), (12, 17)]
     assert plan.inside_h == plan.usual.scheduled_h == 10.0
+
+
+@pytest.mark.parametrize("own", [
+    P.ShiftPattern(6 * 60, 14 * 60 + 30, 10 * 60, 30),  # half an hour for lunch
+    P.ShiftPattern(6 * 60, 14 * 60),                    # straight through
+])
+def test_outside_the_gulf_a_shift_that_works_stays_as_it_is(own):
+    riyadh, elsewhere, day = _grid(tdb=15.0, sun=250.0), _grid(tdb=15.0, sun=250.0), date(2024, 7, 15)
+    elsewhere.slots = replace(elsewhere.slots, site=replace(elsewhere.slots.site, country="ZZ"))
+    ask = replace(REQUEST, usual=own, tasks=TASKS[1:])
+    # In the Gulf, five hours is the longest without an hour's break.
+    assert max(end - start for start, end in P.plan_day(riyadh, day, ask).blocks()) <= timedelta(hours=5)
+    plan = P.plan_day(elsewhere, day, ask)
+    assert plan.status == "as_usual"
+    assert [s.start.hour * 60 + s.start.minute for s in plan.slots] == [30 * s for s in own.slot_offsets()]
+
+
+@pytest.mark.parametrize("own", [
+    P.ShiftPattern(6 * 60, 10 * 60 + 30, 8 * 60, 30),  # half a day with half an hour's break
+    P.ShiftPattern(5 * 60, 18 * 60, 11 * 60, 60),      # twelve hours in two halves of six
+    P.ShiftPattern(6 * 60, 13 * 60, 7 * 60, 60),       # an hour's work before the break
+])
+def test_a_shift_with_enough_break_stays_as_it_is_in_the_gulf_too(own):
+    before_ban = _grid(tdb=15.0, sun=250.0, month=3)
+    plan = P.plan_day(before_ban, date(2024, 3, 15), replace(REQUEST, usual=own, tasks=TASKS[1:]))
+    assert plan.status == "as_usual"
+    assert [s.start.hour * 60 + s.start.minute for s in plan.slots] == [30 * s for s in own.slot_offsets()]
 
 
 def test_impossible_heat_is_reported_as_too_hot():

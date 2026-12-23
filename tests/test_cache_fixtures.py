@@ -69,7 +69,7 @@ def test_docs_list_committed_cache_files():
             f"website/data.html missing reference to {name} / {stem}"
         )
     assert "CHECKSUMS.json" in data_md
-    assert "CC-BY 4.0" in data_md or "CC-BY" in data_md
+    assert "CC BY 4.0" in data_md
     assert "non-commercial" in data_md.lower() or "non-commercial" in site_html.lower()
     # Docs must not claim forecast is uncached
     assert not re.search(r"Forecast API.*[Nn]ot cached", site_html)

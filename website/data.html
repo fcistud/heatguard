@@ -103,7 +103,7 @@
 
         <h2 id="climate-wbgt">Climate &amp; WBGT data <a class="anchor" href="#climate-wbgt">#</a></h2>
         <p>
-          The physics runs entirely on free reanalysis weather plus open WBGT code. WBGT itself
+          The physics runs entirely on free data from a weather model, plus open WBGT code. WBGT itself
           is <strong>computed in-process</strong> — no public Gulf WBGT grid exists at the hourly
           resolution a scheduler needs.
         </p>
@@ -113,11 +113,10 @@
               <tr><th>Source</th><th>Access</th><th>Use</th><th>Notes</th></tr>
             </thead>
             <tbody>
-              <tr><td><strong>Open-Meteo Historical (Archive) API</strong></td><td><span class="tag free">free</span></td><td>uses-now</td><td>Key-less ERA5/ERA5-Land reanalysis, hourly, 1940→present, global.</td></tr>
-              <tr><td><strong>Open-Meteo Forecast API</strong></td><td><span class="tag free">free</span></td><td>uses-now</td><td>Same variables; near-live signal. Demo sites cached in-repo as <code>*_forecast_2d_past1d.json</code> (refresh via <code>heatguard fetch-datasets</code>).</td></tr>
+              <tr><td><strong>Open-Meteo open data</strong></td><td><span class="tag free">free</span></td><td>uses-now</td><td>Where live plans get their weather: ECMWF's 9 km model for any place, with 15 days of forecast and past weather since 2017. Forecasts as they were issued are kept for about three months. We use <span data-figure="forecasts.count">30</span> of them to test plans made in advance.</td></tr>
+              <tr><td><strong>Open-Meteo web service</strong></td><td><span class="tag free">free</span></td><td>samples only</td><td>Where the sample summers and forecasts in the repository came from. The summers hold the same 9 km model as the open data, value for value.</td></tr>
               <tr><td><strong>NOAA GHCNh</strong> hourly stations</td><td><span class="tag free">free</span></td><td>uses-now</td><td>Air temperature, dew point and wind at <span data-figure="stations.count">14</span> stations in and near the seven cities. We check our weather against them. Only 30 days of 2026 are kept in the repository.</td></tr>
               <tr><td><strong>Singapore heat-stress meters</strong> (NEA)</td><td><span class="tag free">free</span></td><td>uses-now</td><td><span data-figure="meters.meters">31</span> outdoor WBGT meters, every 15 minutes, from an <a href="https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view" target="_blank" rel="noopener">open API</a> (<a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence 1.0</a>). We compare our heat figure and our plans with them.</td></tr>
-              <tr><td><strong>Open-Meteo open data</strong></td><td><span class="tag free">free</span></td><td>uses-now</td><td>Past ECMWF forecasts as they were issued, kept for about three months. We use <span data-figure="forecasts.count">30</span> of them to test plans made in advance.</td></tr>
               <tr><td>ERA5 single-levels (Copernicus CDS)</td><td><span class="tag reg">free+reg</span></td><td>could-use</td><td>The authoritative source Open-Meteo repackages. 0.25° (~28 km), hourly, 1940→. ERA5T ~5-day, final ERA5 ~2–3-month latency.</td></tr>
               <tr><td>ERA5-Land (Copernicus CDS)</td><td><span class="tag reg">free+reg</span></td><td>could-use</td><td>Land-only, 0.1° (~9–11 km), hourly, 1950→.</td></tr>
               <tr><td>ERA5-HEAT (C3S thermal-comfort)</td><td><span class="tag reg">free+reg</span></td><td>reference</td><td>⚠️ Contains UTCI + mean-radiant-temperature only — <strong>NOT WBGT</strong>. There is no official Copernicus WBGT variable.</td></tr>
@@ -129,9 +128,12 @@
           </table>
         </div>
         <p>
-          Open-Meteo's free tier is <strong>non-commercial only</strong>, rate-limited under
-          CC-BY 4.0. A business needs a paid plan, and past summers need the Professional one. HeatGuard
-          takes a paid key in <code>HEATGUARD_OPENMETEO_API_KEY</code>.
+          The open data is under CC BY 4.0, so a business may use it if it credits Open-Meteo. The model is
+          by ECMWF (© European Centre for Medium-Range Weather Forecasts), reworked by Open-Meteo and by us.
+          Open-Meteo's free web service is <strong>non-commercial only</strong>, and live plans don't use
+          it. Time zones outside the Gulf come from
+          <a href="https://github.com/evansiroky/timezone-boundary-builder" target="_blank" rel="noopener">timezone-boundary-builder</a>
+          (© OpenStreetMap contributors, ODbL).
         </p>
 
         <h2 id="standards">Physiological standards &amp; software libraries <a class="anchor" href="#standards">#</a></h2>
@@ -229,7 +231,7 @@
         <div class="callout danger">
           <div class="callout-title">🚫 Real voids, not oversights</div>
           <ul>
-            <li><strong>No public hourly Gulf WBGT dataset.</strong> The only open global WBGT grids (Brimicombe/Zenodo) are daily and end 2021. WBGT is modelled from reanalysis, never measured on-site.</li>
+            <li><strong>No public hourly Gulf WBGT dataset.</strong> The only open global WBGT grids (Brimicombe/Zenodo) are daily and end 2021. Ours is worked out from a weather model, and nobody has checked it against a meter on a Gulf building site.</li>
             <li><strong>No public Gulf WBGT-meter ground truth.</strong> Qatar mandates WBGT-based stoppage but doesn't publish the underlying site measurements; no GCC state releases instrument time-series.</li>
             <li><strong>ERA5-HEAT has no WBGT</strong> (UTCI + MRT only) — no official reanalysis WBGT variable exists.</li>
             <li><strong>Near-total Gulf worker-exposure evidence void.</strong> A 2025 systematic review found only <strong>1 of 19</strong> migrant-worker heat studies (2,293 workers) came from the entire Gulf region.</li>
@@ -266,7 +268,7 @@
               <tr><th>Need</th><th>Best available</th><th>Verdict</th></tr>
             </thead>
             <tbody>
-              <tr><td>Hourly Gulf weather</td><td>Open-Meteo archive/forecast; ERA5/CDS</td><td>✅ solid</td></tr>
+              <tr><td>Hourly Gulf weather</td><td>Open-Meteo's open data; ERA5/CDS</td><td>✅ solid</td></tr>
               <tr><td>Outdoor WBGT from weather</td><td>thermofeel (Liljegren), pywbgt</td><td>✅ solid (modelled)</td></tr>
               <tr><td>Hourly Gulf WBGT grid</td><td>Brimicombe (daily, ≤2021)</td><td>⚠️ partial only</td></tr>
               <tr><td>On-site Gulf WBGT measurements</td><td>—</td><td>❌ not public</td></tr>

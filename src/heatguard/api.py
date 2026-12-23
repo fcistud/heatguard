@@ -37,7 +37,7 @@ from .contracts import HourAdvisoryPayload, TimelineResponse
 from .observability import CorrelationMiddleware, configure_logging, get_logger
 from .sites import get_site
 from .types import MetabolicCategory
-from .weather.live import WeatherUnavailable, log_licence_reminder
+from .weather.live import WeatherUnavailable
 
 log = get_logger(__name__)
 _KEY_STORE_REF = KeyStoreRef()
@@ -159,7 +159,6 @@ async def lifespan(app: FastAPI):
         "heatguard.runtime",
         python=f"{v.major}.{v.minor}.{v.micro}",
     )
-    log_licence_reminder()
     loop = asyncio.get_running_loop()
     started = time.perf_counter()
     await loop.run_in_executor(None, _warm_caches)

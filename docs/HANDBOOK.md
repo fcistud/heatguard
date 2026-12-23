@@ -44,7 +44,8 @@ recorded summer.
 | `crew_card.py` | The plan as text for a crew, in six languages |
 | `meter.py` | The heat-meter reading that each part of a plan can take, and what to do above it |
 | `planning.py` | Checks a site's question and answers it for the API |
-| `weather/live.py` | Live forecasts and last summer from Open-Meteo, with limits on use |
+| `weather/live.py` | Forecasts and last summer for any place, kept in memory, with limits on use |
+| `weather/opendata.py` | Reads the few kilobytes for one place out of Open-Meteo's world files |
 | `compliance.py` | The chained log of advice |
 | `service.py` | The hour-by-hour view: a day, a season, a forecast |
 | `api.py`, `cli.py` | The web API and the command line |

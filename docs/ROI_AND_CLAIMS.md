@@ -115,10 +115,10 @@ our figure on five days of every month of 2026, from 07:00 to 19:00.
 
 ### Plans made from forecasts
 
-We took the forecast as it stood on each of 30 days from 20 September 2026, for the places where 13 Gulf
-weather stations stand, and planned the next three days from it. Then we scored the plans on what the
-stations read. This is the work that fits inside the limits, per person per day, if the crew rests by the
-heat at the station. On a site, a heat meter would show that.
+We took the forecast that live plans use, as it stood on each of 30 days from 20 September 2026, for the
+places where 13 Gulf weather stations stand, and planned the next three days from it. Then we scored the
+plans on what the stations read. This is the work that fits inside the limits, per person per day, if the
+crew rests by the heat at the station. On a site, a heat meter would show that.
 
 | Shift | Hours inside the limits |
 |---|---:|
@@ -168,8 +168,6 @@ What these tests can't settle:
 - At the Gulf stations, sunlight still came from our weather.
 - All 30 days came after the summer bans had ended. Midsummer could turn out differently.
 - Singapore is cloudier than the Gulf, and its meters don't stand on building sites.
-- These were ECMWF's forecasts. A live plan uses the model that Open-Meteo picks for the place, which
-  can be another one.
 - Our calculation assumes a smaller black globe than a standard meter has. In strong sun the standard
   one reads higher.
 

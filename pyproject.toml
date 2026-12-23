@@ -35,6 +35,11 @@ api = [
     "uvicorn[standard]>=0.52.0,<0.53.0",
     "starlette>=1.3.0,<1.4.0",
     "redis>=5.2,<6",
+    # Reads Open-Meteo's open data. GPL-2.0: fine on our own server, but leave it out of anything
+    # handed to a customer (docs/DATA.md).
+    "omfiles>=1.2,<2",
+    # Which clock a site in "another country" keeps.
+    "tzfpy>=2.1,<3",
 ]
 ml = ["scikit-learn>=1.4,<1.10", "joblib>=1.3,<1.6"]
 demo = ["streamlit>=1.30,<1.50", "pandas>=2.0,<3", "altair>=5.0,<6"]

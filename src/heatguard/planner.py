@@ -48,8 +48,8 @@ DAY_SLOTS = 24 * SLOTS_PER_HOUR
 HORIZON_SLOTS = 30 * SLOTS_PER_HOUR
 
 MIN_BLOCK_SLOTS = 2 * SLOTS_PER_HOUR   # nobody travels to site for less than two hours
-# UAE Labour Law art. 18 allows five consecutive hours, then at least an hour's break. We
-# use it everywhere, even where the site's own shift runs longer.
+# UAE Labour Law art. 18 allows five consecutive hours, then at least an hour's break. Shifts we
+# suggest keep to that. A site's own shift may stand without it, but not in the Gulf.
 MAX_BLOCK_SLOTS = 5 * SLOTS_PER_HOUR
 MIN_BREAK_SLOTS = 1 * SLOTS_PER_HOUR
 NORMAL_BREAK_SLOTS = 3                 # up to 1.5 h is a meal break, longer is a split shift
@@ -772,7 +772,10 @@ def plan_days(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> lis
         for k, task in enumerate(tasks):
             minutes[row, :span, k] = grid.lawful(task)[base:base + span] * SLOT_MINUTES / 60
     ban = _ban_slots(grid.slots.site.country, usable)
-    pattern = _best_shape(*_halves(minutes, quota, tasks), *_candidates(request, usual, ban))
+    in_gulf = grid.slots.site.country in calendar_ban.GCC_BANS
+    pattern = _best_shape(
+        *_halves(minutes, quota, tasks), *_candidates(request, usual, ban, strict_breaks=in_gulf)
+    )
 
     plans = {
         day: _fill_day(grid, day, request, tasks, quota, pattern, minutes[row])
@@ -833,9 +836,12 @@ def _ban_slots(country: str, days: Sequence[date]) -> tuple[int, int] | None:
 
 
 def _candidates(
-    request: PlanRequest, usual: Sequence[int], ban: tuple[int, int] | None
+    request: PlanRequest, usual: Sequence[int], ban: tuple[int, int] | None, *, strict_breaks: bool
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Every pattern the site could run, and what each would cost in disruption."""
+    """Every pattern the site could run, and what each would cost in disruption.
+
+    With ``strict_breaks`` the usual shift only counts if no stretch in it is too long.
+    """
     n, today = len(usual), _shape_of(usual)
     legal_break = ban[1] - ban[0] if ban else 0
     longest_block = max(MAX_BLOCK_SLOTS, -(-n // 2))  # over ten hours, blocks must be longer
@@ -845,6 +851,12 @@ def _candidates(
         legal_break,
     )
     shapes = _shift_shapes(n, longest_block, longest_break)
+    a, b, c, d = today
+    stretch = d - a if c - b < MIN_BREAK_SLOTS else max(b - a, d - c)
+    if not (shapes == np.array(today)).all(axis=1).any() and (
+        stretch <= longest_block or not strict_breaks
+    ):
+        shapes = np.vstack([shapes, today])
     a, b, c, d = shapes.T
     fits = (
         (a >= request.limits.earliest_min / SLOT_MINUTES)

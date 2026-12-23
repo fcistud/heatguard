@@ -1,24 +1,23 @@
-"""Live weather: caching, honest staleness, call limits, and a key that never leaks.
+"""Live weather: caching, honest staleness, call limits, local clocks, and a key that never leaks.
 
-No test here touches the network. The upstream is a stand-in that returns a real
-committed payload, so parsing is exercised for real.
+No test here touches the network. Reading the open data is tested in ``test_opendata.py``.
 """
 from __future__ import annotations
 
-import json
 import logging
 import math
 import threading
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
-from heatguard._paths import CACHE_DIR
 from heatguard.sites import get_site, load_sites
-from heatguard.types import Site
-from heatguard.weather import live
+from heatguard.slots import build_slots
+from heatguard.types import Site, Weather
+from heatguard.weather import live, openmeteo
 from heatguard.weather.live import LiveWeather, WeatherUnavailable
 
 NOW = datetime(2026, 7, 1, 6, 0, tzinfo=timezone.utc)
@@ -38,18 +37,18 @@ class Clock:
 
 
 class Upstream:
-    """Counts calls and can be told to fail."""
+    """Warm, dry weather for any place and day. Counts calls and can be told to fail."""
 
     def __init__(self) -> None:
-        self.calls: list[tuple[str, dict]] = []
+        self.calls: list[tuple[Site, str, date, date]] = []
         self.down = False
-        self.payload = json.loads((CACHE_DIR / "dubai_forecast_2d_past1d.json").read_text())
+        self.air_c = 35.0
 
-    def __call__(self, url: str, params: dict) -> dict:
-        self.calls.append((url, params))
+    def __call__(self, site: Site, kind: str, first: date, last: date) -> tuple[Weather, ...]:
+        self.calls.append((site, kind, first, last))
         if self.down:
             raise WeatherUnavailable("weather service replied 503")
-        return self.payload
+        return tuple(Weather(t, self.air_c, 40, 3, 0, 0, 20, 1010) for t in live._clock(site.tz, first, last))
 
 
 @pytest.fixture
@@ -111,9 +110,9 @@ def test_a_burst_of_requests_makes_one_call(monkeypatch):
     monkeypatch.setenv(live.ENV_ENABLED, "1")
     upstream, gate = Upstream(), threading.Event()
 
-    def slow(url, params):
+    def slow(*question):
         gate.wait(2)
-        return upstream(url, params)
+        return upstream(*question)
 
     weather = LiveWeather(fetch=slow, clock=Clock())
     threads = [threading.Thread(target=weather.forecast, args=(SITE,)) for _ in range(8)]
@@ -126,9 +125,16 @@ def test_a_burst_of_requests_makes_one_call(monkeypatch):
 def test_only_a_rounded_position_leaves_the_process(feed):
     weather, upstream, _ = feed
     weather.forecast(SITE)
-    _, params = upstream.calls[0]
-    assert (params["latitude"], params["longitude"]) == (25.13, 55.23)
-    assert "Al Quoz" not in json.dumps(params)
+    asked_for = upstream.calls[0][0]
+    assert (asked_for.lat, asked_for.lon, asked_for.name) == (25.13, 55.23, "")
+
+
+def test_a_forecast_starts_today_on_the_sites_own_clock(feed):
+    weather, upstream, clock = feed
+    clock.now = datetime(2026, 7, 1, 21, 0, tzinfo=timezone.utc)  # already 2 July in Dubai
+    got = weather.forecast(SITE)
+    assert upstream.calls[0][2:] == (date(2026, 7, 2), date(2026, 7, 6))
+    assert got.today == got.samples[0].timestamp.date() == date(2026, 7, 2)
 
 
 def test_calls_are_capped_per_hour(feed, monkeypatch):
@@ -193,51 +199,138 @@ def test_past_weather_is_fetched_once_and_falls_back_to_the_committed_summer(fee
     weather, upstream, _ = feed
     weather.last_summer(SITE)
     weather.last_summer(SITE)
-    assert len(upstream.calls) == 1
-    assert upstream.calls[0][1]["start_date"] == "2025-05-01"
+    assert [c[1:] for c in upstream.calls] == [("archive", date(2025, 5, 1), date(2025, 9, 30))]
     upstream.down = True
     assert weather.last_summer(get_site("riyadh")).samples[0].timestamp.year == 2024
     with pytest.raises(WeatherUnavailable, match="Past weather is not available"):
         weather.last_summer(replace(SITE, lat=22.0))
 
 
-def test_missing_values_are_never_read_as_cool_weather(feed):
-    weather, upstream, _ = feed
-    upstream.payload["hourly"]["temperature_2m"][5] = None
-    assert math.isnan(weather.forecast(SITE).samples[5].tdb_c)
-
-
-@pytest.mark.parametrize("payload", [{}, {"hourly": {}}, {"hourly": {"time": []}}, {"error": True}])
-def test_an_unreadable_reply_is_an_outage_not_a_crash(feed, payload):
-    weather, upstream, _ = feed
-    upstream.payload = payload
-    with pytest.raises(WeatherUnavailable):
-        weather.forecast(SITE)
-
-
-# --- the commercial key ----------------------------------------------------------
-
-
-def test_a_key_moves_calls_to_the_customer_hosts(feed, monkeypatch):
+def test_a_blank_forecast_is_an_outage(feed):
     weather, upstream, clock = feed
     weather.forecast(SITE)
-    assert upstream.calls[0][0] == "https://api.open-meteo.com/v1/forecast"
-    assert "apikey" not in upstream.calls[0][1]
+    upstream.air_c = math.nan
+    clock.advance(hours=2)
+    assert weather.forecast(SITE).source == "stale"
+
+
+# --- the site's own clock ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("tz, first, hours, what", [
+    ("Asia/Dubai", date(2026, 7, 1), 72, "nothing odd"),
+    ("America/Los_Angeles", date(2027, 3, 13), 72, "clocks go forward on the 14th"),
+    ("America/Los_Angeles", date(2026, 10, 31), 72, "clocks go back on the 1st"),
+    ("Africa/Cairo", date(2027, 4, 29), 72, "clocks go forward at midnight"),
+    ("Asia/Kolkata", date(2026, 7, 1), 73, "half an hour off"),
+    ("Asia/Kathmandu", date(2026, 7, 1), 73, "a quarter of an hour off"),
+])
+def test_every_day_has_48_half_hours_whatever_the_clocks_do(tz, first, hours, what):
+    stamps = live._clock(tz, first, first + timedelta(days=2))
+    assert len(stamps) == hours, what
+    rows = [Weather(t, 30, 40, 3, 0, 0, 20, 1010) for t in stamps]
+    starts = build_slots(rows, Site("", 30.0, 31.0, 0, tz, "ZZ")).starts
+    for day in (first, first + timedelta(days=1)):
+        assert [(s.hour, s.minute) for s in starts if s.date() == day] == [
+            (i // 2, 30 * (i % 2)) for i in range(48)
+        ]
+
+
+def test_the_weather_follows_the_sun_when_the_clocks_change(monkeypatch):
+    """Noon by the clock is an hour earlier in the day after the clocks go forward."""
+    monkeypatch.setattr(live, "_service", lambda kind: None)
+    monkeypatch.setattr(live, "_from_open_data", lambda site, kind, hours: [
+        Weather(datetime.fromtimestamp(h * 3600, timezone.utc), h % 24, 40, 3, 0, 0, 20, 1010) for h in hours
+    ])
+    fresno = Site("", 36.7, -119.8, 0, "America/Los_Angeles", "ZZ")
+    rows = live.fetch(fresno, "forecast", date(2027, 3, 13), date(2027, 3, 14))
+    at_noon = [w.tdb_c for w in rows if w.timestamp.hour == 12]  # the hour of the day in UTC
+    assert at_noon == [20, 19]
+    assert rows[0].timestamp.tzinfo == ZoneInfo("America/Los_Angeles")
+
+
+# --- the paid service, if there is one --------------------------------------------
+
+
+def _reply(first: str, last: str) -> dict:
+    """What Open-Meteo sends for these days, with the hour of the day as the temperature."""
+    days = (date.fromisoformat(last) - date.fromisoformat(first)).days + 1
+    start = datetime.fromisoformat(first)
+    times = [f"{start + timedelta(hours=i):%Y-%m-%dT%H:%M}" for i in range(24 * days)]
+    hourly = {name: [i % 24 for i in range(24 * days)] for name in openmeteo.HOURLY_VARS}
+    return {"utc_offset_seconds": 0, "hourly": {"time": times, **hourly}}
+
+
+@pytest.fixture
+def service(feed, monkeypatch):
+    """Calls to the paid service, and whether the open data was used after all."""
+    asked: list[tuple[str, dict]] = []
+
+    def http_get(url, params):
+        asked.append((url, params))
+        if isinstance(service.reply, Exception):
+            raise service.reply
+        return service.reply or _reply(params["start_date"], params["end_date"])
+
+    service.reply = None
+    monkeypatch.setattr(live, "_http_get", http_get)
+    monkeypatch.setattr(live, "_from_open_data", lambda site, kind, hours: [
+        Weather(datetime.fromtimestamp(h * 3600, timezone.utc), 99, 40, 3, 0, 0, 20, 1010) for h in hours
+    ])
     monkeypatch.setenv(live.ENV_API_KEY, SECRET)
-    clock.advance(hours=1)
-    weather.forecast(SITE)
-    weather.last_summer(SITE)
-    (url, params), (archive_url, _) = upstream.calls[1:]
-    assert url == "https://customer-api.open-meteo.com/v1/forecast"
-    assert archive_url == "https://customer-archive-api.open-meteo.com/v1/archive"
-    assert params["apikey"] == SECRET
+    return service, asked
 
 
-def test_hosts_can_be_overridden(feed, monkeypatch):
-    weather, upstream, _ = feed
+DAY = date(2026, 7, 1)
+
+
+def test_without_a_key_only_the_open_data_is_used(service, monkeypatch):
+    _, asked = service
+    monkeypatch.delenv(live.ENV_API_KEY)
+    assert live.fetch(SITE, "forecast", DAY, DAY)[0].tdb_c == 99
+    assert asked == []
+
+
+def test_with_a_key_the_paid_service_is_asked_first(service):
+    _, asked = service
+    rows = live.fetch(SITE, "forecast", DAY, DAY)
+    live.fetch(SITE, "archive", DAY, DAY)
+    assert [url for url, _ in asked] == [
+        "https://customer-api.open-meteo.com/v1/forecast",
+        "https://customer-archive-api.open-meteo.com/v1/archive",
+    ]
+    params = asked[0][1]
+    assert (params["apikey"], params["models"]) == (SECRET, "ecmwf_ifs")
+    assert (params["start_date"], params["end_date"]) == ("2026-06-30", "2026-07-01")
+    # Midnight in Dubai is 20:00 UTC the day before.
+    assert (rows[0].timestamp.isoformat(), rows[0].tdb_c) == ("2026-07-01T00:00:00+04:00", 20)
+    assert len(rows) == 24
+
+
+@pytest.mark.parametrize("reply", [
+    WeatherUnavailable("weather service replied 503"), {"error": True}, {"hourly": {}},
+    {"hourly": {"time": []}}, _reply("2026-06-30", "2026-06-30"),
+], ids=["down", "error", "empty", "no hours", "half the hours"])
+def test_when_the_paid_service_fails_the_open_data_steps_in(service, reply):
+    fake, asked = service
+    fake.reply = reply
+    assert live.fetch(SITE, "forecast", DAY, DAY)[0].tdb_c == 99
+    assert len(asked) == 1
+
+
+def test_missing_values_are_never_read_as_cool_weather(service):
+    fake, _ = service
+    fake.reply = _reply("2026-06-30", "2026-07-01")
+    fake.reply["hourly"]["temperature_2m"][25] = None
+    assert math.isnan(live.fetch(SITE, "forecast", DAY, DAY)[5].tdb_c)
+
+
+def test_our_own_copy_of_the_service_needs_no_key(service, monkeypatch):
+    _, asked = service
+    monkeypatch.delenv(live.ENV_API_KEY)
     monkeypatch.setenv(live.ENV_FORECAST_URL, "https://weather.internal/v1/forecast")
-    weather.forecast(SITE)
-    assert upstream.calls[0][0] == "https://weather.internal/v1/forecast"
+    live.fetch(SITE, "forecast", DAY, DAY)
+    assert asked[0][0] == "https://weather.internal/v1/forecast" and "apikey" not in asked[0][1]
 
 
 @pytest.mark.parametrize("failure", ["status", "timeout", "not_json"])
@@ -265,6 +358,10 @@ def test_the_key_never_reaches_an_error_a_log_or_a_trace(monkeypatch, caplog, ca
     monkeypatch.setenv(live.ENV_ENABLED, "1")
     monkeypatch.setenv(live.ENV_API_KEY, SECRET)
 
+    def no_open_data(site, kind, hours):
+        raise WeatherUnavailable("open data replied 503")
+
+    monkeypatch.setattr(live, "_from_open_data", no_open_data)
     with caplog.at_level(logging.DEBUG), pytest.raises(WeatherUnavailable) as caught:
         LiveWeather(clock=Clock()).forecast(SITE)
 
@@ -303,17 +400,3 @@ def test_live_calls_are_counted_without_naming_the_site(feed):
     live_lines = [x for x in lines if 'site_key="live"' in x]
     assert any('outcome="network_ok"' in x for x in live_lines)
     assert not any("quoz" in x.lower() for x in lines)
-
-
-def test_free_tier_reminder(monkeypatch, capsys):
-    from heatguard.observability import configure_logging
-
-    configure_logging()
-    monkeypatch.setenv(live.ENV_ENABLED, "1")
-    monkeypatch.delenv(live.ENV_API_KEY, raising=False)
-    live.log_licence_reminder()
-    assert "non-commercial" in capsys.readouterr().err
-    monkeypatch.setenv(live.ENV_API_KEY, SECRET)
-    live.log_licence_reminder()
-    out = capsys.readouterr()
-    assert "non-commercial" not in out.err + out.out and SECRET not in out.err + out.out

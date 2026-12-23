@@ -12,6 +12,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
 
 import numpy as np
+import tzfpy
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from . import borders, calendar_ban, crew_card, meter, planner, season_check
@@ -23,14 +24,14 @@ from .weather.live import ATTRIBUTION, LIVE, WeatherFeed
 PLAN_DAYS = 4
 MAX_TASKS = 4  # the task-order search grows with every extra task
 
-COUNTRIES: dict[str, tuple[str, str]] = {  # name, time zone
+COUNTRIES: dict[str, tuple[str, str | None]] = {  # name, time zone (None: look it up)
     "AE": ("United Arab Emirates", "Asia/Dubai"),
     "SA": ("Saudi Arabia", "Asia/Riyadh"),
     "QA": ("Qatar", "Asia/Qatar"),
     "KW": ("Kuwait", "Asia/Kuwait"),
     "OM": ("Oman", "Asia/Muscat"),
     "BH": ("Bahrain", "Asia/Bahrain"),
-    "ZZ": ("Another country", "auto"),
+    "ZZ": ("Another country", None),
 }
 BORDER_TOWN_KM = 5     # our borders are rough, and towns like Al Ain and Buraimi touch
 OFFSHORE_KM = 150      # platforms and islands lie well outside any border
@@ -186,6 +187,7 @@ def resolve_site(spec: SiteInput) -> Site:
             f"That point is {where}. Check the country and the coordinates: they decide which "
             "midday ban applies."
         )
+    tz = tz or tzfpy.get_tz(spec.lon, spec.lat)
     return Site(spec.name or "Your site", spec.lat, spec.lon, 0, tz, spec.country)
 
 

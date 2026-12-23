@@ -84,7 +84,8 @@ directly. `policy_retrieval` stays above `policy_rag`.
 
 - Alert: `weather-ingest-failure` and/or `forecast-cache-stale`
 - Symptoms: forecast panel empty or stale; logs show `weather.fetch` with
-  `outcome` in `timeout` / `http_error` / `parse_error`; Open-Meteo slow or down.
+  `outcome` in `timeout` / `http_error` / `parse_error`; Open-Meteo's open data
+  slow, moved or no longer updated.
 - Important: **cache hits can look healthy** while the upstream is down — the
   freshness alert covers age \> 26 hours even when success-ratio SLI looks fine.
 
@@ -106,6 +107,7 @@ committed caches remain available. Compliance chain is unaffected.
 ```bash
 # Log filter (Cloud Logging / local JSON logs)
 # event="weather.fetch" AND outcome!="cache_hit" AND outcome!="network_ok"
+# Live plans log weather.live_failed, weather.archive_failed or weather.service_failed, with a reason.
 
 # Metric query
 sum(rate(heatguard_weather_fetch_total{outcome=~"timeout|http_error|parse_error"}[15m]))
@@ -114,6 +116,13 @@ sum(rate(heatguard_weather_fetch_total{outcome=~"timeout|http_error|parse_error"
 # Cache age on the running container (forecast freshness)
 find "${HEATGUARD_CACHE_DIR:-data/cache}" -name '*_forecast_*.json' -printf '%T@ %p\n' | sort -n
 ```
+
+| Reason in the log | What to do |
+|---|---|
+| `open data replied 404`, or `open data was unreadable` | The files have moved or changed. Set `HEATGUARD_OPENMETEO_API_KEY` to switch to the paid service, then update `weather/opendata.py`. |
+| `the open data has no recent forecast` | Open-Meteo has stopped updating it. Set the key if this lasts. |
+| `open data could not be read (ModuleNotFoundError)` | The server was built without the `api` extra, which brings `omfiles`. |
+| `hourly weather call limit reached` | Our own cap, `MAX_CALLS_PER_HOUR` in `weather/live.py`. Look for a script that plans many places. |
 
 ### Escalation
 
@@ -915,13 +924,14 @@ terraform force-unlock LOCK_ID
 ## Egress
 
 Only these destinations are expected from the Cloud Run service. Anything
-else is unexpected egress. Open-Meteo and the identity object remain the
+else is unexpected egress. Open-Meteo's data and the identity object remain the
 **public** outbound HTTPS dependencies; Memorystore is private-range only
 (`--vpc-egress=private-ranges-only`) so it does not widen public egress.
 
 | Destination | Why | Direction |
 |---|---|---|
-| Open-Meteo (`archive-api.open-meteo.com`, `api.open-meteo.com`) | Archive + forecast weather for WBGT | egress HTTPS |
+| Open-Meteo's open data (`openmeteo.s3.amazonaws.com`) | Forecasts and past summers | egress HTTPS |
+| Open-Meteo's paid service (`customer-api.open-meteo.com`, `customer-archive-api.open-meteo.com`) | The same, only if a key is set | egress HTTPS |
 | Cloud Storage identity object (`gs://…/identity/heatguard-identity.db`) | Read-only operator identity snapshot (ADR-1) | egress HTTPS (GCS) |
 | Memorystore Redis (private IP, `HEATGUARD_QUOTA_REDIS_URL`) | Shared quota counters (WO-008/WO-009) | private-range TCP via VPC connector |
 

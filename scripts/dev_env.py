@@ -30,7 +30,7 @@ def dev_settings() -> dict[str, str]:
         "HEATGUARD_IDENTITY_OBJECT_URI": (
             FIXTURES / "identity" / "heatguard-identity-test.db"
         ).as_uri(),
-        # Real forecasts and any location. Falls back to the committed samples when offline.
+        # Real weather for any place. Set it to 0 to work offline with the committed samples.
         "HEATGUARD_LIVE_WEATHER": "1",
     }
 

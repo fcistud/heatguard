@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { PlanDay, PlanResponse } from "../../types";
 import { api, ApiError } from "../../api";
 import type { SiteForm } from "../../lib/question";
-import { formProblem, planQuestion } from "../../lib/question";
+import { breaksTooLittle, formProblem, planQuestion } from "../../lib/question";
 import {
   STATUS_TEXT, applyLever, averages, cycle, firstOpenDay, headline, leverText, squeezed, stretches,
 } from "../../lib/plan";
@@ -282,7 +282,15 @@ export function PlanView({ form, onChange }: Props) {
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
               {answer.legal.description}
+              {answer.site.country === "ZZ" && answer.local_time &&
+                ` Times are local: it was ${answer.local_time.slice(11)} at the site when we made this plan.`}
             </p>
+            {breaksTooLittle(form) && (
+              <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+                Our Gulf plans keep each stretch to about five hours, with at least an hour's break between.
+                Your usual shift doesn't, so it changes even on a mild day.
+              </p>
+            )}
             <div className="mt-5 max-w-2xl">
               <Gain plan={answer} />
             </div>

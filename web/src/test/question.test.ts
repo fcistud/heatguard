@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, loadForm,
+  breaksTooLittle, CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, loadForm,
   planQuestion, saveForm, shiftQuestion, usualBlocks,
 } from "../lib/question";
 import { readHash, shareLink } from "../lib/view";
@@ -26,6 +26,21 @@ describe("the questions the page asks", () => {
       if (ban) expect(blocks.every((b) => b.end_min <= ban[0] || b.start_min >= ban[1])).toBe(true);
     }
     expect(new Set(CITIES.map((c) => c.country)).size).toBe(COUNTRIES.length - 1);
+  });
+});
+
+describe("a shift that the Gulf's break rule changes", () => {
+  it.each([
+    ["the form's own shift", {}, false],
+    ["half an hour for lunch", { start: 360, end: 870, breakStart: 600, breakEnd: 630 }, true],
+    ["straight through", { start: 360, end: 840, hasBreak: false }, true],
+    ["six hours before the break", { start: 300, end: 960, breakStart: 660, breakEnd: 780 }, true],
+    ["a half day", { start: 360, end: 660, hasBreak: false }, false],
+    ["a half day with half an hour's break", { start: 360, end: 630, breakStart: 480, breakEnd: 510 }, false],
+    ["twelve hours in two halves", { start: 300, end: 1140, breakStart: 660, breakEnd: 780 }, false],
+    ["half an hour for lunch in Singapore", { key: "", country: "ZZ", end: 870, breakStart: 600, breakEnd: 630 }, false],
+  ] as const)("%s: %j", (_, change, changes) => {
+    expect(breaksTooLittle({ ...DEFAULT_FORM, ...change })).toBe(changes);
   });
 });
 

@@ -73,9 +73,9 @@ npm ci --prefix web
 uv run scripts/run_demo.sh
 ```
 
-Open <http://localhost:5173/dashboard/>. Last summer works offline for seven Gulf cities, and the shift
-plan has a sample forecast for four of them. Set `HEATGUARD_LIVE_WEATHER=1` for live forecasts and any
-other location.
+Open <http://localhost:5173/dashboard/>. The weather is live, for any place in the world. Without a
+connection, last summer still works for seven Gulf cities, and `HEATGUARD_LIVE_WEATHER=0` gives four of
+them a sample forecast.
 
 ```bash
 uv run pytest -q
@@ -83,8 +83,9 @@ uv run pytest -q
 
 ## How it works
 
-1. **Weather.** Hourly temperature, humidity, wind and sun from [Open-Meteo](https://open-meteo.com).
-   Readings from a meter on site can correct it.
+1. **Weather.** Hourly temperature, humidity, wind and sun for any place, from
+   [Open-Meteo's open data](https://github.com/open-meteo/open-data) (ECMWF's 9 km model). Readings from
+   a meter on site can correct it.
 2. **Heat stress.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
 3. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
    the person is used to the heat. ISO 7933 checks body temperature and water loss over the shift.
@@ -106,5 +107,6 @@ The plan comes from rules and an exact search. No AI decides when anyone works. 
 | [Testing](docs/TESTING.md) | Test suite, golden files and gates |
 | [Deploy](docs/DEPLOY_GCP.md), [runbooks](docs/RUNBOOKS.md), [observability](docs/OBSERVABILITY.md) | Running it on Google Cloud |
 
-Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). Its free service is for
-non-commercial use. MIT licence.
+Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). Our code is under the MIT licence.
+One package that the server uses is GPL-2.0, so read [this note](docs/DATA.md#licences-for-live-weather)
+before you hand the server to anyone else.

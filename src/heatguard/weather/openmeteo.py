@@ -1,7 +1,6 @@
-"""Open-Meteo client.
+"""Client for Open-Meteo's web service, for refreshing the samples by hand.
 
-Archive (reanalysis) for replaying real days/seasons, and the forecast endpoint
-for a near-live signal. Responses are cached under ``HEATGUARD_CACHE_DIR``
+Past summers for replaying real days and seasons, and forecasts. Responses are cached under ``HEATGUARD_CACHE_DIR``
 (default ``data/cache/``) so the stage demo never touches the network. Wind is
 requested in m/s and pressure comes in hPa, matching the engine's ``Weather`` units.
 
@@ -12,8 +11,8 @@ consumer in HeatGuard reads the ``07:00`` row as "07:00 to 08:00", so
 (:func:`to_hour_means`). Reading the stamps literally under-reports morning WBGT
 by 1-2 degC, because it pairs the 07:00-08:00 shift with 06:00-07:00 sunlight.
 
-**Licence.** The hosts below are the free tier, which is for non-commercial use.
-See :mod:`heatguard.weather.live` for the commercial (keyed) endpoints.
+**Licence.** The hosts below are free for non-commercial use. Live plans don't use them: see
+:mod:`heatguard.weather.live`.
 """
 from __future__ import annotations
 

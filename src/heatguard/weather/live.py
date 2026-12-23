@@ -2,8 +2,12 @@
 
 The committed files under ``data/cache/`` are samples: they make tests and demos
 repeatable, and they never change. A plan for tomorrow needs tomorrow's forecast, so this
-module asks Open-Meteo when ``HEATGUARD_LIVE_WEATHER`` is on.
+module fetches one when ``HEATGUARD_LIVE_WEATHER`` is on.
 
+* **Where from.** Open-Meteo's open data (:mod:`heatguard.weather.opendata`), which needs no key
+  and may be used commercially. With ``HEATGUARD_OPENMETEO_API_KEY`` set, Open-Meteo's paid
+  service is asked first, for the same forecast. Their free web service is never used: it is for
+  non-commercial use, and it counts requests by internet address, which cloud servers share.
 * A forecast is reused for an hour. If a refresh fails, the last one is used for up to a
   day and labelled ``stale`` with the time it was fetched. After that there is no plan:
   an old forecast must not pass for a new one.
@@ -12,14 +16,13 @@ module asks Open-Meteo when ``HEATGUARD_LIVE_WEATHER`` is on.
 * Nothing is written to disk. Coordinates are rounded to about a kilometre before they
   leave this process, which is finer than the weather model and vaguer than a site.
 
-**Licence.** Open-Meteo's free endpoints are for non-commercial use. Set
-``HEATGUARD_OPENMETEO_API_KEY`` before charging for a service built on this: calls then go
-to the ``customer-`` hosts. The key travels in the URL, so these requests are kept out of
-traces and error messages carry a status, never an address.
+The paid service wants its key in the URL. So these requests are kept out of traces, and error
+messages carry a status, never an address.
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import threading
@@ -29,12 +32,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from .._paths import CACHE_DIR
 from ..observability import get_logger
 from ..observability.metrics import observe_weather_fetch
 from ..types import Site, Weather
-from . import openmeteo
+from . import opendata, openmeteo
 
 log = get_logger(__name__)
 
@@ -49,7 +53,8 @@ FORECAST_DAYS = 5  # today, three days to plan ahead, and the night after the la
 FRESH_FOR = timedelta(hours=1)
 USABLE_FOR = timedelta(hours=24)
 RETRY_AFTER = timedelta(minutes=1)
-MAX_CALLS_PER_HOUR = 1000  # Open-Meteo's free tier allows 5,000
+OLDEST_RUN = timedelta(hours=24)  # a new forecast is started every 6 hours and out about 6 hours later
+MAX_CALLS_PER_HOUR = 1000
 MAX_PLACES = 256
 MAX_SEASONS = 24
 TIMEOUT_S = 12.0
@@ -57,6 +62,7 @@ _SAMPLE_PAST_DAYS = 1  # the committed forecasts start the day before they were 
 _SAME_PLACE_DEG = 0.25  # weather-model grid spacing
 
 Source = Literal["live", "stale", "sample", "archive"]
+Kind = Literal["forecast", "archive"]
 
 
 class WeatherUnavailable(RuntimeError):
@@ -93,26 +99,88 @@ def enabled() -> bool:
     return os.environ.get(ENV_ENABLED, "").strip().lower() in ("1", "true", "yes", "on")
 
 
-def _endpoint(kind: Literal["forecast", "archive"]) -> tuple[str, str | None]:
-    """URL and API key for a call. A key moves the default host to ``customer-``."""
+def fetch(site: Site, kind: Kind, first: date, last: date) -> tuple[Weather, ...]:
+    """Every hour of these days at a site, on the site's own clock.
+
+    From the paid service if there is one, else from the open data.
+    """
+    stamps = _clock(site.tz, first, last)
+    hours = [round(stamp.timestamp() / 3600) for stamp in stamps]
+    rows, service = None, _service(kind)
+    if service:
+        try:
+            rows = _from_service(*service, site, hours)
+        except WeatherUnavailable as exc:
+            log.warning("weather.service_failed", reason=str(exc))
+    if rows is None:
+        rows = _from_open_data(site, kind, hours)
+    return tuple(replace(row, timestamp=stamp) for row, stamp in zip(rows, stamps))
+
+
+def _clock(tz: str, first: date, last: date) -> list[datetime]:
+    """Every hour of these days by a local clock: always 24 a day, which the planner counts on.
+
+    When the clocks go forward in the night, the hour they skip gets the weather of the next one. When
+    they go back, the hour that comes round twice is counted once. Where the clock is half an hour off,
+    as in India, the hours start at half past, from 23:30 the night before. In Nepal that is a quarter
+    of an hour out.
+    """
+    start = datetime(first.year, first.month, first.day, tzinfo=ZoneInfo(tz))
+    hours = 24 * ((last - first).days + 1)
+    if start.utcoffset() % timedelta(hours=1):
+        start, hours = start - timedelta(minutes=30), hours + 1
+    return [start + timedelta(hours=i) for i in range(hours)]
+
+
+def _service(kind: Kind) -> tuple[str, str | None] | None:
+    """Address and key of Open-Meteo's paid service, or of our own copy of it, if one is set up."""
     key = os.environ.get(ENV_API_KEY, "").strip() or None
+    own = os.environ.get(ENV_FORECAST_URL if kind == "forecast" else ENV_ARCHIVE_URL, "").strip()
+    if own or not key:
+        return (own, key) if own else None
     free = openmeteo.FORECAST_URL if kind == "forecast" else openmeteo.ARCHIVE_URL
-    override = os.environ.get(ENV_FORECAST_URL if kind == "forecast" else ENV_ARCHIVE_URL, "")
-    if override.strip():
-        return override.strip(), key
-    return (free.replace("https://", "https://customer-") if key else free), key
+    return free.replace("https://", "https://customer-"), key
 
 
-def log_licence_reminder() -> None:
-    """Say once, at start-up, which licence terms apply."""
-    if enabled() and not os.environ.get(ENV_API_KEY, "").strip():
-        log.warning(
-            "weather.free_tier",
-            message=(
-                "Live weather is using Open-Meteo's free endpoints, which are for "
-                f"non-commercial use. Set {ENV_API_KEY} before charging customers."
-            ),
-        )
+def _from_service(url: str, key: str | None, site: Site, hours: list[int]) -> list[Weather]:
+    first, last = (datetime.fromtimestamp(h * 3600, timezone.utc).date() for h in (hours[0], hours[-1]))
+    params = {
+        "latitude": site.lat,
+        "longitude": site.lon,
+        "hourly": ",".join(openmeteo.HOURLY_VARS),
+        "models": "ecmwf_ifs",  # what our plans were tested on, and what the open data holds
+        "wind_speed_unit": "ms",
+        "timezone": "GMT",
+        "start_date": str(first),
+        "end_date": str(last),
+    }
+    if key:
+        params["apikey"] = key
+    rows = {round(w.timestamp.timestamp() / 3600): w for w in _parse(_http_get(url, params), site)}
+    if not rows.keys() >= set(hours):
+        raise WeatherUnavailable("weather service left out some hours", "parse_error")
+    return [rows[h] for h in hours]
+
+
+def _from_open_data(site: Site, kind: Kind, hours: list[int]) -> list[Weather]:
+    import httpx
+
+    try:
+        started = opendata.last_run() if kind == "forecast" else None
+        rows = opendata.hourly(site.lat, site.lon, hours)
+    except (httpx.TimeoutException, TimeoutError):
+        raise WeatherUnavailable("open data timed out", "timeout") from None
+    except httpx.HTTPStatusError as exc:
+        reply = f"open data replied {exc.response.status_code}"
+        raise WeatherUnavailable(reply, "http_error") from None
+    except (KeyError, TypeError, ValueError):
+        raise WeatherUnavailable("open data was unreadable", "parse_error") from None
+    except (httpx.HTTPError, ImportError, RuntimeError) as exc:
+        reason = f"open data could not be read ({type(exc).__name__})"
+        raise WeatherUnavailable(reason, "http_error") from None
+    if started and datetime.now(timezone.utc) - started > OLDEST_RUN:
+        raise WeatherUnavailable("the open data has no recent forecast")
+    return rows
 
 
 def _http_get(url: str, params: dict[str, Any]) -> dict:
@@ -139,12 +207,12 @@ def _http_get(url: str, params: dict[str, Any]) -> dict:
 
 
 class LiveWeather:
-    """In-memory cache in front of Open-Meteo. One instance per process."""
+    """In-memory cache in front of :func:`fetch`. One instance per process."""
 
     def __init__(
         self,
         *,
-        fetch: Callable[[str, dict[str, Any]], dict] = _http_get,
+        fetch: Callable[[Site, Kind, date, date], tuple[Weather, ...]] = fetch,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     ) -> None:
         self._fetch = fetch
@@ -170,8 +238,11 @@ class LiveWeather:
                 return replace(held, asked_at=now)
             failed = self._failed_at.get(key)
             if failed is None or now - failed >= RETRY_AFTER:
+                today = now.astimezone(ZoneInfo(site.tz)).date()
                 try:
-                    feed = self._load(site, "forecast", {"forecast_days": FORECAST_DAYS})
+                    feed = self._load(
+                        site, "forecast", today, today + timedelta(days=FORECAST_DAYS - 1)
+                    )
                 except WeatherUnavailable as exc:
                     self._failed_at[key] = now
                     log.warning("weather.live_failed", reason=str(exc), has_fallback=held is not None)
@@ -199,9 +270,7 @@ class LiveWeather:
                 if held:
                     return held
                 try:
-                    feed = self._load(
-                        site, "archive", {"start_date": str(start), "end_date": str(end)}
-                    )
+                    feed = self._load(site, "archive", start, end)
                 except WeatherUnavailable as exc:
                     log.warning("weather.archive_failed", reason=str(exc))
                 else:
@@ -242,22 +311,14 @@ class LiveWeather:
                 raise WeatherUnavailable("hourly weather call limit reached")
             self._calls.append(now)
 
-    def _load(self, site: Site, kind: Literal["forecast", "archive"], window: dict) -> WeatherFeed:
+    def _load(self, site: Site, kind: Kind, first: date, last: date) -> WeatherFeed:
         self._spend_call()
-        url, key = _endpoint(kind)
-        lat, lon, tz = _place(site)
-        params = {
-            "latitude": lat,
-            "longitude": lon,
-            "hourly": ",".join(openmeteo.HOURLY_VARS),
-            "wind_speed_unit": "ms",
-            "timezone": tz,
-        } | window
-        if key:
-            params["apikey"] = key
+        lat, lon, _ = _place(site)
         started, outcome = time.perf_counter(), "network_ok"
         try:
-            samples = _parse(self._fetch(url, params), site)
+            samples = self._fetch(replace(site, name="", lat=lat, lon=lon), kind, first, last)
+            if not any(math.isfinite(w.tdb_c) for w in samples):
+                raise WeatherUnavailable("the weather came back blank", "parse_error")
         except WeatherUnavailable as exc:
             outcome = exc.outcome
             raise
@@ -283,7 +344,7 @@ class LiveWeather:
 
 
 def last_summer_window(today: date) -> tuple[date, date]:
-    """1 May to 30 September of the last summer that reanalysis already covers."""
+    """1 May to 30 September of the last full summer. The paid service needs a few days to have it."""
     year = today.year if today >= date(today.year, 10, 7) else today.year - 1
     return date(year, 5, 1), date(year, 9, 30)
 

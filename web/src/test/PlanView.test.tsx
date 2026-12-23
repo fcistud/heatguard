@@ -33,6 +33,15 @@ describe("PlanView", () => {
     expect(screen.getByText("This plan").closest("div")).toHaveTextContent("4.4 h");
   });
 
+  it("says what time it is at a site outside the Gulf, so that a wrong clock stands out", async () => {
+    const answer = planAnswer();
+    answer.site.country = "ZZ";
+    answer.local_time = "2026-06-21T17:45";
+    plan.mockResolvedValue(answer);
+    show();
+    expect(await screen.findByText(/it was 17:45 at the site when we made this plan/)).toBeInTheDocument();
+  });
+
   it("does not let sample weather pass for a forecast", async () => {
     plan.mockResolvedValue(planAnswer());
     show();

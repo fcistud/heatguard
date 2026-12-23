@@ -24,7 +24,7 @@ eval "$(python3 scripts/dev_env.py)"      # made-up keys: the API will not start
 uv run uvicorn heatguard.api:app
 ```
 
-Add `export HEATGUARD_LIVE_WEATHER=1` for real forecasts. Without it you get labelled samples.
+That turns on real forecasts. For the labelled samples instead, `export HEATGUARD_LIVE_WEATHER=0`.
 
 This serves on `http://localhost:8000` with CORS limited to the Vite origins
 `http://localhost:5173` and `http://127.0.0.1:5173` by default. Override with
