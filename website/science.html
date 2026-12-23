@@ -1,319 +1,112 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-GB">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HeatGuard — How it works</title>
-  <meta name="description" content="How HeatGuard works: the heat index, work and rest limits, water, new arrivals, how a plan is chosen, and the record it keeps." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="app.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>How it works | HeatGuard documentation</title>
+<meta name="description" content="How HeatGuard works: the heat index, work and rest limits, water, new arrivals, how a plan is chosen, and the record it keeps." />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="topbar">
-    <a class="brand" href="index.html" style="margin:0">
-      <span class="logo">🌡️</span>
-      <span class="wordmark">Heat<span class="guard">Guard</span></span>
-    </a>
-    <button class="menu-btn" data-menu-toggle aria-label="Open menu">☰</button>
+<header>
+  <div>
+    <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b"/><path d="M8 9.5h8v5H8z" fill="#ce4425"/></svg>HeatGuard</a>
+    <span>Documentation</span>
+    <a href="https://github.com/fcistud/heatguard">Source code</a>
   </div>
-  <div class="scrim"></div>
+</header>
+<div class="layout">
+  <details class="menu">
+    <summary>Contents</summary>
+    <nav aria-label="Documentation">
+      <a href="index.html">Overview</a>
+      <a href="problem.html">The problem</a>
+      <a href="solution.html">What it does</a>
+      <a href="science.html" aria-current="page">How it works</a>
+      <a href="data.html">Data and research</a>
+      <a href="roi.html">What we claim</a>
+      <a href="faq.html">Questions</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="glossary.html">Glossary</a>
+    </nav>
+  </details>
+  <main>
+    <h1>How it works</h1>
+    <p class="lead">Each section starts with the idea in plain words, then gives the detail. The method uses ISO 7243 for the heat index, the ACGIH tables for work and rest, ISO 7933 for heat strain, ISO 8996 for how hard a job is, and NIOSH guidance for new arrivals.</p>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <a class="brand" href="index.html">
-        <span class="logo">🌡️</span>
-        <span class="wordmark">Heat<span class="guard">Guard</span></span>
-      </a>
-      <nav>
-        <div class="nav-group-label">Documentation</div>
-        <ul class="nav">
-          <li><a href="index.html"><span class="ico">🏠</span> Overview</a></li>
-          <li><a href="problem.html"><span class="ico">🔥</span> The problem</a></li>
-          <li><a href="solution.html"><span class="ico">🦺</span> What it does</a></li>
-          <li><a class="active" href="science.html"><span class="ico">🔬</span> How it works</a></li>
-          <li><a href="data.html"><span class="ico">📊</span> Data &amp; research</a></li>
-          <li><a href="roi.html"><span class="ico">📏</span> What we claim</a></li>
-          <li><a href="faq.html"><span class="ico">❓</span> FAQ</a></li>
-          <li><a href="roadmap.html"><span class="ico">🗺️</span> Roadmap</a></li>
-          <li><a href="glossary.html"><span class="ico">📖</span> Glossary</a></li>
-        </ul>
-      </nav>
-      <div class="sidebar-footer">
-        <button class="theme-toggle" data-theme-toggle aria-label="Toggle color theme">
-          <span class="tt-icon" data-theme-icon>☀️</span>
-          <span data-theme-label>Light mode</span>
-        </button>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">▶ Run it</a>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard" target="_blank" rel="noopener">★ GitHub</a>
-      </div>
-    </aside>
+    <h2 id="wbgt">The heat index: WBGT</h2>
+    <p>Air temperature alone is a poor measure of danger. Wet-bulb globe temperature (WBGT) also counts humidity, sun and wind, which decide whether a body can cool itself. A humid, sunny day at 38 °C can be far more dangerous than a dry, breezy one at 45 °C.</p>
+    <p>ISO 7243 blends three thermometers:</p>
+    <table class="stack">
+      <tbody>
+        <tr><th scope="row">In the sun</th><td>0.7 × wet bulb + 0.2 × black globe + 0.1 × air temperature</td></tr>
+        <tr><th scope="row">In shade or at night</th><td>0.7 × wet bulb + 0.3 × air temperature</td></tr>
+      </tbody>
+    </table>
+    <p>The natural wet bulb shows how well sweat can cool the body. Its weight of 0.7 is why humidity matters so much. The black globe shows the heat that the sun adds. In shade it is close to the air temperature, so the second line leaves it out.</p>
+    <p>HeatGuard estimates outdoor WBGT from air temperature, humidity, wind, solar radiation and the sun's position. By day it uses the Liljegren model (2008), through ECMWF's <code>thermofeel</code> package. At night it uses Stull's wet-bulb formula. A reading from a meter on site can replace the estimate. Every value says where it came from: <code>liljegren</code>, <code>fallback</code> or <code>measured</code>.</p>
+    <p>The globe temperature is worked back from the WBGT value and passed to the body model as radiant temperature. Using the air temperature instead would badly understate the strain in the sun.</p>
 
-    <main class="content">
-      <article class="content-inner">
-        <p class="eyebrow">How it works</p>
-        <h1>The science, explained</h1>
-        <p class="lead">
-          Each idea is explained twice: in plain words, then in technical detail. The last part
-          shows how the pieces make a plan for a whole shift.
-        </p>
+    <h3 id="how-close">How close the estimate is</h3>
+    <p>We compared it with hourly readings from <span data-figure="stations.count">14</span> weather stations in and around the seven cities, using each station's temperature, humidity and wind. Between 04:00 and 20:00 it was within 1 °C <span data-figure="stations.within_1c_pct">62</span>% of the time and within 2 °C <span data-figure="stations.within_2c_pct">88</span>% of the time. It reads too cool at the Doha, Muscat and Bahrain airports and too hot inland. On every station's readings, moving the shift still fits more work inside the limits: <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day. The claims page has <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#checked-against-weather-stations">the results for each station</a>.</p>
+    <p>Weather stations do not measure WBGT, so we also compared it with <span data-figure="meters.meters">31</span> outdoor heat meters that Singapore's government runs. By day it was <span data-figure="meters.difference_c">0.9</span> °C too hot on average, and within 2 °C <span data-figure="meters.within_2c_pct">79</span>% of the time. When a meter read 32 °C or more, ours was 1.1 °C too cool. After a correction from three days of the meter's own readings, it was within 2 °C <span data-figure="corrected.within_2c_pct">84</span>% of the time, but still too cool in the hottest hours. That is why a plan comes with the highest meter reading that each part of it can take.</p>
+    <p>Our model also assumes a black globe 5 cm across. The standard one is 15 cm, and reads higher in strong sun.</p>
 
-        <div class="callout info">
-          <div class="callout-title">ℹ️ The standards stack</div>
-          <p>
-            HeatGuard is built on ISO 7243 (WBGT), ISO 7933 (Predicted Heat Strain), ISO 8996
-            (metabolic rate), the ACGIH TLV / Action-Limit screening tables, and NIOSH
-            acclimatization guidance. Each section below maps to one of these.
-          </p>
-        </div>
+    <h2 id="work-rest">Work and rest in each hour</h2>
+    <p>Published tables say how much of an hour a person can work, given the heat, the job, and whether they are used to it. The hotter it is or the harder the job, the more rest.</p>
+    <table>
+      <caption>Highest WBGT, in °C, for people used to the heat (ACGIH TLV)</caption>
+      <thead><tr><th scope="col">Each hour</th><th scope="col" class="n">Light</th><th scope="col" class="n">Moderate</th><th scope="col" class="n">Heavy</th><th scope="col" class="n">Very heavy</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Work all hour</th><td class="n">31.0</td><td class="n">28.0</td><td class="n">–</td><td class="n">–</td></tr>
+        <tr><th scope="row">Work 45 min</th><td class="n">31.0</td><td class="n">29.0</td><td class="n">27.5</td><td class="n">–</td></tr>
+        <tr><th scope="row">Work 30 min</th><td class="n">32.0</td><td class="n">30.0</td><td class="n">29.0</td><td class="n">28.0</td></tr>
+        <tr><th scope="row">Work 15 min</th><td class="n">32.5</td><td class="n">31.5</td><td class="n">30.5</td><td class="n">30.0</td></tr>
+      </tbody>
+    </table>
+    <p>HeatGuard takes the first row, from the top, whose limit is at or above the current WBGT. It does not interpolate between rows. Above the last row, work stops.</p>
+    <p>A second table, the Action Limit, applies to people who are not used to the heat. It is about 3 °C stricter throughout: moderate work all hour, for example, up to 25.0 °C.</p>
+    <p>A dash means that the standard gives no WBGT at which that much work is fine. So heavy work stays at 45 minutes an hour, and very heavy work at 30, until WBGT falls below the Action Limit.</p>
 
-        <h2 id="wbgt">WBGT — the heat-stress index <a class="anchor" href="#wbgt">#</a></h2>
-        <div class="explain">
-          <div class="plain">
-            <span class="xlabel">Plain</span>
-            Air temperature alone is a poor measure of danger. WBGT (Wet-Bulb Globe Temperature)
-            is the standard index that also accounts for <strong>humidity, sun, and wind</strong>
-            — the things that decide whether your body can actually cool itself. A humid, sunny
-            38 °C can be far more dangerous than a dry, breezy 45 °C.
-          </div>
-          <div class="technical">
-            <span class="xlabel">Technical</span>
-            WBGT (ISO 7243) is a weighted blend of three thermometers:
-            <pre><code>WBGT = 0.7·T_nwb + 0.2·T_g + 0.1·T_db      (outdoor, with sun)
-WBGT = 0.7·T_nwb + 0.3·T_db                  (shade / no sun)</code></pre>
-            <ul>
-              <li><strong>T_nwb</strong> (natural wet-bulb) captures evaporative cooling — how well sweat can shed heat. Its <strong>0.7 weight</strong> is why humidity dominates: in humid air sweat can't evaporate, so the body can't cool.</li>
-              <li><strong>T_g</strong> (black-globe) captures radiant load — direct sun.</li>
-              <li><strong>T_db</strong> is plain air temperature.</li>
-            </ul>
-          </div>
-        </div>
-        <p>
-          HeatGuard estimates outdoor WBGT from weather (air temp, humidity, wind, solar
-          radiation, and the sun's position) using the <strong>validated Liljegren (2008)
-          model</strong> via ECMWF's <code>thermofeel</code>, with a Stull natural-wet-bulb
-          fallback at night. Or it takes a <strong>measured</strong> reading from an on-site
-          meter, which bypasses estimation. Every value carries its provenance
-          (<code>liljegren | fallback | measured</code>). The black-globe temperature for the
-          radiant load is recovered consistently from the WBGT value and fed to the PHS model as
-          mean-radiant temperature — never <code>T_r = T_db</code>, which would badly understate
-          strain under sun.
-        </p>
+    <h2 id="hydration">Water and strain</h2>
+    <p>A model of the body's heat balance predicts how much a person will sweat, and so how much they should drink, and how long they can work before they overheat.</p>
+    <p>HeatGuard runs the ISO 7933:2023 Predicted Heat Strain model through <code>pythermalcomfort</code>. From air and radiant temperature, wind, humidity, work rate, clothing and body size, it works out core temperature, sweat loss and the time to reach a limit. For each hour it runs twice:</p>
+    <ul>
+      <li>for 60 minutes at the average work rate of the hour, which gives the sweat loss and the water target (1 g is about 1 ml);</li>
+      <li>for 480 minutes at the full work rate, which gives the longest that someone could work without a break. That becomes a cap on the minutes of work.</li>
+    </ul>
+    <p>The model holds only for work rates of 100 to 450 W/m², radiant temperature up to 60 °C, air temperature up to 50 °C, wind up to 3 m/s and vapour pressure from 0.5 to 4.5 kPa. Gulf weather goes past several of these, and the model then returns nothing. So inputs are held at the edge of the range.</p>
 
-        <h3>How close is the estimate?</h3>
-        <p>
-          We compared it with hourly readings from <span data-figure="stations.count">14</span> weather stations in and around the
-          seven cities, using the station's temperature, humidity and wind. Between 04:00 and 20:00 it
-          was within 1 °C <span data-figure="stations.within_1c_pct">62</span>% of the time and within 2 °C <span data-figure="stations.within_2c_pct">88</span>%
-          of the time. It reads too cool at the Doha, Muscat and Bahrain airports and too hot inland. On
-          every station's readings, moving the shift still fits more work inside the limits:
-          <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day.
-          <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#checked-against-weather-stations" target="_blank" rel="noopener">The results for each station</a>.
-        </p>
-        <p>
-          Weather stations don't measure WBGT, so we also compared it with <span data-figure="meters.meters">31</span> outdoor heat
-          meters that Singapore's government runs. By day it was <span data-figure="meters.difference_c">0.9</span> °C too hot on average,
-          and within 2 °C <span data-figure="meters.within_2c_pct">79</span>% of the time. When a meter read 32 °C or more, ours was 1.1 °C
-          too cool. After a correction from three days of the meter's own readings, it was within 2 °C
-          <span data-figure="corrected.within_2c_pct">84</span>% of the time, but still too cool in the hottest hours. That is why a plan comes
-          with the highest meter reading that each part of it can take. Our model also assumes a 5 cm black globe. The standard one is 15 cm, and reads higher in
-          strong sun.
-        </p>
+    <h2 id="acclimatization">New arrivals</h2>
+    <p>A body adapts to heat over one to two weeks. Until then the same work is far more dangerous, so new arrivals should build up their time in the heat.</p>
+    <p>Following NIOSH, someone new to the heat is capped at 20% of the usual time on the first day, and 20% more each day, up to 100% on day five. Someone used to heat but new to the job builds up over two days, at 50% and then 100%. Until they reach 100%, they are also held to the stricter Action Limit table.</p>
+    <p>The cap applies only when there is heat stress. On a cool morning a new arrival can work as normal. It does mean fewer hours from that person in their first days.</p>
 
-        <h2 id="work-rest">The work-rest cycle — ACGIH / ISO 7243 <a class="anchor" href="#work-rest">#</a></h2>
-        <div class="explain">
-          <div class="plain">
-            <span class="xlabel">Plain</span>
-            Given how hot it is (WBGT), how hard the job is, and whether the worker is
-            acclimatized, published safety tables say what fraction of each hour is safe to work
-            — 100%, 75%, 50%, 25%, or STOP. Hotter or harder → more rest.
-          </div>
-          <div class="technical">
-            <span class="xlabel">Technical</span>
-            HeatGuard hardcodes the <strong>ACGIH TLV</strong> (acclimatized) and
-            <strong>Action-Limit</strong> (unacclimatized, ~3 °C stricter) screening tables. A
-            <strong>step lookup</strong> by metabolic category returns the highest work
-            allocation whose WBGT ceiling ≥ the current WBGT; above the most permissive ceiling →
-            STOP.
-          </div>
-        </div>
-        <p>The hard-coded TLV (acclimatized) table — WBGT °C ceilings:</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Allocation</th><th>Light</th><th>Moderate</th><th>Heavy</th><th>Very heavy</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>100% work</td><td>31.0</td><td>28.0</td><td>—</td><td>—</td></tr>
-              <tr><td>75% / 25% rest</td><td>31.0</td><td>29.0</td><td>27.5</td><td>—</td></tr>
-              <tr><td>50% / 50%</td><td>32.0</td><td>30.0</td><td>29.0</td><td>28.0</td></tr>
-              <tr><td>25% / 75%</td><td>32.5</td><td>31.5</td><td>30.5</td><td>30.0</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          The <strong>Action Limit</strong> (unacclimatized) table is ~3 °C stricter throughout
-          (e.g. moderate 100% → 25.0). The mapping is a step lookup, not interpolation: scan 100 → 75 → 50 → 25 and take the
-          first allocation whose ceiling ≥ current WBGT; above the 25% ceiling → STOP. A
-          <code>"—"</code> cell means the standard gives no WBGT at which that much work is fine.
-          So heavy work stays at 45 minutes an hour, and very heavy work at 30, until WBGT falls
-          below the Action Limit.
-        </p>
+    <h2 id="decision">One hour: the strictest of three limits</h2>
+    <p>The minutes of work in an hour are the lowest that any of these allows:</p>
+    <ol>
+      <li>the ACGIH table, by heat and workload;</li>
+      <li>the cap for new arrivals, when there is heat stress;</li>
+      <li>the longest that the ISO 7933 body model lets someone work without a break.</li>
+    </ol>
+    <p>Work stops when the WBGT is above the last row of the table, or when fewer than about five minutes would be left. The body model can only add rest. If it cannot solve, the published table still applies.</p>
 
-        <h2 id="hydration">Hydration and max exposure — ISO 7933 PHS <a class="anchor" href="#hydration">#</a></h2>
-        <div class="explain">
-          <div class="plain">
-            <span class="xlabel">Plain</span>
-            A physiological model simulates the worker's heat balance to predict how much they'll
-            sweat (so HeatGuard can tell them how much water to drink) and how long they can keep
-            going before overheating.
-          </div>
-          <div class="technical">
-            <span class="xlabel">Technical</span>
-            HeatGuard runs the <strong>ISO 7933:2023 Predicted Heat Strain (PHS)</strong> model
-            via <code>pythermalcomfort</code>. Given air temperature, radiant temperature, wind,
-            humidity, metabolic rate, clothing, and the worker's weight/height/acclimatization,
-            PHS integrates the heat balance over time and outputs core temperature, sweat loss,
-            and the time to reach physiological limits.
-          </div>
-        </div>
-        <p>Two calls per decision, by design:</p>
-        <ul>
-          <li>a <strong>60-minute</strong> call at the cycle-weighted metabolic rate → <strong>sweat loss</strong> (the per-hour water target; 1 g ≈ 1 mL) and end-of-hour core temperature;</li>
-          <li>a <strong>480-minute</strong> call at the full working rate → the true <strong>minutes-to-limit</strong> (the max safe continuous exposure), which becomes a work-fraction cap.</li>
-        </ul>
-        <div class="callout warn">
-          <div class="callout-title">⚠️ Validity envelope and clamps</div>
-          <p>
-            PHS is only valid for metabolic rate M ∈ [100, 450] W/m², radiant temperature
-            T_r ≤ 60 °C, T_db ≤ 50 °C, wind up to 3 m/s and vapour pressure from 0.5 to 4.5 kPa.
-            Gulf weather goes past several of these, and the model then returns nothing at all.
-            So inputs are held at the edge of the envelope. The <code>d_lim_*</code> outputs and <code>sweat_loss_g</code> are
-            cumulative over <code>duration</code>, which is exactly why the two-call (60 min / 480
-            min) design is required.
-          </p>
-        </div>
+    <h2 id="plan">A whole shift: how a plan is chosen</h2>
+    <p>A crew needs one start, one break and one finish that hold for several days, and the hard jobs should get the cool hours. HeatGuard tries the possible shifts and keeps the one that fits the most work.</p>
+    <p>It splits each day into half hours. A half hour that touches a ban is worth nothing. Every other one is worth the minutes that the hourly limits allow for each job. For each shift pattern inside the site's own limits, it assigns jobs to half hours (<code>scipy.optimize.linear_sum_assignment</code>) and scores the result. Small penalties for moving the start, splitting the shift or working at night keep it from changing a crew's day for a few minutes' gain.</p>
+    <p>Then it runs the ISO 7933 body model through the whole shift, half hour by half hour, and adds rest until core temperature stays under 38 °C. It also adds up sweat since the last long break, and warns if a crew would lose more than 5% of body mass. No block of work is longer than five hours.</p>
+    <p>New arrivals get a share of that shift: 20% of it in the heat on day one, 100% on day five. Singapore's example is slower, so plans there use it: two hours in the sun on each of the first two days, then an hour more each day. On some days no hour is cool enough for new arrivals, and the plan keeps them out of the heat. On a cool day they work as the crew does.</p>
 
-        <h2 id="acclimatization">Acclimatization — the NIOSH ramp <a class="anchor" href="#acclimatization">#</a></h2>
-        <div class="explain">
-          <div class="plain">
-            <span class="xlabel">Plain</span>
-            A body adapts to heat over one to two weeks. Until then the same work is far more
-            dangerous, so new arrivals should build up their time in the heat.
-          </div>
-          <div class="technical">
-            <span class="xlabel">Technical</span>
-            Per NIOSH guidance, a brand-new worker is capped at <strong>20% of normal exposure on
-            their first day, rising by 20% a day to 100% on day five</strong>
-            (<code>[0.20, 0.40, 0.60, 0.80, 1.00]</code>); a heat-experienced-but-new-to-the-job
-            worker ramps over ~2 days (<code>[0.50, 1.00]</code>). While ramping, the worker is
-            also screened against the stricter Action-Limit table.
-          </div>
-        </div>
-        <p>
-          The cap only applies when there is heat stress. In a cool dawn a new arrival can work
-          as normal. It does mean fewer hours from that person in their first days.
-        </p>
+    <h2 id="compliance">The record</h2>
+    <p>The advice can be written to a log in which each entry carries a SHA-256 hash of the one before. Changing or deleting an entry breaks the chain, and <code>verify_chain()</code> reports it. The log exports to CSV and JSONL.</p>
+    <p>It records what HeatGuard advised and the conditions at the time, not what the crew did. Whoever holds the file can rebuild the whole chain, so it does not prove that nobody touched it. It holds no location or health data. The only identifier is a worker or crew number that the site chooses.</p>
 
-        <h2 id="decision">One hour: the strictest of three limits <a class="anchor" href="#decision">#</a></h2>
-        <p>The called work fraction is the <strong>minimum</strong> of three independent limits:</p>
-        <pre><code>eff_fraction = min( ACGIH_table_fraction ,        # regulatory (ISO 7243)
-                    acclimatization_cap ,         # new-worker protection (NIOSH)
-                    PHS_cap = max_safe_min / 60 ) # physiological (ISO 7933)</code></pre>
-        <ol>
-          <li>the ACGIH / ISO 7243 table (regulatory),</li>
-          <li>the acclimatization cap (new-worker protection, only when heat stress is present), and</li>
-          <li>the PHS physiological cap (max safe minutes ÷ 60).</li>
-        </ol>
-        <p>
-          <strong>STOP</strong> fires only when no safe block remains (work under ~5 minutes) or
-          WBGT is above the table's most-permissive ceiling. Otherwise a work-rest cycle is
-          prescribed, and one signal is broadcast. The advisory carries the signal, the cycle,
-          the hydration target, the acclimatization fraction, the WBGT plus provenance, a
-          continuous risk score, and a human-readable rationale. <code>live_signal()</code>
-          expands an advisory into the minute-by-minute broadcast (Work block → Drink pulses →
-          Rest break).
-        </p>
-        <div class="callout note">
-          <div class="callout-title">PHS can only tighten the schedule, never loosen it</div>
-          <p>
-            The strictest of the three always wins, so the published table is the backstop. If
-            the body model can't solve even with its inputs held in range, the table still
-            applies.
-          </p>
-        </div>
-
-        <h2 id="plan">A whole shift: how a plan is chosen <a class="anchor" href="#plan">#</a></h2>
-        <div class="explain">
-          <div class="plain">
-            <span class="xlabel">Plain</span>
-            Hour by hour is not enough. A crew needs one start time, one break and one finish that
-            hold for several days, and the hard jobs should get the cool hours. HeatGuard tries
-            the possible shifts and keeps the one that fits the most work.
-          </div>
-          <div class="technical">
-            <span class="xlabel">Technical</span>
-            The planner splits each day into half hours. A half hour that touches a ban is worth
-            nothing. Every other one is worth the minutes that the hourly decision allows for each
-            job. For each shift pattern inside the site's limits, it assigns jobs to half hours
-            (<code>scipy.optimize.linear_sum_assignment</code>) and scores the result. Small
-            penalties for moving the start, splitting the shift or working at night keep it from
-            uprooting a crew for a few minutes' gain.
-          </div>
-        </div>
-        <p>
-          Then it runs the ISO 7933 body model through the whole shift, half hour by half hour, and
-          adds rest until core temperature stays under 38 °C. It also adds up sweat since the last
-          long break, and warns if a crew would lose more than 5% of body mass. No block of work is
-          longer than five hours.
-        </p>
-        <p>
-          New arrivals get a share of that shift: 20% of it in the heat on day one, 100% on day
-          five. Singapore's example is slower, so plans there use it: two hours in the sun on each of
-          the first two days, then an hour more each day. On some days no hour is cool enough for new
-          arrivals, and the plan keeps them out of the heat. On a cool day they work as the crew does.
-        </p>
-
-        <h2 id="compliance">The record <a class="anchor" href="#compliance">#</a></h2>
-        <p>
-          The advice can be written to a <strong>SHA-256 hash-chained</strong> log. Each entry
-          commits to the one before (<code>record_hash = sha256(prev_hash + canonical_json(body))</code>),
-          so changing or deleting one breaks <code>verify_chain()</code>. It exports to CSV and JSONL.
-        </p>
-        <p>
-          Read it for what it is. It records what HeatGuard advised and the conditions at the time,
-          not what the crew did. Whoever holds the file can rebuild the whole chain, so it doesn't
-          prove that nobody touched it. It holds no location or health data. The only identifier is
-          a worker or crew number that the site chooses.
-        </p>
-
-        <h2 id="impact-model">What it is worth <a class="anchor" href="#impact-model">#</a></h2>
-        <p>
-          We publish one kind of figure: how many hours of work fit inside the limits, before and
-          after the shift moves. The June 2026 model of injuries avoided and money saved is still in
-          the code so that old material can be traced. We don't quote it.
-        </p>
-        <div class="btn-row">
-          <a class="btn primary" href="roi.html">What we claim</a>
-          <a class="btn secondary" href="data.html">Data &amp; research</a>
-        </div>
-
-        <nav class="page-nav">
-          <a class="prev" href="solution.html">
-            <span class="pn-dir">← Previous</span>
-            <span class="pn-title">What it does</span>
-          </a>
-          <a class="next" href="data.html">
-            <span class="pn-dir">Next →</span>
-            <span class="pn-title">Data &amp; research</span>
-          </a>
-        </nav>
-
-        <p class="docfoot">HeatGuard documentation · MIT-licensed · A prototype, not certified safety equipment.</p>
-      </article>
-    </main>
-  </div>
+    <h2 id="impact-model">What it is worth</h2>
+    <p>We publish one kind of figure: how many hours of work fit inside the limits, before and after the shift moves. The June 2026 model of injuries avoided and money saved is still in the code so that old material can be traced. We do not quote it. <a href="roi.html">What we claim</a> has the rest.</p>
+    <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="solution.html"><span>Previous</span>What it does</a><a rel="next" href="data.html"><span>Next</span>Data and research</a></nav>
+  </main>
+</div>
+<footer><p>HeatGuard is a prototype. It is not certified safety equipment. The code is under the MIT licence.</p></footer>
 </body>
 </html>

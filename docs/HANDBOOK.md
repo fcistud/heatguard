@@ -6,7 +6,7 @@ what the product does and why, read the [README](../README.md), the
 
 ## Three rules that hold everywhere
 
-1. **The law comes first.** No plan, signal or card may put outdoor work in banned hours. The
+1. **The law comes first.** No plan, signal or notice may put outdoor work in banned hours. The
    [scope guardrail](SCOPE_GUARDRAIL.md) says how, and tests enforce it.
 2. **We only publish what we can support.** Public figures come from `scripts/public_numbers.py`, and
    a test fails when a page and the engine disagree.
@@ -17,8 +17,8 @@ what the product does and why, read the [README](../README.md), the
 
 ```text
 Open-Meteo ─ weather/live.py ─ slots.py ─ planner.py ─ planning.py ─ api.py ─ web/
-             forecast or       heat for     tries every   turns it     POST     the dashboard
-             last summer       each half    shift that    into JSON    /plan    and crew card
+             forecast or       heat for     tries every   turns it     POST     the planner
+             last summer       each half    shift that    into JSON    /plan    and crew notice
                                hour         is allowed
 ```
 
@@ -42,13 +42,13 @@ recorded summer.
 | `slots.py` | A site's weather in half hours, with the heat for each kind of place |
 | `planner.py` | Finds the shift, breaks and job order that fit the most work |
 | `season_check.py` | Runs the planner over a past summer |
-| `crew_card.py` | The plan as text for a crew, in six languages |
+| `crew_card.py` | The crew notice, in six languages |
 | `meter.py` | The heat-meter reading that each part of a plan can take, and what to do above it |
 | `planning.py` | Checks a site's question and answers it for the API |
 | `weather/live.py` | Forecasts and last summer for any place, kept in memory, with limits on use |
 | `weather/opendata.py` | Reads the few kilobytes for one place out of Open-Meteo's world files |
 | `compliance.py` | The chained log of advice |
-| `service.py` | The hour-by-hour view: a day, a season, a forecast |
+| `service.py` | The engine view: a day, a season, a forecast |
 | `api.py`, `cli.py` | The web API and the command line |
 
 `boundary/`, `identity/` and `observability/` hold access control, user records and monitoring for a
@@ -75,7 +75,8 @@ Ministries can change the dates each year. Every spring:
    apply to.
 3. Set `CHECKED_FOR` to the new year. Until you do, every plan for that year tells the user to check
    the dates.
-4. Update `data/policy/` and the table in `website/problem.html`.
+4. Update `data/policy/` and the tables in `website/problem.html` and `website/data.html`. Run
+   `scripts/public_numbers.py` for the table on the website.
 5. Read [Singapore's rules](https://www.mom.gov.sg/heat-stress-measures-for-outdoor-work) too, and correct
    `singapore.py`. We wrote it from search results, so the first reading matters most.
 
@@ -90,10 +91,15 @@ Add a `BanRule` to `calendar_ban.py`, its border to `data/gcc_borders.json` and 
 in `planning.py`. `BanRule` can hold hours, a season and one WBGT limit. A country with other duties,
 such as fixed breaks or slower first days, needs a module of its own. `singapore.py` is the example.
 
-### Approve a translation of the crew card
+### Approve a translation of the crew notice
 
 A fluent speaker who knows building sites checks every phrase in `data/crew_card_phrases.json`. Then
-set that language's `review` to `reviewed`. Until then the card says that it is a draft.
+set that language's `review` to `reviewed`. Until then the notice says that it is a draft.
+
+### Change how something looks
+
+[`web/README.md`](../web/README.md#design) has the rules for colour, type and wording. The planner, the
+printed pages, the website and the documentation site all follow them.
 
 ### Change a limit or the planner
 

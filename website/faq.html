@@ -1,225 +1,81 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-GB">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HeatGuard — FAQ</title>
-  <meta name="description" content="Questions about HeatGuard: the midday ban, lost hours, pay, wearables, accuracy, records and cost." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="app.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Questions | HeatGuard documentation</title>
+<meta name="description" content="Short answers on hours and pay, heat meters, the evidence, and using HeatGuard outside the Gulf." />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="topbar">
-    <a class="brand" href="index.html" style="margin:0">
-      <span class="logo">🌡️</span>
-      <span class="wordmark">Heat<span class="guard">Guard</span></span>
-    </a>
-    <button class="menu-btn" data-menu-toggle aria-label="Open menu">☰</button>
+<header>
+  <div>
+    <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b"/><path d="M8 9.5h8v5H8z" fill="#ce4425"/></svg>HeatGuard</a>
+    <span>Documentation</span>
+    <a href="https://github.com/fcistud/heatguard">Source code</a>
   </div>
-  <div class="scrim"></div>
+</header>
+<div class="layout">
+  <details class="menu">
+    <summary>Contents</summary>
+    <nav aria-label="Documentation">
+      <a href="index.html">Overview</a>
+      <a href="problem.html">The problem</a>
+      <a href="solution.html">What it does</a>
+      <a href="science.html">How it works</a>
+      <a href="data.html">Data and research</a>
+      <a href="roi.html">What we claim</a>
+      <a href="faq.html" aria-current="page">Questions</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="glossary.html">Glossary</a>
+    </nav>
+  </details>
+  <main>
+    <h1>Questions</h1>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <a class="brand" href="index.html">
-        <span class="logo">🌡️</span>
-        <span class="wordmark">Heat<span class="guard">Guard</span></span>
-      </a>
-      <nav>
-        <div class="nav-group-label">Documentation</div>
-        <ul class="nav">
-          <li><a href="index.html"><span class="ico">🏠</span> Overview</a></li>
-          <li><a href="problem.html"><span class="ico">🔥</span> The problem</a></li>
-          <li><a href="solution.html"><span class="ico">🦺</span> What it does</a></li>
-          <li><a href="science.html"><span class="ico">🔬</span> How it works</a></li>
-          <li><a href="data.html"><span class="ico">📊</span> Data &amp; research</a></li>
-          <li><a href="roi.html"><span class="ico">📏</span> What we claim</a></li>
-          <li><a class="active" href="faq.html"><span class="ico">❓</span> FAQ</a></li>
-          <li><a href="roadmap.html"><span class="ico">🗺️</span> Roadmap</a></li>
-          <li><a href="glossary.html"><span class="ico">📖</span> Glossary</a></li>
-        </ul>
-      </nav>
-      <div class="sidebar-footer">
-        <button class="theme-toggle" data-theme-toggle aria-label="Toggle color theme">
-          <span class="tt-icon" data-theme-icon>☀️</span>
-          <span data-theme-label>Light mode</span>
-        </button>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">▶ Run it</a>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard" target="_blank" rel="noopener">★ GitHub</a>
-      </div>
-    </aside>
+    <h2 id="hours">Hours and pay</h2>
+    <h3>Does it replace the midday ban?</h3>
+    <p>No. The ban is the law, and every plan keeps to it. HeatGuard plans the hours around it.</p>
+    <h3>Will we lose working hours?</h3>
+    <p>It depends on what the site does now. If work already stops for the heat, moving the shift gives hours back. If the crew works through the heat, keeping to the limits costs hours, and moving the shift makes that cost smaller. See <a href="roi.html#hours">the figures for seven cities</a>.</p>
+    <h3>What if we cannot start at four in the morning?</h3>
+    <p>Set your own earliest start and latest finish. Any shift that reaches cooler hours helps, and the plan shows what each limit costs.</p>
+    <h3>What happens to people's pay?</h3>
+    <p>HeatGuard plans hours, not wages. A shorter day outdoors can mean less pay for people on hourly rates or overtime. Settle that with the crew before the shift changes.</p>
 
-    <main class="content">
-      <article class="content-inner">
-        <p class="eyebrow">FAQ</p>
-        <h1>Questions people ask</h1>
-        <p class="lead">Select a question to open it.</p>
+    <h2 id="meters">Meters and monitoring</h2>
+    <h3>How good is the heat estimate without a meter?</h3>
+    <p>Good enough to choose the hours, but not to run the day. It was within 2 °C <span data-figure="stations.within_2c_pct">88</span>% of the time against <span data-figure="stations.count">14</span> weather stations in and around the seven cities, and <span data-figure="meters.within_2c_pct">79</span>% of the time against <span data-figure="meters.meters">31</span> government heat meters in Singapore. It was too cool when it was hottest. So each part of a plan comes with the highest meter reading it can take. Nobody has compared our figure with a meter on a building site.</p>
+    <h3>Is a heat meter enough on its own?</h3>
+    <p>A plan needs one, and a basic one costs under £200. But a meter says when to stop, not when to start. We tested <span data-figure="forecasts.count">30</span> past forecasts for the Gulf. A meter at today's times fitted <span data-figure="forecasts.usual_h">3.7</span> hours a day inside the limits. Our plan and a meter fitted <span data-figure="forecasts.inside_h">4.8</span>. See <a href="roi.html#forecasts">how we tested it</a>.</p>
+    <h3>Do workers have to wear anything?</h3>
+    <p>No. The plan covers the site and the jobs. It asks for no names, no health data and no location tracking.</p>
+    <h3>Does the record prove that the crew rested?</h3>
+    <p>No. It shows what HeatGuard advised and when. It does not show what anyone did, and whoever holds the log could rebuild it.</p>
 
-        <details class="faq-item" open>
-          <summary>Does it replace the midday ban?</summary>
-          <div class="faq-body">
-            <p>No. The ban is the law, and every plan keeps to it. HeatGuard deals with the hours around it.</p>
-          </div>
-        </details>
+    <h2 id="evidence">Evidence</h2>
+    <h3>How many people will it protect?</h3>
+    <p>We do not know. Earlier versions gave totals for a whole workforce. We withdrew them because they multiplied guesses. See <a href="roi.html#withdrawn">what else we have withdrawn</a>.</p>
+    <h3>Do results from Nicaragua apply in the Gulf?</h3>
+    <p>Bodies respond to heat in the same way everywhere, so the direction should hold. The size of the effect may not. The study followed people cutting sugarcane at one mill, with rest, shade and water run by supervisors every day. A Gulf building site has a different climate, different work and different pressures.</p>
+    <h3>What standards does it use?</h3>
+    <p>ISO 7243 for the heat index, the ACGIH tables for work and rest, ISO 7933 for body temperature and sweat, ISO 8996 for how hard a job is, and NIOSH guidance for new arrivals and drinking. <a href="science.html">How it works</a> goes through each one.</p>
+    <h3>How is it tested?</h3>
+    <p>Automated tests check the published tables, the bans to the minute, the planner's rules and the figures on these pages. They show that the software does what we say it does. They do not show that it works on a site. Only a trial can do that.</p>
+    <h3>Is it certified safety equipment?</h3>
+    <p>No. It is a prototype that gives advice. It does not replace a safety officer, a certified meter or legal advice.</p>
 
-        <details class="faq-item">
-          <summary>Will we lose working hours?</summary>
-          <div class="faq-body">
-            <p>
-              It depends on what you do now. If the site already stops for the heat, moving the
-              shift gives hours back. If the site works through the heat, keeping to the limits
-              costs hours, and moving the shift makes that cost smaller.
-              <a href="roi.html#hours">See the figures for seven cities.</a>
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>What if we can't start at four in the morning?</summary>
-          <div class="faq-body">
-            <p>Set your own earliest start and latest finish. Any shift that reaches cooler hours helps. The plan shows what each limit costs you.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>What happens to people's pay?</summary>
-          <div class="faq-body">
-            <p>HeatGuard plans hours, not wages. A shorter day outdoors can mean less pay for people on hourly rates or overtime. Settle that with the crew before you change the shift.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Do workers have to wear anything?</summary>
-          <div class="faq-body">
-            <p>No. The plan covers the site and the jobs. It asks for no names, no health data and no location tracking.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>How good is the heat estimate without a meter?</summary>
-          <div class="faq-body">
-            <p>
-              Good enough to choose the hours, not to run the day. It was within 2 °C
-              <span data-figure="stations.within_2c_pct">88</span>% of the time against <span data-figure="stations.count">14</span> weather stations in and
-              around the seven cities, and <span data-figure="meters.within_2c_pct">79</span>% of the time against
-              <span data-figure="meters.meters">31</span> government heat meters in Singapore. It was too cool when it was hottest.
-              So each part of a plan comes with the highest meter reading it can take. Nobody has
-              compared our figure with a meter on a building site.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Why not just buy a heat meter?</summary>
-          <div class="faq-body">
-            <p>
-              Do buy one. A basic one costs under £200, and the plan needs it. But a meter says when to
-              stop, not when to start. We tested <span data-figure="forecasts.count">30</span> past forecasts for the Gulf. A meter
-              at today's times fitted <span data-figure="forecasts.usual_h">3.7</span> hours a day inside the limits. Our plan and a
-              meter fitted <span data-figure="forecasts.inside_h">4.8</span>. <a href="roi.html#forecasts">See how we tested it.</a>
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Does the record prove that the crew rested?</summary>
-          <div class="faq-body">
-            <p>No. It shows what HeatGuard advised and when. It doesn't show what anyone did, and whoever holds the log could rebuild it.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>How many people will it protect?</summary>
-          <div class="faq-body">
-            <p>
-              We don't know. Earlier versions gave totals for a whole workforce. We have
-              withdrawn them because they multiplied guesses. <a href="roi.html#withdrawn">See what else we have withdrawn.</a>
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Do results from Nicaragua apply in the Gulf?</summary>
-          <div class="faq-body">
-            <p>
-              Bodies respond to heat in the same way everywhere, so the direction should hold. The
-              size of the effect may not. The study followed people cutting sugarcane at one mill,
-              with rest, shade and water run by supervisors every day. A Gulf building site has a
-              different climate, different work and different pressures.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Can we use it outside the Gulf?</summary>
-          <div class="faq-body">
-            <p>
-              The heat limits apply anywhere, and you can enter any location. The built-in legal
-              rules cover Saudi Arabia, the UAE, Qatar, Kuwait, Oman, Bahrain and Singapore. Elsewhere
-              the plan tells you that it has no rules on file, so check local law first.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>What does it cost?</summary>
-          <div class="faq-body">
-            <p>We haven't set a price. This is a prototype and the code is open.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Does it need the internet?</summary>
-          <div class="faq-body">
-            <p>A live forecast does. On your own computer, last summer works offline for seven Gulf cities, and four of them have a sample forecast.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>What standards does it use?</summary>
-          <div class="faq-body">
-            <p>
-              ISO 7243 for the heat index, the ACGIH tables for work and rest, ISO 7933 for body
-              temperature and sweat, ISO 8996 for how hard a job is, and NIOSH guidance for new
-              arrivals and drinking. <a href="science.html">How it works</a> goes through each one.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>How is it tested?</summary>
-          <div class="faq-body">
-            <p>
-              Automated tests check the published tables, the bans to the minute, the planner's
-              rules and every figure on these pages. They show that the software does what we say
-              it does. They don't show that it works on a site. Only a pilot can do that.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Is this certified safety equipment?</summary>
-          <div class="faq-body">
-            <p>No. It is a prototype that gives advice. It doesn't replace a safety officer, a certified meter or legal advice.</p>
-          </div>
-        </details>
-
-        <nav class="page-nav">
-          <a class="prev" href="roi.html">
-            <span class="pn-dir">← Previous</span>
-            <span class="pn-title">What we claim</span>
-          </a>
-          <a class="next" href="roadmap.html">
-            <span class="pn-dir">Next →</span>
-            <span class="pn-title">Roadmap</span>
-          </a>
-        </nav>
-
-        <p class="docfoot">HeatGuard documentation · MIT-licensed · A prototype, not certified safety equipment.</p>
-      </article>
-    </main>
-  </div>
+    <h2 id="using">Using it</h2>
+    <h3>Does it work outside the Gulf?</h3>
+    <p>The heat limits apply anywhere, and you can enter any location. The built-in legal rules cover Saudi Arabia, the United Arab Emirates, Qatar, Kuwait, Oman, Bahrain and Singapore. Elsewhere the plan tells you that it has no rules on file, so check local law first.</p>
+    <h3>What does it cost?</h3>
+    <p>We have not set a price. This is a prototype, and the code is open.</p>
+    <h3>Does it need the internet?</h3>
+    <p>A live forecast does. On your own computer, last summer works offline for seven Gulf cities, and four of them have a sample forecast.</p>
+    <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="roi.html"><span>Previous</span>What we claim</a><a rel="next" href="roadmap.html"><span>Next</span>Roadmap</a></nav>
+  </main>
+</div>
+<footer><p>HeatGuard is a prototype. It is not certified safety equipment. The code is under the MIT licence.</p></footer>
 </body>
 </html>

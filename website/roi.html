@@ -1,151 +1,93 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-GB">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HeatGuard — What we claim</title>
-  <meta name="description" content="Every figure HeatGuard publishes, what it rests on, and the claims we have withdrawn." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="app.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>What we claim | HeatGuard documentation</title>
+<meta name="description" content="Every figure HeatGuard publishes, what it rests on, and the claims we have withdrawn." />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="topbar">
-    <a class="brand" href="index.html" style="margin:0">
-      <span class="logo">🌡️</span>
-      <span class="wordmark">Heat<span class="guard">Guard</span></span>
-    </a>
-    <button class="menu-btn" data-menu-toggle aria-label="Open menu">☰</button>
+<header>
+  <div>
+    <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b"/><path d="M8 9.5h8v5H8z" fill="#ce4425"/></svg>HeatGuard</a>
+    <span>Documentation</span>
+    <a href="https://github.com/fcistud/heatguard">Source code</a>
   </div>
-  <div class="scrim"></div>
+</header>
+<div class="layout">
+  <details class="menu">
+    <summary>Contents</summary>
+    <nav aria-label="Documentation">
+      <a href="index.html">Overview</a>
+      <a href="problem.html">The problem</a>
+      <a href="solution.html">What it does</a>
+      <a href="science.html">How it works</a>
+      <a href="data.html">Data and research</a>
+      <a href="roi.html" aria-current="page">What we claim</a>
+      <a href="faq.html">Questions</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="glossary.html">Glossary</a>
+    </nav>
+  </details>
+  <main>
+    <h1>What we claim</h1>
+    <p class="lead">Every figure we publish is on this page, with what it rests on. The full policy, with the reasons, is in <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">docs/ROI_AND_CLAIMS.md</a>.</p>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <a class="brand" href="index.html">
-        <span class="logo">🌡️</span>
-        <span class="wordmark">Heat<span class="guard">Guard</span></span>
-      </a>
-      <nav>
-        <div class="nav-group-label">Documentation</div>
-        <ul class="nav">
-          <li><a href="index.html"><span class="ico">🏠</span> Overview</a></li>
-          <li><a href="problem.html"><span class="ico">🔥</span> The problem</a></li>
-          <li><a href="solution.html"><span class="ico">🦺</span> What it does</a></li>
-          <li><a href="science.html"><span class="ico">🔬</span> How it works</a></li>
-          <li><a href="data.html"><span class="ico">📊</span> Data &amp; research</a></li>
-          <li><a class="active" href="roi.html"><span class="ico">📏</span> What we claim</a></li>
-          <li><a href="faq.html"><span class="ico">❓</span> FAQ</a></li>
-          <li><a href="roadmap.html"><span class="ico">🗺️</span> Roadmap</a></li>
-          <li><a href="glossary.html"><span class="ico">📖</span> Glossary</a></li>
-        </ul>
-      </nav>
-      <div class="sidebar-footer">
-        <button class="theme-toggle" data-theme-toggle aria-label="Toggle color theme">
-          <span class="tt-icon" data-theme-icon>☀️</span>
-          <span data-theme-label>Light mode</span>
-        </button>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">▶ Run it</a>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard" target="_blank" rel="noopener">★ GitHub</a>
-      </div>
-    </aside>
+    <h2 id="hours">Hours of work inside the limits</h2>
+    <p>Per person, per day, averaged over one summer. Every shift is eight hours and avoids the midday ban.</p>
+    <table>
+      <thead><tr><th scope="col">City, summer</th><th scope="col" class="shift-col">Usual shift</th><th scope="col" class="n">At today's times</th><th scope="col" class="n">With the shift moved</th></tr></thead>
+      <tbody id="city-rows"><tr><td>Dubai, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.7 h</td><td class="n">4.6 h</td></tr><tr><td>Abu Dhabi, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.5 h</td><td class="n">4.0 h</td></tr><tr><td>Riyadh, 2024</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">5.9 h</td><td class="n">6.8 h</td></tr><tr><td>Doha, 2024</td><td class="shift-col">05:00–10:00, 15:30–18:30</td><td class="n">3.0 h</td><td class="n">3.8 h</td></tr><tr><td>Kuwait City, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">4.8 h</td><td class="n">5.5 h</td></tr><tr><td>Muscat, 2024</td><td class="shift-col">06:00–11:00, 15:30–18:30</td><td class="n">2.8 h</td><td class="n">4.2 h</td></tr><tr><td>Manama, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">2.2 h</td><td class="n">3.1 h</td></tr></tbody>
+    </table>
+    <ul>
+      <li><strong>The work</strong> is three hours heavy, three moderate and two light, all in the sun, by people used to the heat.</li>
+      <li><strong>Inside the limits</strong> means the work that published hourly limits allow (ACGIH), with a body-temperature check on the whole shift (ISO 7933).</li>
+      <li><strong>The moved shift</strong> may start as early as 04:00, end as late as 20:00 and split in two. Many sites cannot do that. The planner takes a site's own limits.</li>
+      <li><strong>The ban</strong> is the 2026 rule, applied to the recorded summer.</li>
+      <li><strong>The weather</strong> is modelled, not measured on a site. With readings from <span data-figure="stations.count">14</span> weather stations instead, moving the shift added <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day. See <a href="science.html#how-close">how close the estimate is</a>.</li>
+    </ul>
 
-    <main class="content">
-      <article class="content-inner">
-        <p class="eyebrow">What we claim</p>
-        <h1>What we claim, and what we don't</h1>
-        <p class="lead">
-          Every figure we publish is on this page, with what it rests on. The full policy, with the
-          reasons, is in <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md" target="_blank" rel="noopener">docs/ROI_AND_CLAIMS.md</a>.
-        </p>
+    <h2 id="forecasts">When the plan is made from a forecast</h2>
+    <p>The table above uses the weather as it turned out. A real plan has to start from a forecast, so we took <span data-figure="forecasts.count">30</span> past ones from autumn 2026, for the places where <span data-figure="forecasts.instruments">13</span> Gulf weather stations stand. We planned the next three days from each and scored the plans on what the stations then read. Hours are per person per day, for a crew that rests by the heat at the station, as a heat meter on site would show it.</p>
+    <table>
+      <thead><tr><th scope="col">Shift</th><th scope="col" class="n">Hours inside the limits</th></tr></thead>
+      <tbody>
+        <tr><td>Today's times</td><td class="n"><span data-figure="forecasts.usual_h">3.7</span> h</td></tr>
+        <tr><td>Our plan, made from the forecast</td><td class="n"><span data-figure="forecasts.inside_h">4.8</span> h</td></tr>
+        <tr><td>Our plan, had the weather been known in advance</td><td class="n"><span data-figure="forecasts.known_h">5.0</span> h</td></tr>
+      </tbody>
+    </table>
+    <p>A plan needs a meter. If nobody reads one, <span data-figure="forecasts.planned_past_pct">13</span>% of the planned work falls past the limits. In Muscat, where the forecast was too cool, it was 41%. A meter alone gains less, because it says when to stop and not when to start.</p>
+    <p>The claims page has <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#checked-against-heat-meters-and-past-forecasts">the results for each station</a>, and what this cannot settle.</p>
 
-        <h2 id="hours">Hours of work that fit inside the limits <a class="anchor" href="#hours">#</a></h2>
-        <p>Per person, per day, averaged over one summer. Every shift is eight hours and avoids the midday ban.</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>City, summer</th><th class="shift-col">Usual shift</th><th class="n">Fits at today's times</th><th class="n">Fits with the shift moved</th></tr>
-            </thead>
-            <tbody id="city-rows"><tr><td>Dubai, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.7 h</td><td class="n">4.6 h</td></tr><tr><td>Abu Dhabi, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.5 h</td><td class="n">4.0 h</td></tr><tr><td>Riyadh, 2024</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">5.9 h</td><td class="n">6.8 h</td></tr><tr><td>Doha, 2024</td><td class="shift-col">05:00–10:00, 15:30–18:30</td><td class="n">3.0 h</td><td class="n">3.8 h</td></tr><tr><td>Kuwait City, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">4.8 h</td><td class="n">5.5 h</td></tr><tr><td>Muscat, 2024</td><td class="shift-col">06:00–11:00, 15:30–18:30</td><td class="n">2.8 h</td><td class="n">4.2 h</td></tr><tr><td>Manama, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">2.2 h</td><td class="n">3.1 h</td></tr></tbody>
-          </table>
-        </div>
-        <ul>
-          <li><strong>The work</strong> is three hours heavy, three moderate and two light, all in the sun, by people used to the heat.</li>
-          <li><strong>"Fits"</strong> means the work that published hourly limits allow (ACGIH), with a body-temperature check on the whole shift (ISO 7933).</li>
-          <li><strong>The moved shift</strong> may start as early as 04:00, end as late as 20:00 and split in two. Many sites can't do that. The dashboard takes a site's own limits.</li>
-          <li><strong>The ban</strong> is the 2026 rule, applied to the recorded summer.</li>
-          <li><strong>The weather</strong> is modelled, not measured on a site. With readings from <span data-figure="stations.count">14</span> weather stations instead, moving the shift added <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day. See <a href="science.html#wbgt">how close the estimate is</a>.</li>
-        </ul>
+    <h2 id="cost">What it costs an employer</h2>
+    <p>On the Gulf coast, published limits and a full summer shift do not both fit. In Dubai even the best plan fits <span data-figure="dubai.fits_moved_h_per_day">4.6</span> of eight hours. A site that already stops for the heat gains hours by moving the shift. A site that works through the heat loses hours by keeping to the limits, and loses fewer if it moves the shift. We do not know how many sites are in each group.</p>
 
-        <h2 id="forecasts">When the plan is made from a forecast <a class="anchor" href="#forecasts">#</a></h2>
-        <p>
-          The table above uses the weather as it turned out. A real plan has to start from a forecast,
-          so we took <span data-figure="forecasts.count">30</span> past ones from autumn 2026, for the places where
-          <span data-figure="forecasts.instruments">13</span> Gulf weather stations stand. We planned the next three days from each and
-          scored the plans on what the stations then read. Hours are per person per day, for a crew
-          that rests by the heat at the station, as a heat meter on site would show it.
-        </p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Shift</th><th class="n">Hours inside the limits</th></tr></thead>
-            <tbody>
-              <tr><td>Today's times</td><td class="n"><span data-figure="forecasts.usual_h">3.7</span> h</td></tr>
-              <tr><td>Our plan, made from the forecast</td><td class="n"><span data-figure="forecasts.inside_h">4.8</span> h</td></tr>
-              <tr><td>Our plan, had the weather been known in advance</td><td class="n"><span data-figure="forecasts.known_h">5.0</span> h</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <ul>
-          <li><strong>A plan needs a meter.</strong> If nobody reads one, <span data-figure="forecasts.planned_past_pct">13</span>% of the planned work falls past the limits. In Muscat, where the forecast was too cool, it was 41%.</li>
-          <li><strong>A meter alone isn't enough.</strong> It says when to stop, not when to start.</li>
-        </ul>
-        <p><a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#checked-against-heat-meters-and-past-forecasts" target="_blank" rel="noopener">The results for each station</a>, with what this can't settle.</p>
+    <h2 id="studies">What other people have shown</h2>
+    <ul>
+      <li><strong>New arrivals are at the highest risk.</strong> In the United States, 50 to 70% of outdoor heat deaths happen in the first few days of working in the heat (<a href="https://www.osha.gov/heat">OSHA</a>).</li>
+      <li><strong>Rest, shade and water can protect kidneys.</strong> At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters, the group at highest risk, fell <a href="https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/">from 21% to 1% over three harvests</a>.</li>
+      <li><strong>Heat slows people down.</strong> Seed-cane cutters at the same mill cut <a href="https://academic.oup.com/annweh/article/68/4/366/7609938">about 3% less for each extra degree of WBGT</a>.</li>
+    </ul>
+    <p>Those are results from other places and other work. None of them is a HeatGuard result.</p>
 
-        <h2 id="cost">What it costs an employer <a class="anchor" href="#cost">#</a></h2>
-        <p>
-          On the Gulf coast, published limits and a full summer shift don't both fit. In Dubai even
-          the best plan fits <span data-figure="dubai.fits_moved_h_per_day">4.6</span> of eight
-          hours. A site that already stops for the heat gains hours by moving the shift. A site
-          that works through the heat loses hours by keeping to the limits, and loses fewer if it
-          moves the shift. We don't know how many sites are in each group.
-        </p>
+    <h2 id="withdrawn">What we have withdrawn</h2>
+    <p>Versions of this project from June 2026 said more than we can support. Please do not repeat any of these:</p>
+    <ul>
+      <li><strong>Deaths and kidney injuries avoided.</strong> The totals multiplied three guesses together.</li>
+      <li><strong>A return of 3 to 10 times.</strong> It counted benefits and left out the hours that work stops.</li>
+      <li><strong>Output up 10 to 20%.</strong> That rounds two results from one mill, which also changed how it cut cane.</li>
+      <li><strong>Validation against Nicaragua.</strong> We gave the model the Nicaraguan figures and it returned them.</li>
+      <li><strong>Protection from fines or claims.</strong> The log shows what was advised, not what the crew did.</li>
+    </ul>
 
-        <h2 id="studies">What other people have shown <a class="anchor" href="#studies">#</a></h2>
-        <ul>
-          <li><strong>New arrivals are at the highest risk.</strong> In the United States, 50–70% of outdoor heat deaths happen in the first few days of working in the heat (<a href="https://www.osha.gov/heat" target="_blank" rel="noopener">OSHA</a>).</li>
-          <li><strong>Rest, shade and water can protect kidneys.</strong> At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters, the group at highest risk, fell <a href="https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/" target="_blank" rel="noopener">from 21% to 1% over three harvests</a>.</li>
-          <li><strong>Heat slows people down.</strong> Seed-cane cutters at the same mill cut <a href="https://academic.oup.com/annweh/article/68/4/366/7609938" target="_blank" rel="noopener">about 3% less for each extra degree of WBGT</a>.</li>
-        </ul>
-        <p>Those are results from other places and other work. None of them is a HeatGuard result.</p>
-
-        <h2 id="withdrawn">What we've withdrawn <a class="anchor" href="#withdrawn">#</a></h2>
-        <p>Versions of this project from June 2026 said more than we can support. If you have seen any of these, please don't repeat them:</p>
-        <ul>
-          <li><strong>Deaths and kidney injuries avoided.</strong> The totals multiplied three guesses together.</li>
-          <li><strong>A return of 3 to 10 times.</strong> It counted benefits and left out the hours that work stops.</li>
-          <li><strong>Output up 10 to 20%.</strong> That rounds two results from one mill, which also changed how it cut cane.</li>
-          <li><strong>Validation against Nicaragua.</strong> We gave the model the Nicaraguan figures and it returned them.</li>
-          <li><strong>Protection from fines or claims.</strong> The log shows what was advised, not what the crew did.</li>
-        </ul>
-
-        <h2 id="next">What would let us say more <a class="anchor" href="#next">#</a></h2>
-        <p>A pilot on a Gulf site that measures the heat with a meter, the hours and output before and after the shift moves, whether the crew took the planned rest, and sick calls and clinic visits. Until something has been measured, we don't claim it.</p>
-
-        <nav class="page-nav">
-          <a class="prev" href="data.html">
-            <span class="pn-dir">← Previous</span>
-            <span class="pn-title">Data &amp; research</span>
-          </a>
-          <a class="next" href="faq.html">
-            <span class="pn-dir">Next →</span>
-            <span class="pn-title">FAQ</span>
-          </a>
-        </nav>
-
-        <p class="docfoot">HeatGuard documentation · MIT-licensed · A prototype, not certified safety equipment.</p>
-      </article>
-    </main>
-  </div>
+    <h2 id="next">What would let us say more</h2>
+    <p>A trial on a Gulf site that measures the heat with a meter, the hours and output before and after the shift moves, whether the crew took the planned rest, and sick calls and clinic visits. Until something has been measured, we do not claim it.</p>
+    <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="data.html"><span>Previous</span>Data and research</a><a rel="next" href="faq.html"><span>Next</span>Questions</a></nav>
+  </main>
+</div>
+<footer><p>HeatGuard is a prototype. It is not certified safety equipment. The code is under the MIT licence.</p></footer>
 </body>
 </html>

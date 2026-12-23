@@ -1,147 +1,77 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-GB">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HeatGuard — The problem</title>
-  <meta name="description" content="What the Gulf's midday work bans cover, what they leave out, what heat does to a working body, and what is known to help." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="app.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The problem | HeatGuard documentation</title>
+<meta name="description" content="What the Gulf's midday work bans cover, what they leave out, what heat does to a working body, and what is known to help." />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="topbar">
-    <a class="brand" href="index.html" style="margin:0">
-      <span class="logo">🌡️</span>
-      <span class="wordmark">Heat<span class="guard">Guard</span></span>
-    </a>
-    <button class="menu-btn" data-menu-toggle aria-label="Open menu">☰</button>
+<header>
+  <div>
+    <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b"/><path d="M8 9.5h8v5H8z" fill="#ce4425"/></svg>HeatGuard</a>
+    <span>Documentation</span>
+    <a href="https://github.com/fcistud/heatguard">Source code</a>
   </div>
-  <div class="scrim"></div>
+</header>
+<div class="layout">
+  <details class="menu">
+    <summary>Contents</summary>
+    <nav aria-label="Documentation">
+      <a href="index.html">Overview</a>
+      <a href="problem.html" aria-current="page">The problem</a>
+      <a href="solution.html">What it does</a>
+      <a href="science.html">How it works</a>
+      <a href="data.html">Data and research</a>
+      <a href="roi.html">What we claim</a>
+      <a href="faq.html">Questions</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="glossary.html">Glossary</a>
+    </nav>
+  </details>
+  <main>
+    <h1>The problem</h1>
+    <p class="lead">Every Gulf state bans outdoor work around midday in summer. On the humid coast, the hours on either side can strain the body just as much.</p>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <a class="brand" href="index.html">
-        <span class="logo">🌡️</span>
-        <span class="wordmark">Heat<span class="guard">Guard</span></span>
-      </a>
-      <nav>
-        <div class="nav-group-label">Documentation</div>
-        <ul class="nav">
-          <li><a href="index.html"><span class="ico">🏠</span> Overview</a></li>
-          <li><a class="active" href="problem.html"><span class="ico">🔥</span> The problem</a></li>
-          <li><a href="solution.html"><span class="ico">🦺</span> What it does</a></li>
-          <li><a href="science.html"><span class="ico">🔬</span> How it works</a></li>
-          <li><a href="data.html"><span class="ico">📊</span> Data &amp; research</a></li>
-          <li><a href="roi.html"><span class="ico">📏</span> What we claim</a></li>
-          <li><a href="faq.html"><span class="ico">❓</span> FAQ</a></li>
-          <li><a href="roadmap.html"><span class="ico">🗺️</span> Roadmap</a></li>
-          <li><a href="glossary.html"><span class="ico">📖</span> Glossary</a></li>
-        </ul>
-      </nav>
-      <div class="sidebar-footer">
-        <button class="theme-toggle" data-theme-toggle aria-label="Toggle color theme">
-          <span class="tt-icon" data-theme-icon>☀️</span>
-          <span data-theme-label>Light mode</span>
-        </button>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">▶ Run it</a>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard" target="_blank" rel="noopener">★ GitHub</a>
-      </div>
-    </aside>
+    <h2 id="one-summer">One summer in Dubai</h2>
+    <p>Take an ordinary shift: 06:00 to 11:00 and 15:00 to 18:00, clear of the midday ban. In summer 2025 that put each person past published heat limits for <strong><span data-figure="dubai.hours_past_limits">720</span> of <span data-figure="dubai.scheduled_h">1,096</span> scheduled hours</strong>. None of those were banned hours, and <span data-figure="dubai.hours_past_limits_before_ban_season">173</span> of them came before 15 June, when the ban starts.</p>
+    <p>This is a calculation on recorded weather, for a mix of heavy, moderate and light work in the sun. <a href="roi.html">What we claim</a> explains it.</p>
 
-    <main class="content">
-      <article class="content-inner">
-        <p class="eyebrow">The problem</p>
-        <h1>The ban covers midday. The heat starts much earlier.</h1>
-        <p class="lead">
-          Every Gulf state bans outdoor work around midday in summer. The bans are the law, and
-          they keep people out of the strongest sun. On the humid coast, the hours on either side
-          can strain the body just as much.
-        </p>
+    <h2 id="the-calendar">The midday bans</h2>
+    <table class="stack bans">
+      <thead><tr><th scope="col">Country</th><th scope="col">No outdoor work</th><th scope="col">Season</th><th scope="col">Notes</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Saudi Arabia</th><td>12:00–15:00</td><td>15 June to 15 September</td><td>Set each year by the labour ministry</td></tr>
+        <tr><th scope="row">United Arab Emirates</th><td>12:30–15:00</td><td>15 June to 15 September</td><td>Fine of AED 5,000 per worker, up to AED 50,000</td></tr>
+        <tr><th scope="row">Kuwait</th><td>11:00–16:00</td><td>1 June to 31 August</td><td></td></tr>
+        <tr><th scope="row">Oman</th><td>12:30–15:30</td><td>1 June to 31 August</td><td></td></tr>
+        <tr><th scope="row">Bahrain</th><td>12:00–16:00</td><td>15 June to 31 August</td><td>In 2025 it ran to 15 September</td></tr>
+        <tr><th scope="row">Qatar</th><td>10:00–15:30</td><td>1 June to 15 September</td><td>Work must also stop at any time of year when WBGT passes 32.1&nbsp;°C</td></tr>
+      </tbody>
+    </table>
+    <p>These are the rules for 2026. Dates can change each year, so check the current ones before you rely on this table.</p>
 
-        <h2 id="one-summer">One summer in Dubai <a class="anchor" href="#one-summer">#</a></h2>
-        <p>
-          Take an ordinary shift: 06:00 to 11:00 and 15:00 to 18:00, clear of the midday ban. In
-          summer 2025 that put each person past published heat limits for
-          <strong><span data-figure="dubai.hours_past_limits">720</span> of
-          <span data-figure="dubai.scheduled_h">1,096</span> scheduled hours</strong>. None of
-          those were banned hours.
-          <span data-figure="dubai.hours_past_limits_before_ban_season">173</span> of them came
-          before 15 June, when the ban starts.
-        </p>
-        <p>
-          This is a calculation on recorded weather, for a mix of heavy, moderate and light work
-          in the sun. <a href="roi.html">What we claim</a> explains it.
-        </p>
+    <h2 id="what-is-left">What the bans leave out</h2>
+    <ul>
+      <li><strong>The weeks before the season.</strong> May is already past the limits on the coast.</li>
+      <li><strong>Mornings and evenings.</strong> In humid air sweat does not cool the body well, with or without strong sun.</li>
+      <li><strong>The job.</strong> Rebar crews and snagging teams keep the same hours, though rebar work makes about twice as much body heat.</li>
+      <li><strong>New arrivals.</strong> The body needs a week or two to adapt. A person on their first day has the same hours as someone in their tenth summer.</li>
+    </ul>
+    <p>Some banned hours are inside published limits, mostly for lighter work. HeatGuard counts them separately, for anyone who studies or sets the rules. They never enter a plan.</p>
 
-        <h2 id="the-calendar">The midday bans <a class="anchor" href="#the-calendar">#</a></h2>
-        <div class="table-wrap bans">
-          <table>
-            <thead>
-              <tr><th>State</th><th>Daily window</th><th>Season</th><th>Notes</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><strong>Saudi Arabia</strong></td><td>12:00–15:00</td><td>15 Jun – 15 Sep</td><td>Set each year by the labour ministry</td></tr>
-              <tr><td><strong>UAE</strong></td><td>12:30–15:00</td><td>15 Jun – 15 Sep</td><td>Fine of AED 5,000 per worker, up to AED 50,000</td></tr>
-              <tr><td><strong>Kuwait</strong></td><td>11:00–16:00</td><td>1 Jun – 31 Aug</td><td></td></tr>
-              <tr><td><strong>Oman</strong></td><td>12:30–15:30</td><td>1 Jun – 31 Aug</td><td></td></tr>
-              <tr><td><strong>Bahrain</strong></td><td>12:00–16:00</td><td>15 Jun – 31 Aug</td><td>In 2025 it ran to 15 September</td></tr>
-              <tr><td><strong>Qatar</strong></td><td>10:00–15:30</td><td>1 Jun – 15 Sep</td><td>Work must also stop at any time of year when WBGT passes 32.1 °C</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>These are the 2026 rules. Dates can change each year, so check the current one before you rely on this table.</p>
+    <h2 id="what-heat-does">What heat does to a working body</h2>
+    <p>Working muscles make heat. The body sheds it mainly by sweating, and sweat only cools when it evaporates. In humid air little of it does, so core temperature climbs. That leads to heat exhaustion, then heat stroke, which can kill within hours.</p>
+    <p>Day after day, heat and dehydration can also injure the kidneys. Chronic kidney disease is now common among people who cut cane in the heat in Central America.</p>
 
-        <h2 id="what-is-left">What the bans leave out <a class="anchor" href="#what-is-left">#</a></h2>
-        <ul>
-          <li><strong>The weeks before the season.</strong> May is already past the limits on the coast.</li>
-          <li><strong>Mornings and evenings.</strong> Humid air stops sweat from cooling the body, with or without strong sun.</li>
-          <li><strong>The job.</strong> Fixing rebar and checking snags follow the same clock, though one makes about twice as much body heat.</li>
-          <li><strong>New arrivals.</strong> The body needs a week or two to adapt. A person on their first day has the same hours as someone in their tenth summer.</li>
-        </ul>
-        <p>
-          Some banned hours are inside published limits, mostly for lighter work. HeatGuard counts
-          them separately, for anyone who studies or sets the rules. They never enter a plan.
-        </p>
-
-        <h2 id="what-heat-does">What heat does to a working body <a class="anchor" href="#what-heat-does">#</a></h2>
-        <p>
-          Working muscles make heat. The body sheds it mainly by sweating, and sweat only cools
-          when it evaporates. In humid air it can't, so core temperature climbs. That leads to
-          heat exhaustion, then heat stroke, which can kill within hours. Day after day, heat and
-          dehydration can also injure the kidneys. Chronic kidney disease is now common among
-          people who cut cane in the heat in Central America.
-        </p>
-
-        <h2 id="what-helps">What is known to help <a class="anchor" href="#what-helps">#</a></h2>
-        <p>
-          Rest, shade and water. At one sugar mill in Nicaragua, new kidney injury among
-          burned-cane cutters, the group at highest risk, fell
-          <a href="https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/" target="_blank" rel="noopener">from 21% to 1% over three harvests</a>.
-          Supervisors there ran the programme on site every day.
-        </p>
-        <p>
-          We don't know yet whether the same would work on a Gulf building site, what it would do
-          to output, or whether site managers would move a shift. Those are the questions we are
-          asking now.
-        </p>
-
-        <nav class="page-nav">
-          <a class="prev" href="index.html">
-            <span class="pn-dir">← Previous</span>
-            <span class="pn-title">Overview</span>
-          </a>
-          <a class="next" href="solution.html">
-            <span class="pn-dir">Next →</span>
-            <span class="pn-title">What it does</span>
-          </a>
-        </nav>
-
-        <p class="docfoot">HeatGuard documentation · MIT-licensed · A prototype, not certified safety equipment.</p>
-      </article>
-    </main>
-  </div>
+    <h2 id="what-helps">What is known to help</h2>
+    <p>Rest, shade and water. At one sugar mill in Nicaragua, new kidney injury among burned-cane cutters, the group at highest risk, fell <a href="https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/">from 21% to 1% over three harvests</a>. Supervisors there ran the programme on site every day.</p>
+    <p>We do not know yet whether the same would work on a Gulf building site, what it would do to output, or whether site managers would move a shift. Those are the questions we are asking now.</p>
+    <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="index.html"><span>Previous</span>Overview</a><a rel="next" href="solution.html"><span>Next</span>What it does</a></nav>
+  </main>
+</div>
+<footer><p>HeatGuard is a prototype. It is not certified safety equipment. The code is under the MIT licence.</p></footer>
 </body>
 </html>

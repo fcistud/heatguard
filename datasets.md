@@ -48,7 +48,7 @@ scheduler needs).
 | **Singapore heat-stress meters** — NEA, `data.gov.sg` | free | **uses-now** | 31 outdoor WBGT meters, every 15 minutes, from an open API. `scripts/instrument_check.py` compares our heat figure and our plans with them. A sample from 2026 is in `data/instruments.npz`. |
 | **ERA5 single-levels** (Copernicus CDS) | free+reg | could-use | The authoritative source Open-Meteo repackages. 0.25° (~28 km), hourly, 1940→. Needs ECMWF/CDS account + per-dataset Copernicus licence; bulk requests queue; ERA5T ~5-day, final ERA5 ~2–3-month latency. |
 | **ERA5-Land** (Copernicus CDS) | free+reg | could-use | Land-only, 0.1° (~9–11 km), hourly, 1950→. Same registration/latency. |
-| **ERA5-HEAT** (C3S thermal-comfort) | free+reg | reference | ⚠️ **Contains UTCI + mean-radiant-temperature only — NOT WBGT.** Common misconception; there is no official Copernicus WBGT variable. Now spans 1940→near-real-time. |
+| **ERA5-HEAT** (C3S thermal-comfort) | free+reg | reference | **Contains UTCI + mean-radiant-temperature only — NOT WBGT.** Common misconception; there is no official Copernicus WBGT variable. Now spans 1940→near-real-time. |
 | **`thermofeel`** (ECMWF, Apache-2.0) | free | **uses-now** | `calculate_wbgt_liljegren` — the project's WBGT solver. Quirks already handled: pressure in **hPa** (Pa→NaN), output in **Kelvin**, **NaN when sun below horizon**. |
 | **Brimicombe global WBGT grid** (Zenodo, CC-BY) | free | could-use | `zenodo.org/records/8021197`. Global, ERA5 grid, **daily** max/mean/min, **1979–2021**. Good for climatology/back-testing; daily-only + ends 2021, so not for hourly scheduling. |
 | **OSHA Outdoor WBGT Calculator** | free | reference | Liljegren-based point estimator — sanity-check our `thermofeel` output against an independent implementation. |
@@ -73,7 +73,7 @@ reimplementations and hard-coded (publicly-reproduced) values.
 | **ISO 7243:2017** — WBGT assessment | paid (~CHF 100) | reference | 18 pp. WBGT math implemented via thermofeel/Liljegren — no need to buy. |
 | **ISO 8996:2021** — metabolic rate | paid (~CHF 159) | reference | We hard-code categories (rest/light/moderate/heavy/very-heavy in met units, 1 met = 58.15 W/m²). |
 | **ISO 9920:2007** — clothing insulation | paid (~CHF 227) | reference | Unused as tables; we hard-code a single `clo = 0.6` (coveralls + hard hat). Under systematic review. |
-| **ACGIH TLV / Action-Limit** WBGT screening tables | paid | **uses-now** | ⚠️ **Copyrighted, NOT freely redistributable.** The numeric thresholds are reproduced publicly with attribution (e.g. CCOHS); HeatGuard hard-codes those values. |
+| **ACGIH TLV / Action-Limit** WBGT screening tables | paid | **uses-now** | **Copyrighted, NOT freely redistributable.** The numeric thresholds are reproduced publicly with attribution (e.g. CCOHS); HeatGuard hard-codes those values. |
 | **NIOSH 2016-106** — Occupational Exposure to Heat | **free** | **uses-now** | The one unrestricted standard in the stack (US public domain). Our acclimatization ramp follows it. |
 | **`pythermalcomfort`** (MIT, v4.0.1) | free | **uses-now** | PHS per ISO 7933:2023. We use `phs`, deliberately *not* its `wbgt` (which needs twb/tg inputs). |
 | **`thermofeel`** (Apache-2.0, v2.2.0) | free | **uses-now** | Liljegren WBGT (see §2). |
@@ -99,11 +99,11 @@ Gulf workers is the void.**
 | **ILOSTAT — Labour Migration (ILMS)** | free | could-use | Country-level; **construction-sector granularity for the Gulf is thin** (inconsistent administrative data). |
 | **KNOMAD / World Bank migration matrices** | free | could-use | Origin×destination corridors → nationality mix for population scaling; no occupation/health. |
 | **World Bank Microdata Library** (incl. KNOMAD-ILO migration-cost surveys) | free+reg | could-use | Worker demographics; no anthropometry or exposure. |
-| **DHS Program** (Nepal, Bangladesh, India NFHS, Pakistan) | free+reg | **uses-now** (priors) | Body-weight/height distributions for origin countries. ⚠️ **Recent rounds measure height/weight mainly for women 15–49 and under-5 children; adult-MALE anthropometry is largely absent** (some rounds have a male biomarker subsample). Redistribution prohibited. |
+| **DHS Program** (Nepal, Bangladesh, India NFHS, Pakistan) | free+reg | **uses-now** (priors) | Body-weight/height distributions for origin countries. **Recent rounds measure height/weight mainly for women 15–49 and under-5 children; adult-MALE anthropometry is largely absent** (some rounds have a male biomarker subsample). Redistribution prohibited. |
 | **Bates & Schneider 2008** — UAE construction hydration/workload | free | reference | Open-access, but **n = 22**, one site; per-worker data not released. |
 | **FAME Laboratory / Qatar heat-stress study (2019)** | restricted | reference | 5,500+ work-hours; methodology public, **dataset not downloadable**. |
 | **Pradhan et al. 2019** — Nepali cardiac mortality in Qatar | restricted | reference | Ecological mortality study; no individual exposure/anthropometry. |
-| **Nepali-returnee CKD risk** (medRxiv preprint, 2025) | free | reference | ⚠️ Found **low measured CKD prevalence / no migration-status association** — weak/null evidence, returnees not in-Gulf exposure; preprint, unverified figures. |
+| **Nepali-returnee CKD risk** (medRxiv preprint, 2025) | free | reference | Found **low measured CKD prevalence / no migration-status association** — weak/null evidence, returnees not in-Gulf exposure; preprint, unverified figures. |
 
 ---
 
@@ -118,7 +118,7 @@ HeatGuard has not repeated them, and the impact model that borrowed them is with
 |---|---|---|---|
 | **Hansson et al. 2025**, *Occupational & Environmental Medicine* (kidney outcomes) | free | reference | ~1,044 cane workers, 2017/18–2020/21. The **"94%"** is the decline in **new kidney injury among the highest-risk subgroup (burned cane cutters), from 21% in the first harvest to 1% in the third** — *not* a whole-workforce effect. The narrower AKI rate fell ~60% (20→8 per 1,000 worker-months). |
 | **Hansson et al. 2024**, *Annals of Work Exposures and Health* (productivity) | free | reference | The **10–20%** band rounds subgroup gains (~9% burned cane cutters, ~19% seed cutters), measured harvest-over-harvest. The mill changed how it cut cane in the same years, so rest was not the only cause. Output fell about 3% per °C of WBGT. Worker-level data "on reasonable request." |
-| **Schlader et al. 2025**, *Annals of Global Health* (economics) | free | reference | ⚠️ Documented mill-hospital **AKI treatment cost = $253.48** (our withdrawn model used $1,200 — see §8). ROI framings: $1.02/$1 5-yr average, $1.60/$1 by 2022, **negative in years 1–2**; the "22%" is an ILO/LIN summary number. |
+| **Schlader et al. 2025**, *Annals of Global Health* (economics) | free | reference | Documented mill-hospital **AKI treatment cost = $253.48** (our withdrawn model used $1,200 — see §8). ROI framings: $1.02/$1 5-yr average, $1.60/$1 by 2022, **negative in years 1–2**; the "22%" is an ILO/LIN summary number. |
 | **ILO — *Heat at work*** (2024) | free | reference | Secondary repackaging of the LIN studies (the 94%/10–20% are not independent of the papers above). |
 | **Butler-Dawson et al. 2019** — Guatemala sugarcane AKI | free | could-use | Cross-shift/biochemical AKI runs far higher than clinical AKI — frames our `baseline_aki_incidence`. |
 | **Lancet Countdown** heat & labour-capacity portal; **Kjellstrom et al.** ERFs | free | could-use / reference | Global heat-productivity exposure-response functions (calibrated mainly on outdoor-worker studies). |
@@ -138,7 +138,7 @@ authoritative secondary sources, with two refinements.
 | State | Instrument | Window / season | Penalty |
 |---|---|---|---|
 | Saudi Arabia | MHRSD annual decision | 12:00–15:00, 15 Jun–15 Sep | fine amount not officially stated |
-| UAE | **Ministerial Resolution 44 of 2022** (MOHRE) | 12:30–15:00, 15 Jun–15 Sep | **AED 5,000/worker, max 50,000** ✓ |
+| UAE | **Ministerial Resolution 44 of 2022** (MOHRE) | 12:30–15:00, 15 Jun–15 Sep | **AED 5,000/worker, max 50,000** |
 | Kuwait | **Admin Resolution 535/2015** (PAM) | 11:00–16:00, 1 Jun–31 Aug | not disclosed |
 | Oman | **MoL Decision 286/2008** | 12:30–15:30, 1 Jun–31 Aug | figures vary (don't cite a single number) |
 | Bahrain | **Min. Res. 3/2013** (amended 11/2025; Decision 5/2026) | 12:00–16:00, 15 Jun–31 Aug | up to BHD 1,000 + up to 3 months prison (reported) |
@@ -158,7 +158,7 @@ authoritative secondary sources, with two refinements.
 
 ---
 
-## 7. The honest gaps — what is *not* available
+## 7. What is not available
 
 The most important section. These are real voids, not oversights:
 
@@ -210,17 +210,17 @@ The June 2026 return on investment and the injuries it said were avoided are
 
 | Need | Best available | Access | Verdict |
 |---|---|---|---|
-| Hourly Gulf weather | Open-Meteo's open data; ERA5/CDS | free / free+reg | ✅ solid |
-| Outdoor WBGT from weather | thermofeel (Liljegren), pywbgt | free | ✅ solid (modelled) |
-| Hourly Gulf WBGT grid | Brimicombe (daily, ≤2021) | free | ⚠️ partial only |
-| On-site Gulf WBGT measurements | — | — | ❌ not public |
-| Heat-strain / work-rest standards | ISO 7933/7243/8996, ACGIH, NIOSH | mostly paid; NIOSH free | ✅ implemented in code |
-| Worker population scaling | ILO, ILOSTAT, KNOMAD | free | ✅ solid |
-| Worker anthropometry (male) | DHS | free+reg | ⚠️ thin for adult men |
-| Gulf worker heat exposure (individual) | — | — | ❌ near-total void |
-| Intervention effect sizes | La Isla / Adelante (Hansson, Schlader) | free | ✅ real, but subgroup-specific |
-| Gulf AKI/heat-death incidence & cost | — | — | ❌ not available |
-| GCC ban regulations | Official + HRW/FairSquare | free | ✅ verified (specs accurate) |
+| Hourly Gulf weather | Open-Meteo's open data; ERA5/CDS | free / free+reg | solid |
+| Outdoor WBGT from weather | thermofeel (Liljegren), pywbgt | free | solid (modelled) |
+| Hourly Gulf WBGT grid | Brimicombe (daily, ≤2021) | free | partial only |
+| On-site Gulf WBGT measurements | — | — | not public |
+| Heat-strain / work-rest standards | ISO 7933/7243/8996, ACGIH, NIOSH | mostly paid; NIOSH free | implemented in code |
+| Worker population scaling | ILO, ILOSTAT, KNOMAD | free | solid |
+| Worker anthropometry (male) | DHS | free+reg | thin for adult men |
+| Gulf worker heat exposure (individual) | — | — | near-total void |
+| Intervention effect sizes | La Isla / Adelante (Hansson, Schlader) | free | real, but subgroup-specific |
+| Gulf AKI/heat-death incidence & cost | — | — | not available |
+| GCC ban regulations | Official + HRW/FairSquare | free | verified (specs accurate) |
 
 **Bottom line:** the science and the weather are free and open; the worker-side ground truth
 for the Gulf is the gap — which is exactly why HeatGuard pairs an estimate with a *measured*

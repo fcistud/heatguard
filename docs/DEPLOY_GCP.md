@@ -144,7 +144,8 @@ container.
 Plans and summer checks are worked out one at a time. Six people asking at once waited 14 to 17
 seconds in all, on one processor.
 
-The **Engine detail** tab replays a whole summer on its first visit, which takes about ten seconds.
+The engine view (`/dashboard/#engine`) replays a whole summer on its first visit, which takes about ten
+seconds.
 Set `HEATGUARD_WARM_DEMOS=1` to do that for every city before the server says that it is ready.
 
 ---

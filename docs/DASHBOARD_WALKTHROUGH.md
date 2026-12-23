@@ -1,6 +1,6 @@
 # Showing HeatGuard to someone
 
-A guide to the dashboard for anyone who demonstrates it. Allow ten minutes.
+A guide to the planner for anyone who demonstrates it. Allow ten minutes.
 
 Ask before you show. How does the site handle the heat today? What happened on the worst day last
 summer? If they don't have the problem, there is no point in a demo. If they do, use their site and
@@ -8,17 +8,18 @@ their shift, not ours.
 
 Start it with `uv run scripts/run_demo.sh` and open <http://localhost:5173/dashboard/>.
 
-## 1. Last summer (four minutes)
+## 1. Season report (four minutes)
 
-Open **Last summer**. Enter their city, usual hours, breaks and jobs with them.
+Open **Season report**. Enter their city, usual hours, breaks and jobs with them.
 
 - **The headline** says how often their usual shift went past published heat limits. Ask: "Does that
   match what you remember?"
-- **The bars** compare their shift as it is, the same hours with the hard jobs in the cooler part, and
-  the shift moved.
-- **The chart by month and hour** shows when the heat starts. On the coast it is often early morning,
-  and in May.
-- **Print or save PDF** gives them something to take away. **Copy link** opens the same question on
+- **The large chart** is their summer: hours across, days down, darker where it was hotter. The outlines
+  are the shift that would have fitted best and the midday ban. On the coast the heat often starts early
+  in the morning, and in May.
+- **Hours inside limits** compares their shift as it is, the same hours with the hard jobs in the cooler
+  part, and the shift moved.
+- **Print or save PDF** gives them two pages to take away. **Copy link** opens the same question on
   another screen.
 
 Any other location needs live weather: set `HEATGUARD_LIVE_WEATHER=1` before you start.
@@ -27,23 +28,24 @@ Any other location needs live weather: set `HEATGUARD_LIVE_WEATHER=1` before you
 
 Open **Shift plan**. The site and jobs carry over.
 
-- **The plan** gives the hours to work, the job for each part and the rest in each hour. It never uses
-  banned hours.
-- **What would add more hours** shows what each of their own limits costs. This is where you learn what
-  they can't change: lighting, transport, noise, pours, prayer times.
-- **On the day, read a heat meter** gives the highest reading each part of the plan can take, and what to
-  do above it. Ask if they own a meter and who reads it. **Print a sheet for the readings** gives the
-  supervisor something to fill in.
+- **The chart** has a row for each day, with the planned shift on it. Choose a day to see it in detail.
+  The plan never uses banned hours.
+- **The shift sheet** gives the job for each part of the day, the rest in each hour, and the highest
+  meter reading that each part can take. Ask if they own a meter and who reads it. **Print a sheet for
+  the readings** gives the supervisor something to fill in.
+- **Hours inside limits, by choice** shows what each of their own limits costs. This is where you learn
+  what they can't change: lighting, transport, noise, pours, prayer times.
 - **New arrivals** get a shorter day that builds up over five days, or a week in Singapore. On some days no
   hour is cool enough for them, and the plan says so. Ask how the site starts people off today.
-- **Card for the crew** prints the plan or sends it to a phone. Only the English is checked.
+- **Notice for the crew** prints the day on one page, or copies it as text for a phone. Only the English
+  is checked.
 
 Without live weather this uses a sample forecast from June 2026, for Dubai, Abu Dhabi, Riyadh and Doha.
 
-## 3. Engine detail (only if they ask how it works)
+## 3. The engine view (only if they ask how it works)
 
-One day, hour by hour: the heat, the limits, the ban and the reason for each piece of advice. A safety
-manager or a researcher may want this. Most people don't.
+Add `#engine` to the address. It shows one day, hour by hour: the heat, the limits, the ban and the
+reason for each piece of advice. A safety manager or a researcher may want this. Most people don't.
 
 ## What not to say
 

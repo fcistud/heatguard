@@ -1,152 +1,74 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-GB">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HeatGuard — Overview</title>
-  <meta name="description" content="HeatGuard plans outdoor work around the heat: when to start, which job goes where and how long to rest, without using banned hours." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="app.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HeatGuard documentation</title>
+<meta name="description" content="What HeatGuard does, why it exists, who is at risk and where the project stands." />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="topbar">
-    <a class="brand" href="index.html" style="margin:0">
-      <span class="logo">🌡️</span>
-      <span class="wordmark">Heat<span class="guard">Guard</span></span>
-    </a>
-    <button class="menu-btn" data-menu-toggle aria-label="Open menu">☰</button>
+<header>
+  <div>
+    <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b"/><path d="M8 9.5h8v5H8z" fill="#ce4425"/></svg>HeatGuard</a>
+    <span>Documentation</span>
+    <a href="https://github.com/fcistud/heatguard">Source code</a>
   </div>
-  <div class="scrim"></div>
+</header>
+<div class="layout">
+  <details class="menu">
+    <summary>Contents</summary>
+    <nav aria-label="Documentation">
+      <a href="index.html" aria-current="page">Overview</a>
+      <a href="problem.html">The problem</a>
+      <a href="solution.html">What it does</a>
+      <a href="science.html">How it works</a>
+      <a href="data.html">Data and research</a>
+      <a href="roi.html">What we claim</a>
+      <a href="faq.html">Questions</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="glossary.html">Glossary</a>
+    </nav>
+  </details>
+  <main>
+    <h1>HeatGuard documentation</h1>
+    <p class="lead">HeatGuard plans outdoor work around the heat. Give it a site, the usual shift and the jobs to do, and it works out when to start, which job goes in which hours and how long to rest. Plans keep to published heat limits and never use the hours that the law bans.</p>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <a class="brand" href="index.html">
-        <span class="logo">🌡️</span>
-        <span class="wordmark">Heat<span class="guard">Guard</span></span>
-      </a>
-      <nav>
-        <div class="nav-group-label">Documentation</div>
-        <ul class="nav">
-          <li><a class="active" href="index.html"><span class="ico">🏠</span> Overview</a></li>
-          <li><a href="problem.html"><span class="ico">🔥</span> The problem</a></li>
-          <li><a href="solution.html"><span class="ico">🦺</span> What it does</a></li>
-          <li><a href="science.html"><span class="ico">🔬</span> How it works</a></li>
-          <li><a href="data.html"><span class="ico">📊</span> Data &amp; research</a></li>
-          <li><a href="roi.html"><span class="ico">📏</span> What we claim</a></li>
-          <li><a href="faq.html"><span class="ico">❓</span> FAQ</a></li>
-          <li><a href="roadmap.html"><span class="ico">🗺️</span> Roadmap</a></li>
-          <li><a href="glossary.html"><span class="ico">📖</span> Glossary</a></li>
-        </ul>
-      </nav>
-      <div class="sidebar-footer">
-        <button class="theme-toggle" data-theme-toggle aria-label="Toggle color theme">
-          <span class="tt-icon" data-theme-icon>☀️</span>
-          <span data-theme-label>Light mode</span>
-        </button>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">▶ Run it</a>
-        <a class="ext-link" href="https://github.com/fcistud/heatguard" target="_blank" rel="noopener">★ GitHub</a>
-      </div>
-    </aside>
+    <h2 id="why">Why it exists</h2>
+    <p>All six Gulf states ban outdoor work around midday in summer. That keeps people out of the strongest sun. It does not cover the humid hours on either side, or the hot weeks before the season starts.</p>
+    <p>An ordinary Dubai shift runs from 06:00 to 11:00 and from 15:00 to 18:00, clear of the ban. In summer 2025 that put each person past published heat limits for <strong><span data-figure="dubai.hours_past_limits">720</span> of <span data-figure="dubai.scheduled_h">1,096</span> scheduled hours</strong>. Moved to the cooler hours, the same eight-hour day fits <span data-figure="dubai.fits_moved_h_per_day">4.6</span> hours inside the limits instead of <span data-figure="dubai.fits_today_h_per_day">2.7</span>.</p>
+    <p>These are calculations on recorded weather, not results from a crew. A plan made from a forecast <a href="roi.html#forecasts">gains less</a>. <a href="roi.html">What we claim</a> has the figures for seven cities.</p>
 
-    <main class="content">
-      <article class="content-inner">
-        <p class="eyebrow">HeatGuard documentation</p>
-        <h1>Plan outdoor work around the heat</h1>
-        <p class="lead">
-          Give HeatGuard a site, its usual shift and the jobs to do. It works out when to start,
-          which job goes where and how long to rest. It never plans outdoor work during a midday
-          ban.
-        </p>
+    <h2 id="who-is-at-risk">Who is at risk</h2>
+    <table class="facts">
+      <tbody>
+        <tr><th scope="row">About 24 million</th><td>migrant workers in the Arab States, 41.4% of the labour force (ILO, 2019)</td></tr>
+        <tr><th scope="row">50 to 70%</th><td>of outdoor heat deaths in the United States happen in the first few days of working in the heat (OSHA)</td></tr>
+        <tr><th scope="row">1 in 19</th><td>studies of heat and migrant workers in a 2025 review came from the Gulf</td></tr>
+      </tbody>
+    </table>
+    <p>Nobody knows how many outdoor workers in the Gulf die of heat. Many deaths are certified as cardiac arrest or natural causes, without an autopsy.</p>
 
-        <div class="btn-row">
-          <a class="btn primary" href="solution.html">See what it does</a>
-          <a class="btn secondary" href="https://github.com/fcistud/heatguard#run-it" target="_blank" rel="noopener">Run it on your computer</a>
-        </div>
+    <h2 id="where-it-stands">Where it stands</h2>
+    <p>HeatGuard is a prototype, and no site has used it yet. Its heat estimate was within 2 °C <span data-figure="stations.within_2c_pct">88</span>% of the time against <span data-figure="stations.count">14</span> weather stations, and <span data-figure="meters.within_2c_pct">79</span>% of the time against <span data-figure="meters.meters">31</span> government heat meters in Singapore. It was too cool when it was hottest, so a plan needs a heat meter on site. Nobody has compared it with one on a building site.</p>
+    <p>It gives advice. It is not certified safety equipment, and it is not legal advice.</p>
 
-        <h2 id="why">Why it exists <a class="anchor" href="#why">#</a></h2>
-        <p>
-          All six Gulf states ban outdoor work around midday in summer. That keeps people out of
-          the strongest sun. It doesn't cover the humid hours on either side, or the hot weeks
-          before the season starts.
-        </p>
-        <p>
-          An ordinary Dubai shift runs from 06:00 to 11:00 and from 15:00 to 18:00, clear of the
-          ban. In summer 2025 that put each person past published heat limits for
-          <strong><span data-figure="dubai.hours_past_limits">720</span> of
-          <span data-figure="dubai.scheduled_h">1,096</span> scheduled hours</strong>. Moved to
-          the cooler hours, the same eight-hour day fits
-          <span data-figure="dubai.fits_moved_h_per_day">4.6</span> hours inside the limits
-          instead of <span data-figure="dubai.fits_today_h_per_day">2.7</span>.
-        </p>
-        <p>
-          These are calculations on recorded weather, not results from a crew. A plan made from a
-          forecast <a href="roi.html#forecasts">gains less</a>.
-          <a href="roi.html">What we claim</a> has the figures for seven cities.
-        </p>
-
-        <h2 id="who-is-at-risk">Who is at risk <a class="anchor" href="#who-is-at-risk">#</a></h2>
-        <div class="stat-grid">
-          <div class="stat"><div class="num">~24M</div><div class="label">migrant workers in the Arab States, 41.4% of the labour force (ILO, 2019)</div></div>
-          <div class="stat"><div class="num">50–70%</div><div class="label">of outdoor heat deaths happen in the first few days of working in the heat (OSHA, US figures)</div></div>
-          <div class="stat"><div class="num">1 of 19</div><div class="label">studies of heat and migrant workers in a 2025 review came from the Gulf</div></div>
-        </div>
-        <p>
-          Nobody knows how many outdoor workers in the Gulf die of heat. Many deaths are certified
-          as cardiac arrest or natural causes, without an autopsy.
-        </p>
-
-        <h2 id="where-it-stands">Where it stands <a class="anchor" href="#where-it-stands">#</a></h2>
-        <p>
-          HeatGuard is a prototype, and no site has used it yet. Its heat estimate was within 2 °C
-          <span data-figure="stations.within_2c_pct">88</span>% of the time against <span data-figure="stations.count">14</span> weather stations, and
-          <span data-figure="meters.within_2c_pct">79</span>% of the time against <span data-figure="meters.meters">31</span> government heat meters in
-          Singapore. It was too cool when it was hottest, so don't run a plan without a meter. Nobody
-          has compared it with one on a building site. It gives advice. It is not certified safety
-          equipment, and it is not legal advice.
-        </p>
-
-        <h2 id="explore">In these pages <a class="anchor" href="#explore">#</a></h2>
-        <div class="card-grid">
-          <a class="card" href="problem.html">
-            <h3>The problem</h3>
-            <p>What the midday bans cover, what they leave out, and what is known to help.</p>
-          </a>
-          <a class="card" href="solution.html">
-            <h3>What it does</h3>
-            <p>The shift plan, the crew card and the report on last summer.</p>
-          </a>
-          <a class="card" href="science.html">
-            <h3>How it works</h3>
-            <p>Heat stress, work and rest limits, new arrivals, and how a plan is chosen.</p>
-          </a>
-          <a class="card" href="data.html">
-            <h3>Data &amp; research</h3>
-            <p>The weather, the standards, the studies, and what nobody has measured.</p>
-          </a>
-          <a class="card" href="roi.html">
-            <h3>What we claim</h3>
-            <p>Every public figure, what it rests on, and the claims we have withdrawn.</p>
-          </a>
-          <a class="card" href="roadmap.html">
-            <h3>Roadmap</h3>
-            <p>What we need to learn from sites and crews before we build more.</p>
-          </a>
-        </div>
-
-        <nav class="page-nav">
-          <span></span>
-          <a class="next" href="problem.html">
-            <span class="pn-dir">Next →</span>
-            <span class="pn-title">The problem</span>
-          </a>
-        </nav>
-
-        <p class="docfoot">HeatGuard documentation · MIT-licensed · A prototype, not certified safety equipment.</p>
-      </article>
-    </main>
-  </div>
+    <h2 id="explore">In these pages</h2>
+    <dl class="pages">
+      <dt><a href="problem.html">The problem</a></dt><dd>What the midday bans cover, what they leave out, and what is known to help</dd>
+      <dt><a href="solution.html">What it does</a></dt><dd>The shift plan, the crew notice and the season report</dd>
+      <dt><a href="science.html">How it works</a></dt><dd>Heat stress, work and rest limits, new arrivals, and how a plan is chosen</dd>
+      <dt><a href="data.html">Data and research</a></dt><dd>The weather, the standards, the studies, and what nobody has measured</dd>
+      <dt><a href="roi.html">What we claim</a></dt><dd>Every public figure, what it rests on, and the claims we have withdrawn</dd>
+      <dt><a href="faq.html">Questions</a></dt><dd>Hours and pay, meters, evidence, and using it outside the Gulf</dd>
+      <dt><a href="roadmap.html">Roadmap</a></dt><dd>What we need to learn from sites and crews before we build more</dd>
+      <dt><a href="glossary.html">Glossary</a></dt><dd>The terms used here, in one place</dd>
+    </dl>
+    <p>To run it on your own computer, follow <a href="https://github.com/fcistud/heatguard#run-it">the steps in the repository</a>.</p>
+    <nav class="pager" aria-label="Previous and next page"><a rel="next" href="problem.html"><span>Next</span>The problem</a></nav>
+  </main>
+</div>
+<footer><p>HeatGuard is a prototype. It is not certified safety equipment. The code is under the MIT licence.</p></footer>
 </body>
 </html>
