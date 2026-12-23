@@ -39,6 +39,7 @@ log = get_logger(__name__)
 
 METAR_URL = "https://aviationweather.gov/api/data/metar"
 SENSOR_URL = "https://api-open.data.gov.sg/v2/real-time/api/weather"
+METAR_ATTRIBUTION = "Airport reports from the US Aviation Weather Center (aviationweather.gov)"
 SENSOR_ATTRIBUTION = "Heat readings by Singapore’s National Environment Agency (data.gov.sg)"
 
 FULL_WEIGHT, REACH_KM = 0.6, 60.0

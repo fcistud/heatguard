@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from "react";
+import { LiveView } from "./components/live/LiveView";
 import { PlanView } from "./components/plan/PlanView";
 import { SiteFormPanel } from "./components/plan/SiteFormPanel";
 import { SeasonView } from "./components/season/SeasonView";
@@ -13,6 +14,7 @@ import { useView } from "./lib/view";
 const EngineView = lazy(() => import("./EngineView"));
 
 const TABS: { view: View; label: string }[] = [
+  { view: "live", label: "Live board" },
   { view: "plan", label: "Shift plan" },
   { view: "season", label: "Season report" },
 ];
@@ -25,7 +27,8 @@ export default function App() {
     setForm(next);
     saveForm(next);
   }, []);
-  const [view, go] = useView(change);
+  const [{ view, replay }, go] = useView(change);
+  const replayDay = useCallback((day: string | null) => go("live", day), [go]);
 
   const city = CITIES.find((c) => c.key === form.key)?.name;
   const place = [form.name.trim(), city].filter(Boolean).join(", ") || "Your site";
@@ -33,9 +36,9 @@ export default function App() {
   return (
     <>
       <header className="border-b border-rule print:hidden">
-        <div className={`${PAGE} flex h-[60px] items-stretch gap-3 min-[360px]:gap-5 sm:gap-10`}>
+        <div className={`${PAGE} flex h-[60px] items-stretch gap-5 sm:gap-10`}>
           <Brand />
-          <nav aria-label="Views" className="-mb-px flex gap-3 min-[360px]:gap-4 sm:gap-8">
+          <nav aria-label="Views" className="-mb-px flex gap-4 sm:gap-8">
             {TABS.map((t) => (
               <button
                 key={t.view}
@@ -57,6 +60,10 @@ export default function App() {
         <Suspense fallback={<p className={`${PAGE} py-10 text-mid`}>Loading…</p>}>
           <EngineView />
         </Suspense>
+      ) : view === "live" ? (
+        <main className={`${PAGE} pb-16`}>
+          <LiveView form={form} onChange={change} replay={replay} onReplay={replayDay} />
+        </main>
       ) : (
         <main className={`${PAGE} side:grid side:grid-cols-[288px_minmax(0,1fr)] side:gap-10 print:block print:max-w-none print:p-0`}>
           <aside className="side:border-r side:border-rule side:py-9 side:pr-8 print:hidden">

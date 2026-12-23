@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  breaksTooLittle, CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, loadForm,
-  planQuestion, saveForm, shiftQuestion, usualBlocks,
+  breaksTooLittle, CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, liveQuestion,
+  loadForm, planQuestion, saveForm, shiftQuestion, usualBlocks,
 } from "../lib/question";
 import { readHash, shareLink } from "../lib/view";
-import { planAsked, siteCheckAsked } from "./fixtures/answers";
+import { liveAsked, planAsked, siteCheckAsked } from "./fixtures/answers";
 
 /** Copied from calendar_ban.py on purpose: the form must not start anyone inside a ban. */
 const BANS: Record<string, [number, number]> = {
@@ -16,6 +16,7 @@ describe("the questions the page asks", () => {
   it("are the ones the API contract was captured with", () => {
     expect(planQuestion(DEFAULT_FORM, false)).toEqual(planAsked);
     expect(shiftQuestion(DEFAULT_FORM)).toEqual(siteCheckAsked);
+    expect(liveQuestion(DEFAULT_FORM, {}, "2025-05-17")).toEqual(liveAsked);
   });
 
   it("start every country from an eight-hour shift outside its ban", () => {
@@ -89,7 +90,14 @@ describe("a form in a link", () => {
     expect(decodeForm("not-a-form")).toBeNull();
     expect(decodeForm(btoa(JSON.stringify({ ...DEFAULT_FORM, start: "six" })))).toBeNull();
     expect(readHash("#season?site=%%%").view).toBe("season");
-    expect(readHash("#somewhere").view).toBe("plan");
+    expect(readHash("#somewhere").view).toBe("live");
+  });
+
+  it("can open the live board on a past day", () => {
+    expect(readHash("#live")).toMatchObject({ view: "live", replay: null });
+    expect(readHash("#live?day=hot").replay).toBe("");
+    expect(readHash("#live?day=2025-07-20").replay).toBe("2025-07-20");
+    expect(readHash("#live?day=yesterday").replay).toBeNull();
   });
 });
 

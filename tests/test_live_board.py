@@ -111,6 +111,7 @@ def test_the_nearest_airports_report_corrects_the_forecast(world):
     near = answer["nearby"]
     assert (near["kind"], near["name"], near["km"]) == ("airport", "Dubai International Airport", 11)
     assert near["at"].startswith("2026-05-20T10:06") and near["tdb_c"] == 37.0
+    assert "Aviation Weather Center" in near["attribution"]
     assert 0.3 < heat_at(answer, 610) - plain < 1.5
     assert heat_at(answer, 610) - plain > heat_at(answer, 1020) - plain, "it fades"
 
@@ -130,7 +131,9 @@ def test_in_singapore_the_sensors_are_the_figure(world):
     world.sensors = tuple(Sensor(n, 1.33 + d, 103.72, at, 31.2) for n, d in (("A", 0.01), ("B", 0.02), ("C", 0.03)))
     answer = ask(site=SINGAPORE)
     assert heat_at(answer, 14 * 60) == 31.2
-    assert (answer["nearby"]["kind"], answer["nearby"]["name"], answer["nearby"]["count"]) == ("sensors", "A", 3)
+    near = answer["nearby"]
+    assert (near["kind"], near["name"], near["count"]) == ("sensors", "A", 3)
+    assert "National Environment Agency" in near["attribution"]
 
 
 def test_a_site_that_always_reads_higher_is_not_cooled_by_its_neighbours(world):

@@ -7,6 +7,8 @@ import type {
   ForecastTimeline,
   HourAdvisory,
   ImpactReport,
+  LiveQuestion,
+  LiveResponse,
   PlanQuestion,
   PlanResponse,
   PolicyAnswer,
@@ -134,6 +136,7 @@ export const api = {
     getJSON<ImpactReport>(`/impact/${siteKey}?crew=${crew}`),
   forecast: (siteKey: string) => getJSON<ForecastTimeline>(`/forecast/${siteKey}`),
   plan: (question: PlanQuestion) => getJSON<PlanResponse>("/plan", post(question)),
+  live: (question: LiveQuestion) => getJSON<LiveResponse>("/live", post(question)),
   siteCheck: (question: ShiftQuestion) =>
     getJSON<SiteCheckResponse>("/site-check", post(question)),
   datasets: () => getJSON<DatasetInventory>("/datasets"),

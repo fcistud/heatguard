@@ -473,6 +473,7 @@ export interface SitePlace {
 export interface PlanResponse {
   site: SitePlace;
   weather: WeatherProvenance;
+  tz: string;
   /** Site-local time of asking; null when replaying past days. */
   local_time: string | null;
   legal: { known: boolean; description: string };
@@ -536,4 +537,112 @@ export interface SiteCheckResponse {
     plan_inside_h: number;
     ban_applied: boolean;
   }[];
+}
+
+// --- the live board: POST /live ---
+
+export type SignalName = "work" | "rest" | "stop" | "off";
+/** Why the crew rests or stops. Empty for work, and off shift. */
+export type SignalReason =
+  | "" | "cycle" | "break" | "ban" | "ban_heat" | "heat" | "strain" | "new" | "no_weather";
+
+export interface Stretch extends TimeBlock {
+  signal: SignalName;
+  reason: SignalReason;
+}
+
+/** One task's day, as if the crew did nothing else. */
+export interface LiveLane {
+  task: string;
+  intensity: Intensity;
+  place: Place;
+  new_arrivals: boolean;
+  /** From midnight to 06:00 the next morning, without gaps. */
+  stretches: Stretch[];
+  /** When to drink, in minutes after midnight. */
+  drinks: number[];
+  drink_ml: number;
+  /** For every half hour: minutes of work an hour, or null off shift. */
+  work_min: (number | null)[];
+  wbgt_c: (number | null)[];
+  /** Minutes of work an hour, and the WBGT they are good up to. Past the last one, stop. */
+  limits: { work_min: number; up_to_c: number }[];
+}
+
+export interface TodayHours {
+  start_min: number;
+  end_min: number;
+  break_start_min: number | null;
+  break_min: number;
+}
+
+export interface MeterReading {
+  wbgt_c: number;
+  at: string;
+  place: Place;
+}
+
+export interface LiveQuestion extends ShiftQuestion {
+  /** Hours for today only. Null: the usual ones. */
+  today: TodayHours | null;
+  reading: MeterReading | null;
+  /** When new arrivals began their hours today, once they have. */
+  new_arrivals_from: number | null;
+  replay: boolean;
+  replay_on: string | null;
+}
+
+/** What was measured near the site, and used to correct the forecast. */
+export interface Nearby {
+  kind: "airport" | "sensors";
+  name: string;
+  km: number;
+  at: string;
+  count: number;
+  tdb_c: number | null;
+  dew_point_c: number | null;
+  wbgt_c: number | null;
+  attribution: string;
+}
+
+export interface LiveSlot {
+  min: number;
+  wbgt_c: number | null;
+  tdb_c: number | null;
+  rh_pct: number | null;
+  wind_ms: number | null;
+  banned: boolean;
+}
+
+/** The four signals in one language. */
+export interface BoardWords {
+  code: string;
+  name: string;
+  rtl: boolean;
+  reviewed: boolean;
+  work: string;
+  rest: string;
+  drink: string;
+  stop: string;
+}
+
+export interface LiveResponse {
+  site: SitePlace;
+  legal: { known: boolean; description: string };
+  weather: WeatherProvenance;
+  tz: string;
+  /** The day the shift began. */
+  date: string;
+  /** The time at the site, with seconds. Null in a replay. */
+  now: string | null;
+  replay_days: { first: string; last: string } | null;
+  nearby: Nearby | null;
+  reading: (MeterReading & { ours_c: number }) | null;
+  shift: TodayHours;
+  ban: TimeBlock | null;
+  slots: LiveSlot[];
+  lanes: LiveLane[];
+  new_arrivals_as_crew: boolean;
+  drink_minutes: number;
+  words: BoardWords[];
 }

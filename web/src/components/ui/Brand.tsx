@@ -15,7 +15,7 @@ export function Brand() {
       className="flex items-center gap-2.5 text-[18px] font-bold no-underline"
     >
       <Mark />
-      HeatGuard
+      <span className="max-sm:sr-only">HeatGuard</span>
     </a>
   );
 }

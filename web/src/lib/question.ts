@@ -1,4 +1,6 @@
-import type { Country, PlanQuestion, ShiftQuestion, TaskInput, TimeBlock } from "../types";
+import type {
+  Country, LiveQuestion, MeterReading, PlanQuestion, ShiftQuestion, TaskInput, TimeBlock, TodayHours,
+} from "../types";
 
 /** What the form holds. One question drives both the plan and the season check. */
 export interface SiteForm {
@@ -174,6 +176,25 @@ export function shiftQuestion(form: SiteForm): ShiftQuestion {
 
 export function planQuestion(form: SiteForm, replay: boolean): PlanQuestion {
   return { ...shiftQuestion(form), replay, emergency_contact: form.contact.trim() };
+}
+
+export interface LiveExtras {
+  today?: TodayHours | null;
+  reading?: MeterReading | null;
+  newArrivalsFrom?: number | null;
+}
+
+/** For the live board: today, or with `replayOn` a day of last summer ("" lets the server choose it). */
+export function liveQuestion(form: SiteForm, extras: LiveExtras = {}, replayOn: string | null = null): LiveQuestion {
+  const live = replayOn === null;
+  return {
+    ...shiftQuestion(form),
+    today: extras.today ?? null,
+    reading: (live && extras.reading) || null,
+    new_arrivals_from: (live ? extras.newArrivalsFrom : null) ?? null,
+    replay: !live,
+    replay_on: replayOn || null,
+  };
 }
 
 const STORAGE_KEY = "heatguard-site";

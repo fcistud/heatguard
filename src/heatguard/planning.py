@@ -175,7 +175,7 @@ class TodayInput(_Input):
     start_min: int = Field(..., ge=0, le=1439)
     end_min: Minute = Field(..., ge=30, le=1800)
     break_start_min: Minute | None = Field(None, ge=0, le=1800)
-    break_min: Minute = Field(0, ge=0, le=480)
+    break_min: Minute = Field(0, ge=0, le=900)
 
     @model_validator(mode="after")
     def _makes_sense(self) -> "TodayInput":
@@ -481,6 +481,7 @@ def _plan(q: PlanQuestion, site: Site, feed: WeatherFeed, past: bool) -> dict:
     return {
         "site": _site_payload(site, q.site),
         "weather": _weather_payload(feed),
+        "tz": site.tz,
         # Site-local time of asking, so the page can open on the next shift to be planned.
         "local_time": None if past else feed.asked_at.astimezone(
             feed.samples[0].timestamp.tzinfo
@@ -707,6 +708,7 @@ def _grid_now(
                 "kind": "airport", "name": port.name, "km": round(km),
                 "at": report.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
                 "count": 1, "tdb_c": report.tdb_c, "dew_point_c": report.dew_point_c, "wbgt_c": None,
+                "attribution": nearby.METAR_ATTRIBUTION,
             }
     until = day + timedelta(days=1)
     slots = build_slots([
@@ -744,6 +746,7 @@ def _grid_now(
                 "kind": "sensors", "name": heat.nearest, "km": round(heat.nearest_km),
                 "at": heat.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
                 "count": heat.count, "tdb_c": None, "dew_point_c": None, "wbgt_c": round(heat.wbgt_c, 1),
+                "attribution": nearby.SENSOR_ATTRIBUTION,
             }, None
     return plain, near, None
 

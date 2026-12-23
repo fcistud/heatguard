@@ -1,0 +1,108 @@
+/**
+ * The board's alarm: a pattern of its own for every signal, made in the browser, so there is no sound file to load.
+ *
+ * All of it stays between 500 and 1500 Hz, where a horn carries over plant and most people still hear well, and
+ * none of it is the three-pulse pattern of a fire alarm.
+ */
+import type { Signal } from "./board";
+
+export type Cue = Exclude<Signal, "off"> | "soon";
+
+/** Pitch in Hz, when it starts and how long it lasts, in seconds. */
+type Note = [pitch: number, at: number, length: number];
+
+const twice = (notes: Note[], after: number): Note[] => [
+  ...notes, ...notes.map(([pitch, at, length]): Note => [pitch, at + after, length]),
+];
+
+const TUNES: Record<Cue, { notes: Note[]; wave: OscillatorType; loudness: number; buzz: number[] }> = {
+  // Two rising notes: off you go.
+  work: { notes: twice([[660, 0, 0.18], [990, 0.2, 0.4]], 0.85), wave: "triangle", loudness: 0.9, buzz: [200, 100, 400] },
+  // Quick, light taps.
+  drink: {
+    notes: twice([[1320, 0, 0.09], [1320, 0.16, 0.09], [1320, 0.32, 0.09], [1320, 0.48, 0.09]], 1),
+    wave: "triangle", loudness: 0.9, buzz: [80, 80, 80, 80, 80],
+  },
+  // Two long falling notes: down tools.
+  rest: { notes: twice([[880, 0, 0.45], [587, 0.5, 0.8]], 1.6), wave: "triangle", loudness: 1, buzz: [600, 200, 600] },
+  // High, low, high, low.
+  stop: {
+    notes: Array.from({ length: 12 }, (_, i): Note => [i % 2 ? 750 : 1000, i * 0.5, 0.48]),
+    wave: "square", loudness: 0.8, buzz: [500, 100, 500, 100, 500, 100, 500],
+  },
+  // Five minutes to a stop.
+  soon: { notes: [[587, 0, 0.35], [587, 0.6, 0.35]], wave: "triangle", loudness: 0.6, buzz: [200, 200, 200] },
+};
+
+export class Alarm {
+  private context: AudioContext | null = null;
+  private out: AudioNode | null = null;
+  private playing: OscillatorNode[] = [];
+
+  /** Must be called from a tap: browsers keep a page silent until someone touches it. */
+  async wake(): Promise<boolean> {
+    const Context =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Context) return false;
+    if (!this.context) {
+      // An iPhone on silent would otherwise swallow the alarm.
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = "playback";
+      this.context = new Context();
+      const limiter = this.context.createDynamicsCompressor();
+      limiter.connect(this.context.destination);
+      this.out = limiter;
+    }
+    if (this.context.state !== "running") await this.context.resume().catch(() => undefined);
+    return this.context.state === "running";
+  }
+
+  /** Cuts off whatever was sounding. */
+  play(cue: Cue): void {
+    this.hush();
+    const { notes, wave, loudness, buzz } = TUNES[cue];
+    navigator.vibrate?.(buzz);
+    const { context, out } = this;
+    if (!context || !out) return;
+    const begin = context.currentTime + 0.03;
+    this.playing = notes.map(([pitch, at, length]) => {
+      const tone = context.createOscillator();
+      const volume = context.createGain();
+      tone.type = wave;
+      tone.frequency.value = pitch;
+      // A few milliseconds in and out, or every note clicks.
+      volume.gain.setValueAtTime(0, begin + at);
+      volume.gain.linearRampToValueAtTime(loudness, begin + at + 0.012);
+      volume.gain.setValueAtTime(loudness, begin + at + length - 0.03);
+      volume.gain.linearRampToValueAtTime(0, begin + at + length);
+      tone.connect(volume).connect(out);
+      tone.start(begin + at);
+      tone.stop(begin + at + length + 0.01);
+      return tone;
+    });
+  }
+
+  hush(): void {
+    for (const tone of this.playing) {
+      try {
+        tone.stop();
+      } catch {
+        /* already over */
+      }
+    }
+    this.playing = [];
+    navigator.vibrate?.(0);
+  }
+
+  /** A phone call or a locked screen can put the sound to sleep. */
+  get awake(): boolean {
+    return this.context?.state === "running";
+  }
+
+  close(): void {
+    this.hush();
+    void this.context?.close().catch(() => undefined);
+    this.context = null;
+    this.out = null;
+  }
+}

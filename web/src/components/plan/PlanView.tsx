@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { PlanDay, PlanResponse } from "../../types";
 import { api, ApiError } from "../../api";
+import { hoursOf } from "../../lib/board";
+import { recall, remember } from "../../lib/boardMemory";
 import type { SiteForm } from "../../lib/question";
 import { breaksTooLittle, CITIES, formProblem, planQuestion, usualBlocks } from "../../lib/question";
 import { applyLever, averages, firstOpenDay, headline, leverText, sameBlocks, squeezed } from "../../lib/plan";
@@ -30,6 +32,32 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </h2>
       {children}
     </section>
+  );
+}
+
+/** Hands a day's hours to the live board, which signals them on the day. */
+function RunOnBoard({ plan, day, form }: { plan: PlanResponse; day: PlanDay; form: SiteForm }) {
+  const [done, setDone] = useState(false);
+  if (!done) {
+    return (
+      <button
+        type="button" className={BUTTON}
+        onClick={() => {
+          remember({ ...recall(form), hours: { date: day.date, tz: plan.tz, today: hoursOf(day.blocks) }, ended: null });
+          setDone(true);
+        }}
+      >
+        Run these hours on the live board
+      </button>
+    );
+  }
+  return (
+    <p role="status">
+      The live board will run {spans(day.blocks)} on {longDay(day.date)}.{" "}
+      <a className="link font-semibold" href="#live">
+        Open the live board
+      </a>
+    </p>
   );
 }
 
@@ -270,6 +298,11 @@ export function PlanView({ form, onChange }: Props) {
           </div>
 
           <Section title={`${longDay(day.date)}${day.blocks.length ? `, ${spans(day.blocks)}` : ""}`}>
+            {answer.weather.source !== "archive" && day.blocks.length > 0 && (
+              <div className="mb-6 print:hidden">
+                <RunOnBoard key={day.date + form.key} plan={answer} day={day} form={form} />
+              </div>
+            )}
             <Day plan={answer} day={day} offset={form.meterOffset} />
           </Section>
 

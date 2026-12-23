@@ -27,7 +27,7 @@ def _shape(value, at="", out=None) -> dict[str, set[str]]:
     return out
 
 
-@pytest.mark.parametrize("name", ["plan", "site_check"])
+@pytest.mark.parametrize("name", ["plan", "site_check", "live"])
 def test_the_api_still_answers_in_the_shape_the_dashboard_renders(name):
     saved = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
     answer = client.post(saved["path"], json=saved["question"])
