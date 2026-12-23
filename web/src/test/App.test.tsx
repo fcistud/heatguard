@@ -37,6 +37,18 @@ describe("App", () => {
     await waitFor(() => expect(window.location.hash).toBe("#season"));
   });
 
+  it("starts each view at its top", async () => {
+    // Some browsers return a promise from scrollTo.
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation((() => Promise.resolve()) as typeof window.scrollTo);
+    render(<App />);
+    await screen.findByText("Notice for the crew");
+    scrollTo.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Season report" }));
+    expect(await screen.findByText("The hottest days", { selector: "h2" })).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
+  });
+
   it("keeps the site when the view changes", async () => {
     render(<App />);
     await screen.findByText("Notice for the crew");

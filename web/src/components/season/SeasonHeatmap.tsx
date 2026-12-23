@@ -15,7 +15,7 @@ export function SeasonHeatmap({ check }: { check: SiteCheckResponse }) {
   return (
     <div>
       <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={`Month by hour, for ${heatmap.task}`}>
-        <table className="w-full min-w-[780px] table-fixed border-collapse text-center text-xs tabular-nums print:min-w-0 print:text-[8px]">
+        <table className="w-full min-w-[700px] table-fixed border-collapse text-center text-xs tabular-nums print:min-w-0 print:text-[8px]">
           <caption className="sr-only">
             Minutes of {heatmap.task} an hour that stay inside heat limits, by month and hour
           </caption>

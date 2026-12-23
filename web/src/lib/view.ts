@@ -38,6 +38,10 @@ export function useView(onLink: (form: SiteForm) => void): [View, (view: View) =
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, [onLink]);
+  // Each view starts at its top, not where the last one was scrolled to.
+  useEffect(() => {
+    window.scrollTo(0, 0); // in braces: some browsers return a promise here, which React would call
+  }, [view]);
   const go = useCallback((next: View) => {
     window.location.hash = next;
   }, []);
