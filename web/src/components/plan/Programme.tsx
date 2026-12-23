@@ -1,8 +1,10 @@
+import type { CSSProperties } from "react";
 import type { PlanDay, TimeBlock } from "../../types";
 import { HEAT_KEY, heatStrip } from "../../lib/heat";
 import { dayLabel, hhmm, perDay, span, spans, wholeHours } from "../../lib/time";
 
-const ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[92px_minmax(0,1fr)_repeat(3,52px)]";
+// The chart starts 92 px in, like the ones below it on the page.
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:gap-x-3 sm:grid-cols-[80px_minmax(0,1fr)_repeat(3,44px)]";
 
 interface Props {
   days: PlanDay[];
@@ -23,11 +25,14 @@ export function Programme({ days, usual, selected, onSelect }: Props) {
     <div>
       <div className={`${ROW} text-xs text-mid`} aria-hidden="true">
         <span className="hidden sm:block" />
-        <div className="relative col-span-2 h-5 tabular-nums sm:col-span-1">
-          {hours.map((m) => (
+        <div
+          className="clock relative col-span-2 h-5 tabular-nums sm:col-span-1"
+          style={{ "--steps": last / 180 } as CSSProperties}
+        >
+          {hours.map((m, i) => (
             <span
               key={m}
-              className={`absolute ${m === 0 ? "" : m === last ? "-translate-x-full" : "-translate-x-1/2"} ${m % 360 ? "hidden sm:block" : ""}`}
+              className={`absolute ${m === 0 ? "" : m === last ? "-translate-x-full" : "-translate-x-1/2"} sm:-translate-x-1/2 ${i % 2 ? "second max-sm:hidden" : ""}`}
               style={{ left: at(m) }}
             >
               {hhmm(m)}
@@ -63,7 +68,7 @@ export function Programme({ days, usual, selected, onSelect }: Props) {
               onClick={() => onSelect(i)}
               className={`${ROW} group w-full text-left`}
             >
-              <span className={`text-sm sm:text-[15px] ${on ? "font-semibold" : "text-mid group-hover:text-ink"}`}>
+              <span className={`whitespace-nowrap text-sm sm:text-[15px] ${on ? "font-semibold" : "text-mid group-hover:text-ink"}`}>
                 <span className={on ? "border-b-2 border-ink pb-px" : ""}>{dayLabel(d.date)}</span>
                 <span className="sr-only">, {spans(d.blocks) || "no shift"}, </span>
               </span>
@@ -82,11 +87,9 @@ export function Programme({ days, usual, selected, onSelect }: Props) {
                   />
                 )}
                 {ban && above && (
-                  <i
-                    className="absolute left-0 top-0 hidden bg-white px-1.5 pb-0.5 text-xs not-italic text-ink sm:block"
-                    style={{ left: at(ban.start_min) }}
-                  >
-                    Midday ban
+                  <i className="fits absolute top-0 hidden text-xs not-italic text-ink sm:block" style={box(ban)}>
+                    <span className="title w-max bg-white px-1.5 pb-0.5">Midday ban</span>
+                    <span className="brief w-max bg-white px-1.5 pb-0.5">Ban</span>
                   </i>
                 )}
                 {d.blocks.map((b) => (
@@ -111,9 +114,9 @@ export function Programme({ days, usual, selected, onSelect }: Props) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-x-10 gap-y-3 text-xs text-mid">
-        <p className="max-w-[40em]">
-          Hours are work inside heat limits for each person. Peak is the hottest half hour, in °C WBGT, in the sun.
-          Choose a day to see its shift sheet.
+        <p className="min-w-[20em] max-w-[40em] flex-1">
+          Hours are work inside heat limits for each person. Peak is the hottest half hour, in °C WBGT, in the sun.{" "}
+          <span className="print:hidden">Choose a day to see its shift sheet.</span>
         </p>
         <div className="w-[220px]" aria-hidden="true">
           <i className="block h-2" style={{ background: HEAT_KEY }} />

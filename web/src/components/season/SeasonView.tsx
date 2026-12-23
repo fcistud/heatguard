@@ -8,10 +8,10 @@ import { shareLink } from "../../lib/view";
 import { squeezed } from "../../lib/plan";
 import { dayLabel, dayRange, daysBetween, hours, monthLabel, perDay, shortDate, span, spans } from "../../lib/time";
 import { useAnswer } from "../../lib/useAnswer";
-import { Mark } from "../ui/Brand";
 import { Compare } from "../ui/Compare";
 import { BUTTON, Field, NumberInput } from "../ui/Field";
 import { Notice } from "../ui/Notice";
+import { PrintHead } from "../ui/PrintHead";
 import { Table } from "../ui/Table";
 import { WeatherNote } from "../ui/WeatherNote";
 import { HeatField } from "./HeatField";
@@ -207,11 +207,7 @@ export function SeasonView({ form, onChange }: Props) {
 
   return (
     <article className={loading ? "opacity-50" : ""}>
-      <div className="mb-5 hidden items-center gap-2 border-b-2 border-ink pb-2 text-[15px] font-bold print:flex">
-        <Mark size={17} />
-        HeatGuard
-        <span className="ml-auto font-normal">Season report</span>
-      </div>
+      <PrintHead title="Season report" />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 print:text-[13px]">
         <p className="text-mid">
           {place}, {dayRange(check.period.start, check.period.end)}

@@ -12,7 +12,9 @@ interface Run extends TimeBlock {
   end: number;
 }
 
-function Box({ run, days, ban, children }: { run: Run; days: number; ban?: boolean; children: ReactNode }) {
+function Box({ run, days, ban, title, children }: {
+  run: Run; days: number; ban?: boolean; title?: string; children: ReactNode;
+}) {
   return (
     <div
       className={`pointer-events-none absolute border-2 ${ban ? "border-white" : "border-ink"}`}
@@ -24,10 +26,11 @@ function Box({ run, days, ban, children }: { run: Run; days: number; ban?: boole
       }}
     >
       <span
-        className={`absolute left-0 top-0 whitespace-nowrap px-1.5 pb-1 pt-0.5 text-xs tabular-nums max-sm:text-[11px] max-sm:leading-[14px] ${
+        className={`absolute left-0 top-0 px-1.5 pb-1 pt-0.5 text-xs tabular-nums print:px-1 max-sm:text-[11px] max-sm:leading-[14px] ${
           ban ? "bg-white text-ink" : "bg-ink text-white"
-        }`}
+        } ${title ? "whitespace-nowrap" : ""}`}
       >
+        {title && <b className="block font-semibold">{title}</b>}
         {children}
       </span>
     </div>
@@ -146,8 +149,7 @@ export function HeatField({ check, usual }: { check: SiteCheckResponse; usual: T
             </Box>
           )}
           {runs.map((r, i) => (
-            <Box key={`${r.start_min}${r.top}`} run={r} days={days}>
-              {i === 0 && <b className="block font-semibold">Moved shift</b>}
+            <Box key={`${r.start_min}${r.top}`} run={r} days={days} title={i ? undefined : "Moved shift"}>
               {span(r)}
             </Box>
           ))}

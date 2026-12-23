@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-// Separate from vite.config.ts so production Rolldown manualChunks stay untouched.
+// Kept apart from vite.config.ts, which is only about the build.
 export default defineConfig({
   plugins: [react()],
   test: {

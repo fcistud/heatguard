@@ -222,7 +222,7 @@ It now prints the cost it used to leave out.
 The same sugar mill has a published economic analysis: $1.02 back for each $1.00 on average over five
 years, after losses in the first two, and $1.60 in 2022
 ([Schlader et al. 2025](https://annalsofglobalhealth.org/articles/10.5334/aogh.4753)). If someone asks
-for a return, that is the honest comparison.
+for a return, give them that study.
 
 ## What would let us say more
 

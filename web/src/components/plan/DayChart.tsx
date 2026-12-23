@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import type { MeterCheck, PlanDay, TimeBlock } from "../../types";
 import { heatColour } from "../../lib/heat";
 import { hhmm, span } from "../../lib/time";
@@ -161,7 +161,7 @@ export function DayChart({ day }: { day: PlanDay }) {
               className="absolute border-t-2 border-ink not-italic"
               style={{ left: x(c.start_min), width: wide(c.end_min - c.start_min), bottom: y(c.up_to_c) }}
             >
-              <span className="absolute bottom-full left-0 pb-0.5 text-xs font-semibold tabular-nums">
+              <span className="absolute bottom-full left-0 pb-0.5 text-xs font-semibold tabular-nums max-sm:text-[11px]">
                 {c.up_to_c.toFixed(1)}
               </span>
             </i>
@@ -196,12 +196,16 @@ export function DayChart({ day }: { day: PlanDay }) {
           )}
         </div>
 
-        <div className="relative mt-2.5 h-5 text-xs tabular-nums text-mid" aria-hidden="true">
+        <div
+          className="clock relative mt-2.5 h-5 text-xs tabular-nums text-mid"
+          style={{ "--steps": clock.length } as CSSProperties}
+          aria-hidden="true"
+        >
           {clock.map((m, i) => (
             <span
               key={m}
               className={`absolute ${i === 0 ? "sm:-translate-x-1/2" : "-translate-x-1/2"} ${
-                (m - from) % 120 ? "max-lg:hidden" : (m - from) % 240 ? "max-sm:hidden" : ""
+                i % 2 ? "second" : i % 4 ? "fourth" : ""
               }`}
               style={{ left: x(m) }}
             >

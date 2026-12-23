@@ -42,6 +42,7 @@ export function ShiftSheet({ day }: { day: PlanDay }) {
         head={["Time", "Task", "Each hour", "Forecast", "Meter limit", "If the meter reads more"]}
         numeric={[3, 4]}
         wideOnly={[2, 3, 5]}
+        roomy
         rows={day.meter.map((c) => ({
           key: `${c.start_min}${c.new_arrivals}`,
           cells: [
@@ -49,8 +50,8 @@ export function ShiftSheet({ day }: { day: PlanDay }) {
             <>
               {c.task}
               {c.new_arrivals && ", new arrivals"}
-              {forecast.get(c.start_min)?.dark && <span className="block text-sm text-mid">In the dark</span>}
-              <span className="block text-sm text-mid sm:hidden">
+              {forecast.get(c.start_min)?.dark && <span className="block text-sm text-mid print:text-[11px]">In the dark</span>}
+              <span className="block text-sm text-mid sheet:hidden print:hidden">
                 {cycle(c.work_min)}. Above the limit: {whenHotter(c)}.
               </span>
             </>,
@@ -62,7 +63,7 @@ export function ShiftSheet({ day }: { day: PlanDay }) {
         }))}
       />
       {day.new_arrivals && (
-        <p className="mt-4 max-w-[46em]">
+        <p className="mt-4 max-w-[46em] print:mt-3 print:text-[13px]">
           <b className="font-semibold">New arrivals:</b> {newArrivalsLine(day.new_arrivals)}
         </p>
       )}

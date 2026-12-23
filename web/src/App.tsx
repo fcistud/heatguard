@@ -58,13 +58,13 @@ export default function App() {
           <EngineView />
         </Suspense>
       ) : (
-        <main className={`${PAGE} lg:grid lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-10 print:block print:max-w-none print:p-0`}>
-          <aside className="lg:border-r lg:border-rule lg:py-9 lg:pr-8 print:hidden">
+        <main className={`${PAGE} side:grid side:grid-cols-[288px_minmax(0,1fr)] side:gap-10 print:block print:max-w-none print:p-0`}>
+          <aside className="side:border-r side:border-rule side:py-9 side:pr-8 print:hidden">
             <button
               type="button"
               aria-expanded={editing}
               onClick={() => setEditing((e) => !e)}
-              className="flex w-full items-center justify-between gap-4 border-b border-rule py-3 text-left text-sm lg:hidden"
+              className="flex w-full items-center justify-between gap-4 border-b border-rule py-3 text-left text-sm side:hidden"
             >
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{place}</span>
@@ -74,11 +74,11 @@ export default function App() {
               </span>
               <span className="link">{editing ? "Done" : "Change"}</span>
             </button>
-            <div className={`${editing ? "block border-b border-rule py-6" : "hidden"} lg:block lg:border-0 lg:py-0`}>
+            <div className={`${editing ? "block border-b border-rule py-6" : "hidden"} side:block side:border-0 side:py-0`}>
               <SiteFormPanel form={form} onChange={change} />
             </div>
           </aside>
-          <div className="min-w-0 pb-16 pt-6 lg:pt-9 print:p-0">
+          <div className="min-w-0 pb-16 pt-6 side:pt-9 print:p-0">
             {view === "season" ? (
               <SeasonView form={form} onChange={change} />
             ) : (

@@ -99,7 +99,7 @@ interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="flex border border-ink text-sm font-semibold">
+    <div role="group" aria-label={label} className="flex border border-ink text-sm font-semibold print:hidden">
       {options.map((o) => (
         <button
           key={o.value}

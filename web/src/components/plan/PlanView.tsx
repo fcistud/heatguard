@@ -11,7 +11,9 @@ import { Compare } from "../ui/Compare";
 import type { Option } from "../ui/Compare";
 import { BUTTON, Segmented } from "../ui/Field";
 import { Notice } from "../ui/Notice";
+import { PrintHead } from "../ui/PrintHead";
 import { Table } from "../ui/Table";
+import { Times } from "../ui/Times";
 import { WeatherNote } from "../ui/WeatherNote";
 import { CrewNotice } from "./CrewNotice";
 import { DayChart } from "./DayChart";
@@ -22,8 +24,10 @@ type When = "forecast" | "replay";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-12">
-      <h2 className="mb-4 text-2xl">{title}</h2>
+    <section className="mt-12 print:mt-7">
+      <h2 className="mb-4 text-2xl print:mb-3 print:text-[17px]">
+        <Times text={title} />
+      </h2>
       {children}
     </section>
   );
@@ -59,7 +63,7 @@ function Choices({
         whole={a.scheduled}
         options={options}
       />
-      <p className="mt-3 max-w-[46em] text-sm text-mid">
+      <p className="mt-3 max-w-[46em] text-sm text-mid print:max-w-none print:text-[11px] print:leading-[15px]">
         Hours of work inside heat limits for each person, averaged over these days, out of {hours(a.scheduled)}{" "}
         scheduled.
         {a.over > 0 && ` If nobody took the rests, ${hours(a.over)} of the usual shift would be past those limits.`}
@@ -118,16 +122,16 @@ function Day({ plan, day, offset }: { plan: PlanResponse; day: PlanDay; offset: 
       )}
       <DayChart day={day} />
       {day.slots.length > 0 && (
-        <div className="mt-8">
+        <div className="mt-8 print:mt-5 print:break-inside-avoid">
           <ShiftSheet day={day} />
         </div>
       )}
-      <div className="mt-12 grid gap-x-14 gap-y-10 xl:grid-cols-2">
-        <div className="min-w-0 max-w-[560px]">
+      <div className="mt-12 grid gap-x-14 gap-y-10 lg:max-side:grid-cols-2 xl:grid-cols-2 print:mt-6 print:block print:text-[13px] print:leading-[18px]">
+        <div className="min-w-0 max-w-[560px] print:hidden">
           <h3 className="mb-3 text-lg">Notice for the crew</h3>
           <CrewNotice day={day} languages={plan.languages} />
         </div>
-        <div className="max-w-[560px] space-y-9">
+        <div className="max-w-[560px] space-y-9 print:max-w-none print:space-y-5">
           {day.slots.length > 0 && <MeterGuide day={day} site={plan.site.name} offset={offset} />}
           <div>
             <h3 className="mb-3 text-lg">Hours inside limits, by task</h3>
@@ -186,7 +190,8 @@ export function PlanView({ form, onChange }: Props) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <PrintHead title="Shift plan" />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 print:text-[13px]">
         <p className="text-mid">
           {answer && day
             ? `${place}, ${dayRange(answer.days[0].date, answer.days[answer.days.length - 1].date)}`
@@ -226,8 +231,10 @@ export function PlanView({ form, onChange }: Props) {
 
       {answer && a && day && (
         <div className={loading ? "opacity-50" : ""}>
-          <h1 className="mt-3 text-[30px] leading-[1.08] sm:text-[42px]">{headline(answer, form)}</h1>
-          <div className="mt-4 max-w-[46em] space-y-2 text-[16px] leading-[24px]">
+          <h1 className="mt-3 text-[30px] leading-[1.08] sm:text-[42px] print:text-[26px]">
+            <Times text={headline(answer, form)} />
+          </h1>
+          <div className="mt-4 max-w-[46em] space-y-2 text-[16px] leading-[24px] print:text-[13px] print:leading-[18px]">
             {a.days > 0 && (
               <p>
                 {quiet
@@ -253,6 +260,8 @@ export function PlanView({ form, onChange }: Props) {
                 shift does not, so it changes even on a mild day.
               </p>
             )}
+          </div>
+          <div className="mt-3">
             <WeatherNote weather={answer.weather} />
           </div>
 

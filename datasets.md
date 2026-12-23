@@ -1,17 +1,15 @@
 # Datasets, Research & Validation
 
-What data HeatGuard actually uses, what's available in the wider domain, what it rests on
-for validation — and, just as importantly, **what is not available**. Access is tagged
-**[free]**, **[free+reg]** (free with a registration/licence), **[paid]**, or
-**[restricted]** (no usable open access). Each source is also tagged by how HeatGuard
+The data HeatGuard uses, what else exists in the field, what we checked it against, and what is
+not available. Access is tagged **[free]**, **[free+reg]** (free with a registration or licence),
+**[paid]**, or **[restricted]** (no usable open access). Each source is also tagged by how HeatGuard
 relates to it: **uses-now**, **could-use**, or **reference**.
 
 > Findings below were gathered by web research, mostly from abstracts and press releases. Read a
 > source yourself before you quote it, and check [what we claim](docs/ROI_AND_CLAIMS.md) before you
-> publish a figure. Net assessment: the *physics* runs on free, open code and free weather-model data; the
-> *standards* that define the science are mostly paywalled (but reimplemented in open
-> libraries); and **granular Gulf worker exposure/health data is essentially a public void**
-> — the single biggest gap, and one HeatGuard names rather than hides.
+> publish a figure. In short: the weather data and the code are free and open. Most of the standards
+> are paid, but open libraries implement them. There is almost no public data on how much heat Gulf
+> workers are exposed to, or on how many fall ill. That is the biggest gap.
 
 ---
 
@@ -222,7 +220,5 @@ The June 2026 return on investment and the injuries it said were avoided are
 | Gulf AKI/heat-death incidence & cost | — | — | not available |
 | GCC ban regulations | Official + HRW/FairSquare | free | verified (specs accurate) |
 
-**Bottom line:** the science and the weather are free and open; the worker-side ground truth
-for the Gulf is the gap — which is exactly why HeatGuard pairs an estimate with a *measured*
-WBGT path and treats its impact assumptions as tunable, sensitivity-tested inputs rather than
-settled facts.
+The weather and the methods are open. What is missing is data on the workers themselves. Readings
+from a heat meter on site, and an incident log kept during a trial, are the first steps towards it.

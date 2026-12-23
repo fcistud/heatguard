@@ -40,6 +40,8 @@ export default {
       mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
     },
     extend: {
+      // Wide enough for every column of the shift sheet, and for the form beside the plan.
+      screens: { sheet: "820px", side: "1180px" },
       fontSize: {
         xs: ["13px", "18px"], sm: ["14px", "20px"], base: ["15px", "22px"], lg: ["18px", "25px"],
         xl: ["21px", "27px"], "2xl": ["26px", "31px"], "3xl": ["32px", "37px"],
