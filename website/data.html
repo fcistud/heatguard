@@ -59,7 +59,7 @@
       <thead><tr><th scope="col">Source</th><th scope="col">Access</th><th scope="col">Notes</th></tr></thead>
       <tbody>
         <tr class="group"><th scope="rowgroup" colspan="3">In use</th></tr>
-        <tr><th scope="row">Open-Meteo open data</th><td>Free</td><td>Where live plans get their weather: ECMWF's 9 km model for any place, with 15 days of forecast and past weather since 2017. Forecasts as they were issued are kept for about three months. We used <span data-figure="forecasts.count">30</span> of them to test plans made in advance.</td></tr>
+        <tr><th scope="row">Open-Meteo open data</th><td>Free</td><td>Where live plans get their weather: ECMWF’s 9 km model for any place, with 15 days of forecast and past weather since 2017. Forecasts as they were issued are kept for about three months. We used <span data-figure="forecasts.count">30</span> of them to test plans made in advance.</td></tr>
         <tr><th scope="row">Open-Meteo web service</th><td>Free, not for business</td><td>Where the sample summers and forecasts came from. The summers hold the same 9 km model as the open data, value for value.</td></tr>
         <tr><th scope="row">NOAA GHCNh stations</th><td>Free</td><td>Hourly temperature, dew point and wind at <span data-figure="stations.count">14</span> stations in and near the seven cities. We check our weather against them. Only 30 days of 2026 are kept in the repository.</td></tr>
         <tr><th scope="row">Singapore heat meters (NEA)</th><td>Free</td><td><span data-figure="meters.meters">31</span> outdoor WBGT meters, every 15 minutes, from an <a href="https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view">open API</a> (<a href="https://data.gov.sg/open-data-licence">Singapore Open Data Licence 1.0</a>). We compare our heat figure and our plans with them.</td></tr>
@@ -72,7 +72,7 @@
         <tr><th scope="row">Gulf weather services</th><td>Restricted</td><td>Forecasts for the public only. We found no open archive of station readings.</td></tr>
       </tbody>
     </table>
-    <p>The open data is under CC BY 4.0, so a business may use it if it credits Open-Meteo. The model is by ECMWF (© European Centre for Medium-Range Weather Forecasts), reworked by Open-Meteo and by us. Open-Meteo's free web service is for non-commercial use only, and live plans do not use it. Time zones outside the Gulf come from <a href="https://github.com/evansiroky/timezone-boundary-builder">timezone-boundary-builder</a> (© OpenStreetMap contributors, ODbL), which also tells us whether a point is in Singapore.</p>
+    <p>The open data is under CC BY 4.0, so a business may use it if it credits Open-Meteo. The model is by ECMWF (© European Centre for Medium-Range Weather Forecasts), reworked by Open-Meteo and by us. Open-Meteo’s free web service is for non-commercial use only, and live plans do not use it. Time zones outside the Gulf come from <a href="https://github.com/evansiroky/timezone-boundary-builder">timezone-boundary-builder</a> (© OpenStreetMap contributors, ODbL), which also tells us whether a point is in Singapore.</p>
 
     <h2 id="standards">Standards and libraries</h2>
     <table class="stack">
@@ -90,7 +90,7 @@
     <p>The full set of ISO texts (7243, 7933, 8996 and 9920) costs about CHF 645. Running the engine needs none of it. An audit against the standards would.</p>
 
     <h2 id="nicaragua">The Nicaraguan studies</h2>
-    <p>The best evidence that rest, shade and water protect people comes from La Isla Network's work at Ingenio San Antonio, a sugar mill in Nicaragua. The results are peer-reviewed. They are also narrow: one mill, one crop, and a programme that supervisors ran on site every day. HeatGuard has not repeated them.</p>
+    <p>The best evidence that rest, shade and water protect people comes from La Isla Network’s work at Ingenio San Antonio, a sugar mill in Nicaragua. The results are peer-reviewed. They are also narrow: one mill, one crop, and a programme that supervisors ran on site every day. HeatGuard has not repeated them.</p>
     <table class="stack">
       <thead><tr><th scope="col">Study</th><th scope="col">What it found</th></tr></thead>
       <tbody>
@@ -104,7 +104,7 @@
     <p>The studies call the programme Rest, Shade, Hydration and Hygiene. Our data file calls it Water, Rest, Shade.</p>
 
     <h2 id="gcc-bans">The midday bans in law</h2>
-    <p>These are the rules for summer 2026, as set in <code>calendar_ban.py</code>. We checked them against law-firm notes and press reports, not the ministries' own texts. Check the dates again each year.</p>
+    <p>These are the rules for summer 2026, as set in <code>calendar_ban.py</code>. We checked them against law-firm notes and press reports, not the ministries’ own texts. Check the dates again each year.</p>
     <table class="stack">
       <thead><tr><th scope="col">Country</th><th scope="col">Instrument</th><th scope="col">Penalty</th></tr></thead>
       <tbody>
@@ -134,7 +134,7 @@
     <table class="stack">
       <thead><tr><th scope="col">Assumption</th><th scope="col">Value used</th><th scope="col">What is wrong with it</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Cost of one kidney injury</th><td>$1,200</td><td>The mill hospital's treatment cost was $253.48. Ours was a guess at the full cost of a case.</td></tr>
+        <tr><th scope="row">Cost of one kidney injury</th><td>$1,200</td><td>The mill hospital’s treatment cost was $253.48. Ours was a guess at the full cost of a case.</td></tr>
         <tr><th scope="row">Kidney injuries, per worker and season</th><td>0.10</td><td>It depends on the definition. By blood test across a shift, studies find 45 to 98% in a season. Injury that reaches a clinic is far rarer. 0.10 was a guess between the two.</td></tr>
         <tr><th scope="row">Cost of a death, and deaths per kidney injury</th><td>$150,000 and 0.005</td><td>Neither has a source from the Gulf.</td></tr>
         <tr><th scope="row">Kidney injury avoided</th><td>94%</td><td>True only of the group at highest risk, at one mill, cutting sugarcane.</td></tr>

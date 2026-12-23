@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { CardLanguage, CrewNotice as Notice, PlanDay } from "../../types";
@@ -21,6 +21,9 @@ const dash = (text: string) => text.replace(/(\d\d:\d\d)-(\d\d:\d\d)/g, "$1–$2
 
 /** A phone number that breaks over two lines is easy to misread. */
 const onOneLine = (text: string) => text.replace(/\+?\d[\d ]{5,}\d/g, (number) => number.replaceAll(" ", "\u00a0"));
+
+/** Split so that a line breaks between sentences, not inside one. A full stop is । in Hindi and ۔ in Urdu. */
+const sentences = (text: string) => (text.match(/[^.।۔]+[.।۔]*/g) ?? [text]).map((s) => s.trim());
 
 const SHEET_PX = (272 * 96) / 25.4; // the printable height of A4, as in index.css
 
@@ -77,7 +80,15 @@ function Page({ notice: n, language, fit }: { notice: Notice; language: CardLang
             ))}
           </div>
         )}
-        {n.ban && <p className="notice-ban">{dash(n.ban)}</p>}
+        {n.ban && (
+          <p className="notice-ban">
+            {sentences(dash(n.ban)).map((s) => (
+              <Fragment key={s}>
+                <span className="inline-block">{s}</span>{" "}
+              </Fragment>
+            ))}
+          </p>
+        )}
         {n.rows.length > 0 && (
           <table>
             <tbody>

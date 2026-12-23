@@ -124,7 +124,7 @@ export function formProblem(form: SiteForm): string | null {
     const lat = Number(form.lat);
     const lon = Number(form.lon);
     if (!form.lat.trim() || !form.lon.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) {
-      return "Enter the site's latitude and longitude, or pick a listed city.";
+      return "Enter the site’s latitude and longitude, or pick a listed city.";
     }
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return "Those coordinates are not on the map.";
   }

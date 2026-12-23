@@ -32,7 +32,7 @@ describe("PlanView", () => {
       "Work 04:00–08:00 and 16:00–18:00",
     );
     expect(screen.getByText(/The UAE bans outdoor work from 12:30 to 15:00/)).toBeInTheDocument();
-    expect(screen.getByText(/4.4 hours of a person's day stay inside heat limits, against 2.5 at your usual times/)).toBeInTheDocument();
+    expect(screen.getByText(/4.4 hours of a person’s day stay inside heat limits, against 2.5 at your usual times/)).toBeInTheDocument();
     const choices = screen.getByRole("table", { name: "Hours inside heat limits under each choice" });
     expect(within(choices).getByText(/^This plan, 04:00–08:00/).closest("tr")).toHaveTextContent("4.4 h");
     expect(within(choices).getByText(/^Usual shift, 06:00–11:00/).closest("tr")).toHaveTextContent("2.5 h");
@@ -69,7 +69,7 @@ describe("PlanView", () => {
     plan.mockResolvedValue(answer);
     show();
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Keep your usual hours");
-    await userEvent.click(screen.getByRole("button", { name: "See last summer's hottest days" }));
+    await userEvent.click(screen.getByRole("button", { name: "See last summer’s hottest days" }));
     await waitFor(() => expect(plan.mock.lastCall?.[0].replay).toBe(true));
   });
 

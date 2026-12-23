@@ -195,7 +195,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
           </Field>
         </Pair>
         <Check checked={form.splitOk} onChange={(splitOk) => set({ splitOk })}>
-          The break can be longer than today's
+          The break can be longer than today’s
         </Check>
         {country === "SG" && (
           <p className="text-xs text-mid">

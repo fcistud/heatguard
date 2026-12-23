@@ -101,7 +101,7 @@ function Worth({
         </li>
         <li className="py-3 print:py-1.5">
           <b className="font-semibold">If the crew works through the heat today,</b> keeping to limits would cost{" "}
-          {hours(lostNow)} per person at today's times, and {hours(lostPlan)} with the shift moved
+          {hours(lostNow)} per person at today’s times, and {hours(lostPlan)} with the shift moved
           {priced && `. That is ${money(lostNow)} against ${money(lostPlan)} for ${crew} people`}.
         </li>
       </ul>

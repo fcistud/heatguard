@@ -199,7 +199,7 @@ export function PlanView({ form, onChange }: Props) {
           onChange={setWhen}
           options={[
             { value: "forecast", label: "Next days" },
-            { value: "replay", label: "Last summer's hottest" },
+            { value: "replay", label: "Last summer’s hottest" },
           ]}
         />
       </div>
@@ -232,10 +232,10 @@ export function PlanView({ form, onChange }: Props) {
               <p>
                 {quiet
                   ? "These days are mild: your usual shift stays inside heat limits with normal breaks. "
-                  : `${hours(a.plan)} of a person's day stay inside heat limits, against ${a.usual} at your usual times. ${trimmed ? "Hotter days finish sooner." : ""}`}
+                  : `${hours(a.plan)} of a person’s day stay inside heat limits, against ${a.usual} at your usual times. ${trimmed ? "Hotter days finish sooner." : ""}`}
                 {quiet && (
                   <button type="button" className="link font-semibold" onClick={() => setWhen("replay")}>
-                    See last summer's hottest days
+                    See last summer’s hottest days
                   </button>
                 )}
               </p>
@@ -249,7 +249,7 @@ export function PlanView({ form, onChange }: Props) {
             </p>
             {breaksTooLittle(form) && (
               <p>
-                Our Gulf plans keep each stretch to about five hours, with at least an hour's break between. Your usual
+                Our Gulf plans keep each stretch to about five hours, with at least an hour’s break between. Your usual
                 shift does not, so it changes even on a mild day.
               </p>
             )}

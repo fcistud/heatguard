@@ -57,6 +57,11 @@
   a {
     text-underline-offset: 3px;
   }
+  /* Browsers pad cells by a pixel, which sets a table just off the heading above it. */
+  th,
+  td {
+    padding: 0;
+  }
   :focus-visible {
     @apply outline outline-2 outline-offset-2 outline-ink;
   }
@@ -137,6 +142,7 @@
   display: flex;
   flex-direction: column;
   min-height: 141.4cqw;
+  --line: 88cqw; /* the width between the margins */
   padding: 6cqw;
   font-size: calc(2.9cqw * var(--fit, 1));
   line-height: 1.4;
@@ -170,7 +176,7 @@
 }
 .notice-time {
   white-space: nowrap;
-  font-size: min(5.1em, 17cqw);
+  font-size: min(8em, var(--line) / 5.72); /* one stretch, margin to margin */
   font-weight: 750;
   line-height: 1.02;
   letter-spacing: -0.035em;
@@ -260,10 +266,11 @@
 @container (max-width: 420px) {
   .notice-page {
     min-height: 0;
+    --line: 90cqw;
     padding: 5cqw;
     font-size: 4cqw;
   }
-  .notice-time {
+  .notice-time-two {
     font-size: 3.7em;
   }
   .notice th {
@@ -324,6 +331,7 @@
 }
 .print-card .notice-page {
   min-height: 272mm;
+  --line: 100cqw;
   padding: 0;
   font-size: calc(2.95cqw * var(--fit, 1));
 }
