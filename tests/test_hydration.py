@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import math
+import os
+import subprocess
+import sys
 from dataclasses import replace
 
 import numpy as np
@@ -147,3 +150,31 @@ def test_a_blank_reading_among_good_ones_is_refused():
 def test_an_impossible_body_is_refused(riyadh, veteran, body):
     with pytest.raises(ValueError, match="usable"):
         hydration.max_safe_minutes(_cond(riyadh, 9, 39, 35, 720), replace(veteran, **body))
+
+
+ASK_TOGETHER = """
+import numpy as np, numba
+from concurrent.futures import ThreadPoolExecutor
+from heatguard.hydration import max_safe_minutes_batch
+from heatguard.types import MetabolicCategory
+
+def ask(k):
+    air = np.linspace(28, 46, 48) + k / 10
+    wind, humidity = np.full(48, 1.0), np.full(48, 45.0)
+    return max_safe_minutes_batch(air, air + 8, wind, humidity, MetabolicCategory.HEAVY, acclimatized=k % 2 == 0)
+
+alone = [ask(k) for k in range(8)]
+with ThreadPoolExecutor(8) as people:
+    together = list(people.map(ask, list(range(8)) * 25))
+assert numba.threading_layer() == "workqueue"
+print(sum(not np.array_equal(got, alone[k % 8]) for k, got in enumerate(together)), "wrong")
+"""
+
+
+def test_many_people_can_ask_at_once_on_a_computer_without_openmp():
+    """numba's own thread pool can't take two questions at once. It used to kill the server."""
+    done = subprocess.run(
+        [sys.executable, "-c", ASK_TOGETHER], env=os.environ | {"NUMBA_THREADING_LAYER": "workqueue"},
+        capture_output=True, text=True, timeout=120,
+    )
+    assert (done.returncode, done.stdout.strip()) == (0, "0 wrong"), done.stderr[-1000:]

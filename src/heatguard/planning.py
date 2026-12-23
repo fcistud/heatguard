@@ -208,22 +208,21 @@ def resolve_site(spec: SiteInput) -> Site:
 
 _MAX_GRIDS = 16
 _grids: OrderedDict[tuple, planner.HeatGrid] = OrderedDict()
-_grids_lock = threading.Lock()
+
+# One answer is worked out at a time, and the weather for it is fetched before its turn. Python's
+# threads can't compute side by side, and six at once took five times as long as one by one.
+_TURN = threading.Lock()
 
 
 def _grid(site: Site, feed: WeatherFeed, meter_offset_c: float) -> planner.HeatGrid:
     """Heat limits for a site's weather, shared by requests that only differ in the shift."""
     key = (site.lat, site.lon, site.country, feed.source, feed.as_of, meter_offset_c)
-    with _grids_lock:
-        if key in _grids:
-            _grids.move_to_end(key)
-            return _grids[key]
-    grid = planner.HeatGrid(build_slots(feed.samples, site), meter_offset_c=meter_offset_c)
-    with _grids_lock:
-        _grids[key] = grid
-        while len(_grids) > _MAX_GRIDS:
+    if key not in _grids:
+        _grids[key] = planner.HeatGrid(build_slots(feed.samples, site), meter_offset_c=meter_offset_c)
+        if len(_grids) > _MAX_GRIDS:
             _grids.popitem(last=False)
-    return grid
+    _grids.move_to_end(key)
+    return _grids[key]
 
 
 # --- plan -----------------------------------------------------------------------
@@ -426,6 +425,11 @@ def plan(q: PlanQuestion) -> dict:
     site = resolve_site(q.site)
     past = q.replay or q.replay_from is not None
     feed = LIVE.last_summer(site) if past else LIVE.forecast(site)
+    with _TURN:
+        return _plan(q, site, feed, past)
+
+
+def _plan(q: PlanQuestion, site: Site, feed: WeatherFeed, past: bool) -> dict:
     grid = _grid(site, feed, q.meter_offset_c)
     request = q.to_request()
     if past and q.crew.new_arrival_day < 0:  # "from tomorrow" means nothing for days gone by
@@ -455,6 +459,11 @@ def site_check(q: ShiftQuestion) -> dict:
     """Replay last summer against the site's usual shift."""
     site = resolve_site(q.site)
     feed = LIVE.last_summer(site)
+    with _TURN:
+        return _site_check(q, site, feed)
+
+
+def _site_check(q: ShiftQuestion, site: Site, feed: WeatherFeed) -> dict:
     grid = _grid(site, feed, q.meter_offset_c)
     c = season_check.check_season(grid, q.to_request())
     rule = calendar_ban.GCC_BANS.get(site.country)

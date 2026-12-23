@@ -33,8 +33,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HEATGUARD_STATIC_DIR=/app/static \
     HEATGUARD_LANDING_DIR=/app/landing \
     NUMBA_CACHE_DIR=/tmp/numba_cache \
+    NUMBA_CPU_NAME=generic \
     PORT=8080
 
+# For numba's OpenMP layer, which copes with several questions at once.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
@@ -53,6 +55,18 @@ COPY data ./data
 COPY landing ./landing
 COPY --from=web-build /build/web/dist ./static
 COPY --from=web-build /tmp/npm-deps.txt /app/.build-meta/npm-deps.txt
+
+# A list of accounts with nobody on it, for the demo, which has no sign-in.
+RUN python -c "from heatguard.identity.schema import write_seeded_database; \
+write_seeded_database('/app/data/identity/no-accounts.db', [])" \
+    && rm -rf "${NUMBA_CACHE_DIR}"
+
+# Compile the body-heat model for any processor, so that no new copy of the server has to. It is
+# only used if the library's timestamps still match, and an image keeps those in whole seconds.
+COPY scripts/compile_model.py ./
+RUN find /usr/local/lib/python3.12/site-packages/pythermalcomfort -name '*.py' \
+      -exec sh -c 'touch -d "@$(stat -c %Y "$1")" "$1"' _ {} \; \
+    && HEATGUARD_CACHE_DIR=/app/data/cache NUMBA_CACHE_DIR=/app/numba_cache python compile_model.py
 
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh \

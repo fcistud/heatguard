@@ -82,7 +82,7 @@ Every push / PR runs (see `.github/workflows/ci.yml`):
 | **Dependency resolution determinism** | Two successive frozen `uv export`s must be identical |
 | **Golden parity (3.12)** | `golden.check_against_committed()` offline — **required** |
 | **React dashboard build + lint** | Node **24**, lint + test + build |
-| **Container image smoke** | Build image; assert tooling extras absent; health reports 3.12; demo/forecast/dashboard |
+| **Container image smoke** | Build image; assert tooling extras absent; health reports 3.12; a demo, a forecast, a plan and the dashboard; the compiled body-heat model came with the image |
 | **Monitoring config** | `scripts/validate_monitoring.py` — alert policies, runbook anchors, SLO doc links |
 | **Architecture layering** | `scripts/check_layering.py` — import-linter contracts vs ratchet baseline |
 

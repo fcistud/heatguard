@@ -23,6 +23,7 @@ clamps, so they agree with the scalar path exactly (``tests/test_slots.py``).
 from __future__ import annotations
 
 import math
+import threading
 import warnings
 from dataclasses import dataclass
 
@@ -42,6 +43,10 @@ _PA_MIN, _PA_MAX = 0.5005, 4.4995
 CORE_TEMP_LIMIT_C = 38.0  # ISO 7933 rectal-temperature limit
 # ISO 7933 maximum sweat loss protecting 95% of workers who can drink freely.
 SWEAT_LIMIT_SHARE_OF_BODY_MASS = 0.05
+
+# Where OpenMP isn't installed, which is usual on a Mac, the library's thread pool can't take two
+# questions at once: the program is killed or, inside a container, answers nonsense.
+_ONE_AT_A_TIME = threading.Lock()
 
 
 def _clamp_met(met: float) -> float:
@@ -89,7 +94,7 @@ def _run_phs_impl(c: Conditions, worker: Worker, met: float, duration_min: int):
     v = max(0.3, min(3.0, c.weather.wind_ms))
     rh = float(_clamp_rh(tdb, c.weather.rh_pct))
     _check_numbers(worker.weight_kg, worker.height_m, tdb=tdb, tr=tr, v=v, rh=rh, met=met)
-    with warnings.catch_warnings(record=True) as caught:
+    with _ONE_AT_A_TIME, warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         result = phs(
             tdb=tdb,
@@ -182,19 +187,20 @@ def _run_phs_arrays(
         **state,
     }
     _check_numbers(weight_kg, height_m, **inputs)
-    return phs(
-        **inputs,
-        clo=_column(_CLO_GULF_CONSTRUCTION, n),
-        wme=_column(0.0, n),
-        posture=["standing"] * n,
-        duration=int(duration_min),
-        acclimatized=100 if acclimatized else 0,
-        weight=weight_kg,
-        height=height_m,
-        drink=1,
-        round_output=False,
-        limit_inputs=False,  # already clamped above
-    )
+    with _ONE_AT_A_TIME:
+        return phs(
+            **inputs,
+            clo=_column(_CLO_GULF_CONSTRUCTION, n),
+            wme=_column(0.0, n),
+            posture=["standing"] * n,
+            duration=int(duration_min),
+            acclimatized=100 if acclimatized else 0,
+            weight=weight_kg,
+            height=height_m,
+            drink=1,
+            round_output=False,
+            limit_inputs=False,  # already clamped above
+        )
 
 
 def max_safe_minutes_batch(

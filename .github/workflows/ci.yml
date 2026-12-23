@@ -332,14 +332,22 @@ jobs:
           assert demo, demo
           print("OK — /demo/dubai well-formed")
           PY
-          docker exec hg sh -c 'rm -f /var/cache/heatguard/*_forecast_*.json'
-          curl -sf "http://127.0.0.1:8080/forecast/dubai" | tee /tmp/forecast.json >/dev/null
-          test -s /tmp/forecast.json
-          docker exec hg sh -c 'ls /var/cache/heatguard/*_forecast_*.json | head -1' | tee /tmp/forecast-cache.path
-          test -s /tmp/forecast-cache.path
-          curl -sf "http://127.0.0.1:8080/forecast/dubai" | tee /tmp/forecast2.json >/dev/null
-          test -s /tmp/forecast2.json
-          echo "OK — forecast cache-miss write + warm read"
+          # Live weather is off here, so these come from the saved sample and must say so.
+          curl -sf http://127.0.0.1:8080/forecast/dubai -o /tmp/forecast.json
+          curl -sf http://127.0.0.1:8080/plan -o /tmp/plan.json -H 'content-type: application/json' -d '{
+            "site": {"key": "dubai"},
+            "usual": {"start_min": 360, "end_min": 1080, "break_start_min": 660, "break_min": 240},
+            "tasks": [{"name": "Rebar", "intensity": "heavy", "place": "sun", "hours": 8}]
+          }'
+          python - <<'PY'
+          import json
+          forecast = json.load(open("/tmp/forecast.json"))
+          plan = json.load(open("/tmp/plan.json"))
+          weather = [forecast["weather"]["source"], plan["weather"]["source"]]
+          assert weather == ["sample", "sample"], weather
+          assert plan["days"][0]["cards"]["en"].startswith("Heat plan"), "no crew card"
+          print("OK — a forecast, and a plan with its crew card")
+          PY
           curl -sfI http://127.0.0.1:8080/dashboard/ | head -n 20 | tee /tmp/dash.hdr
           grep -qi '200\|text/html' /tmp/dash.hdr
           ASSET=$(curl -sf http://127.0.0.1:8080/dashboard/ | grep -oE '/dashboard/assets/[^"]+\.js' | head -1 || true)
@@ -347,6 +355,9 @@ jobs:
             curl -sfI "http://127.0.0.1:8080${ASSET}" | tee /tmp/asset.hdr
             grep -qi '200\|javascript\|text/javascript\|application/javascript' /tmp/asset.hdr
           fi
+          # The model was compiled with the image. If that can't be used, it is compiled and written again.
+          docker exec hg diff -r /app/numba_cache /tmp/numba_cache
+          echo "OK — the compiled model came with the image"
           docker rm -f hg
 
   build-determinism:

@@ -9,7 +9,9 @@ BASELINE="${DATA_DIR}/cache"
 NUMBA_CACHE_DIR="${NUMBA_CACHE_DIR:-/tmp/numba_cache}"
 
 # pythermalcomfort/numba needs a writable cache locator under read-only root.
+# The Dockerfile has already compiled what goes in it.
 mkdir -p "${NUMBA_CACHE_DIR}"
+cp -R /app/numba_cache/. "${NUMBA_CACHE_DIR}/"
 
 if [ -d "${BASELINE}" ] && [ "${CACHE_DIR}" != "${BASELINE}" ]; then
   mkdir -p "${CACHE_DIR}"

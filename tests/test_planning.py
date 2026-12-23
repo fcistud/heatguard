@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import copy
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -257,6 +260,30 @@ def test_repeat_questions_reuse_the_heat_grid():
         tasks = [QUESTION["tasks"][0] | {"hours": hours}]
         assert ask(replay=True, tasks=tasks).status_code == 200
     assert len(planning._grids) == 1
+
+
+def test_answers_are_worked_out_one_at_a_time_and_the_weather_is_fetched_before(monkeypatch):
+    everyone_is_fetching = threading.Barrier(6)
+    working, most = [], []
+
+    def work(*_):
+        working.append(1)
+        most.append(len(working))
+        time.sleep(0.01)
+        working.pop()
+        return {}
+
+    for name in ("_plan", "_site_check"):
+        monkeypatch.setattr(planning, name, work)
+    for name in ("forecast", "last_summer"):
+        monkeypatch.setattr(planning.LIVE, name, lambda site: everyone_is_fetching.wait(timeout=10))
+    asked = [
+        (planning.plan, planning.PlanQuestion.model_validate(QUESTION)),
+        (planning.site_check, planning.ShiftQuestion.model_validate(QUESTION)),
+    ] * 3
+    with ThreadPoolExecutor(6) as people:
+        assert list(people.map(lambda a: a[0](a[1]), asked)) == [{}] * 6
+    assert max(most) == 1
 
 
 @pytest.mark.parametrize("path", ["/plan", "/site-check"])

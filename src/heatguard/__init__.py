@@ -8,10 +8,7 @@ from __future__ import annotations
 
 import os
 
-# The strain model runs in numba's parallel mode. On a machine without OpenMP, numba
-# falls back to a thread pool that aborts the process when two requests call it at the
-# same time. One thread is safe on every layer, and our arrays are too small to gain
-# from more. Must be set before numba is first imported.
+# Our arrays are too small to gain from more threads. Must be set before numba is first imported.
 os.environ.setdefault("NUMBA_NUM_THREADS", "1")
 
 from .scheduler import build_conditions, decide, live_signal, schedule
