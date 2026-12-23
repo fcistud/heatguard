@@ -11,6 +11,7 @@ locals {
     integrator_digests = "heatguard-${var.environment}-integrator-digests"
     hmac_pepper        = "heatguard-${var.environment}-hmac-pepper"
     session_signing    = "heatguard-${var.environment}-session-signing"
+    identity_snapshot  = "heatguard-${var.environment}-identity-snapshot"
   }
 }
 
@@ -68,6 +69,24 @@ resource "google_secret_manager_secret" "session_signing" {
   }
 }
 
+resource "google_secret_manager_secret" "identity_snapshot" {
+  secret_id = local.secret_ids.identity_snapshot
+  project   = var.project_id
+
+  replication {
+    auto {}
+  }
+
+  labels = {
+    environment = var.environment
+    purpose     = "boundary"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # Runtime reads secret payloads. Operators add/disable versions. Neither
 # principal receives the other's role.
 resource "google_secret_manager_secret_iam_member" "integrator_digests_runtime" {
@@ -91,6 +110,13 @@ resource "google_secret_manager_secret_iam_member" "session_signing_runtime" {
   member    = "serviceAccount:${var.runtime_service_account}"
 }
 
+resource "google_secret_manager_secret_iam_member" "identity_snapshot_runtime" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.identity_snapshot.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${var.runtime_service_account}"
+}
+
 resource "google_secret_manager_secret_iam_member" "integrator_digests_operator" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.integrator_digests.secret_id
@@ -108,6 +134,13 @@ resource "google_secret_manager_secret_iam_member" "hmac_pepper_operator" {
 resource "google_secret_manager_secret_iam_member" "session_signing_operator" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.session_signing.secret_id
+  role      = "roles/secretmanager.secretVersionManager"
+  member    = "group:${var.operator_group}"
+}
+
+resource "google_secret_manager_secret_iam_member" "identity_snapshot_operator" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.identity_snapshot.secret_id
   role      = "roles/secretmanager.secretVersionManager"
   member    = "group:${var.operator_group}"
 }

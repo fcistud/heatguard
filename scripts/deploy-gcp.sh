@@ -1,22 +1,50 @@
 #!/usr/bin/env bash
-# Deploy HeatGuard to Google Cloud Run (API + dashboard + landing in one container).
+# Put HeatGuard online: the website, the dashboard and the API, as one Google Cloud Run service.
 #
-# Prerequisites:
 #   gcloud auth login
-#   gcloud config set project YOUR_PROJECT_ID
+#   scripts/deploy-gcp.sh --project YOUR_PROJECT_ID
 #
-# Usage:
-#   scripts/deploy-gcp.sh                    # first-time: creates AR repo + deploys
-#   scripts/deploy-gcp.sh --region europe-west2
-#   GCP_PROJECT=my-proj scripts/deploy-gcp.sh
+# That is the demo. Nobody signs in to it, so it needs no database and no list of accounts. The
+# server still won't start without its keys, so the first run makes random ones that nobody holds
+# and keeps them in Secret Manager.
 #
+# When customers have accounts, set up infra/identity and infra/terraform, then:
+#
+#   GCP_QUOTA_REDIS_HOST=10.x.x.x \
+#   GCP_RUNTIME_SERVICE_ACCOUNT=heatguard-runtime@YOUR_PROJECT_ID.iam.gserviceaccount.com \
+#     scripts/deploy-gcp.sh --with-accounts
+#
+# Other options: --region, --service. docs/DEPLOY_GCP.md has the details.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+if ! command -v gcloud >/dev/null; then
+  echo "Install the gcloud command first: https://cloud.google.com/sdk/docs/install" >&2
+  exit 1
+fi
 
 REGION="${GCP_REGION:-us-central1}"
 SERVICE="${GCP_SERVICE:-heatguard}"
 AR_REPO="${GCP_AR_REPO:-heatguard}"
-PROJECT="${GCP_PROJECT:-$(gcloud config get-value project 2>/dev/null)}"
+PROJECT="${GCP_PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
+RUNTIME_SA="${GCP_RUNTIME_SERVICE_ACCOUNT:-}"
+QUOTA_REDIS_HOST="${GCP_QUOTA_REDIS_HOST:-}"
+VPC_CONNECTOR="${GCP_VPC_CONNECTOR:-}"
+WITH_ACCOUNTS=no
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --region) REGION="$2"; shift 2 ;;
+    --service) SERVICE="$2"; shift 2 ;;
+    --project) PROJECT="$2"; shift 2 ;;
+    --with-accounts) WITH_ACCOUNTS=yes; shift ;;
+    -h|--help)
+      echo "Usage: scripts/deploy-gcp.sh [--project ID] [--region REGION] [--service NAME] [--with-accounts]"
+      exit 0
+      ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+done
 
 # GCP project IDs are never bare display names — e.g. use heatguard-500111 not "heatguard".
 if [[ "${PROJECT}" == "heatguard" ]]; then
@@ -26,36 +54,34 @@ if [[ "${PROJECT}" == "heatguard" ]]; then
   fi
 fi
 
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --region) REGION="$2"; shift 2 ;;
-    --service) SERVICE="$2"; shift 2 ;;
-    --project) PROJECT="$2"; shift 2 ;;
-    -h|--help)
-      echo "Usage: scripts/deploy-gcp.sh [--project ID] [--region REGION] [--service NAME]"
-      exit 0
-      ;;
-    *) echo "Unknown option: $1" >&2; exit 1 ;;
-  esac
-done
-
 if [[ -z "${PROJECT}" || "${PROJECT}" == "(unset)" ]]; then
   echo "Set GCP project: gcloud config set project YOUR_ID  or  GCP_PROJECT=... $0" >&2
   exit 1
 fi
 
-echo "==> Project: ${PROJECT}  Region: ${REGION}  Service: ${SERVICE}"
+if [[ "${WITH_ACCOUNTS}" == yes ]]; then
+  BOUNDARY_ENV="${GCP_BOUNDARY_ENV:-prod}"
+  IDENTITY_OBJECT_URI=""  # the bucket for IDENTITY_ENV
+else
+  BOUNDARY_ENV=demo
+  IDENTITY_OBJECT_URI=file:///app/data/identity/no-accounts.db
+  QUOTA_REDIS_HOST=""
+fi
+IDENTITY_ENV="${GCP_IDENTITY_ENV:-${BOUNDARY_ENV}}"
 
-gcloud services enable \
-  run.googleapis.com \
-  cloudbuild.googleapis.com \
-  artifactregistry.googleapis.com \
-  secretmanager.googleapis.com \
-  redis.googleapis.com \
-  vpcaccess.googleapis.com \
-  servicenetworking.googleapis.com \
-  storage.googleapis.com \
-  --project="${PROJECT}"
+echo "==> Project: ${PROJECT}  Region: ${REGION}  Service: ${SERVICE}  Accounts: ${WITH_ACCOUNTS}"
+
+services=(
+  run.googleapis.com
+  cloudbuild.googleapis.com
+  artifactregistry.googleapis.com
+  secretmanager.googleapis.com
+  storage.googleapis.com
+)
+if [[ "${WITH_ACCOUNTS}" == yes ]]; then
+  services+=(redis.googleapis.com vpcaccess.googleapis.com servicenetworking.googleapis.com)
+fi
+gcloud services enable "${services[@]}" --project="${PROJECT}"
 
 if ! gcloud artifacts repositories describe "${AR_REPO}" \
   --location="${REGION}" --project="${PROJECT}" >/dev/null 2>&1; then
@@ -67,24 +93,45 @@ if ! gcloud artifacts repositories describe "${AR_REPO}" \
     --description="HeatGuard container images"
 fi
 
-BOUNDARY_ENV="${GCP_BOUNDARY_ENV:-prod}"
-IDENTITY_ENV="${GCP_IDENTITY_ENV:-${BOUNDARY_ENV}}"
-QUOTA_REDIS_HOST="${GCP_QUOTA_REDIS_HOST:-}"
-VPC_CONNECTOR="${GCP_VPC_CONNECTOR:-}"
-RUNTIME_SA="${GCP_RUNTIME_SERVICE_ACCOUNT:-}"
+random_hex() { od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+
+# Make a secret unless it is there already, and let the running service read it.
+ensure_secret() {
+  local name="$1" value="$2"
+  if ! gcloud secrets describe "${name}" --project="${PROJECT}" >/dev/null 2>&1; then
+    echo "==> Creating secret ${name}"
+    printf '%s' "${value}" | gcloud secrets create "${name}" \
+      --project="${PROJECT}" --replication-policy=automatic --data-file=-
+  fi
+  gcloud secrets add-iam-policy-binding "${name}" --project="${PROJECT}" \
+    --member="serviceAccount:${reader}" --role=roles/secretmanager.secretAccessor >/dev/null
+}
+
+if [[ "${WITH_ACCOUNTS}" == no ]]; then
+  # The service runs as the account it has now, or as the project's default one.
+  reader="${RUNTIME_SA}"
+  if [[ -z "${reader}" ]]; then
+    reader="$(gcloud run services describe "${SERVICE}" --region="${REGION}" --project="${PROJECT}" \
+      --format='value(spec.template.spec.serviceAccountName)' 2>/dev/null || true)"
+  fi
+  if [[ -z "${reader}" ]]; then
+    number="$(gcloud projects describe "${PROJECT}" --format='value(projectNumber)')"
+    reader="${number}-compute@developer.gserviceaccount.com"
+  fi
+  # One key and one account, both switched off, because the server refuses an empty list.
+  ensure_secret heatguard-demo-hmac-pepper "$(random_hex)"
+  ensure_secret heatguard-demo-session-signing "$(random_hex)"
+  ensure_secret heatguard-demo-integrator-digests \
+    "{\"nobody\":{\"digest\":\"$(random_hex)\",\"key_class\":\"demo\",\"active\":false}}"
+  ensure_secret heatguard-demo-identity-snapshot \
+    '{"nobody":{"roles":["supervisor"],"sites":["none"],"token_version":0,"active":false}}'
+fi
 
 echo "==> Building and deploying via Cloud Build"
-# Boundary Terraform (infra/terraform) must already be applied: secret
-# containers, Memorystore, and the VPC connector. After apply, pass the
-# Memorystore host and runtime SA so quota is not silently in-process:
-#   GCP_BOUNDARY_ENV=staging GCP_QUOTA_REDIS_HOST=10.x.x.x \
-#   GCP_RUNTIME_SERVICE_ACCOUNT=heatguard-runtime@PROJECT.iam.gserviceaccount.com \
-#   scripts/deploy-gcp.sh
-# Empty _VPC_CONNECTOR derives heatguard-${_BOUNDARY_ENV}-quota.
 gcloud builds submit \
   --project="${PROJECT}" \
   --config=cloudbuild.yaml \
-  --substitutions="_REGION=${REGION},_SERVICE=${SERVICE},_AR_REPO=${AR_REPO},_BOUNDARY_ENV=${BOUNDARY_ENV},_IDENTITY_ENV=${IDENTITY_ENV},_QUOTA_REDIS_HOST=${QUOTA_REDIS_HOST},_VPC_CONNECTOR=${VPC_CONNECTOR},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SA}"
+  --substitutions="_REGION=${REGION},_SERVICE=${SERVICE},_AR_REPO=${AR_REPO},_BOUNDARY_ENV=${BOUNDARY_ENV},_IDENTITY_ENV=${IDENTITY_ENV},_IDENTITY_OBJECT_URI=${IDENTITY_OBJECT_URI},_QUOTA_REDIS_HOST=${QUOTA_REDIS_HOST},_VPC_CONNECTOR=${VPC_CONNECTOR},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SA}"
 
 URL="$(gcloud run services describe "${SERVICE}" \
   --region="${REGION}" --project="${PROJECT}" \
@@ -92,21 +139,8 @@ URL="$(gcloud run services describe "${SERVICE}" \
 
 echo ""
 echo "Deployed."
-echo "  Landing:    ${URL}/"
+echo "  Website:    ${URL}/"
 echo "  Dashboard:  ${URL}/dashboard/"
-echo "  API health: ${URL}/health"
+echo "  Health:     ${URL}/health/ready"
 echo ""
-echo "Locking CORS to this service URL (override for custom domains):"
-# ^@^ delimiter: commas inside HEATGUARD_CORS_ORIGINS must not split KEY=VALUE pairs.
-gcloud run services update "${SERVICE}" --region="${REGION}" --project="${PROJECT}" \
-  --update-env-vars="^@^HEATGUARD_ENV=production@HEATGUARD_CORS_ORIGINS=${URL}"
-echo "  HEATGUARD_ENV=production"
-echo "  HEATGUARD_CORS_ORIGINS=${URL}"
-echo ""
-echo "Add a custom domain (comma-safe via ^@^ delimiter):"
-echo "  gcloud run services update ${SERVICE} --region=${REGION} \\"
-echo "    --update-env-vars='^@^HEATGUARD_CORS_ORIGINS=${URL},https://your-domain.com'"
-echo ""
-echo "Temporary wildcard (discouraged) requires an explicit opt-in:"
-echo "  gcloud run services update ${SERVICE} --region=${REGION} \\"
-echo "    --update-env-vars='^@^HEATGUARD_CORS_ORIGINS=*@HEATGUARD_CORS_ALLOW_WILDCARD=true'"
+echo "To add your own domain, see \"Custom domain\" in docs/DEPLOY_GCP.md."

@@ -12,6 +12,7 @@ from heatguard._paths import _REPO_ROOT
 REPO = _REPO_ROOT
 TF_DIR = REPO / "infra" / "identity"
 CLOUDBUILD = REPO / "cloudbuild.yaml"
+RELEASE = REPO / "scripts" / "cloud-run-release.sh"  # its last step
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 RUNBOOKS = REPO / "docs" / "RUNBOOKS.md"
 FIXTURE_TFVARS = TF_DIR / "fixtures" / "plan.tfvars"
@@ -48,6 +49,10 @@ class ValidationResult:
 
     def fail(self, msg: str) -> None:
         self.errors.append(msg)
+
+
+def deploy_text() -> str:
+    return CLOUDBUILD.read_text(encoding="utf-8") + RELEASE.read_text(encoding="utf-8")
 
 
 def load_tf_sources(root: Path = TF_DIR) -> str:
@@ -159,7 +164,7 @@ def validate_identity_infra(
 def test_committed_identity_infra_invariants() -> None:
     result = validate_identity_infra(
         tf_source=load_tf_sources(),
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         tfvars_text=FIXTURE_TFVARS.read_text(encoding="utf-8"),
     )
@@ -175,7 +180,7 @@ def test_missing_lifecycle_rule_fails() -> None:
     )
     result = validate_identity_infra(
         tf_source=source,
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         tfvars_text=FIXTURE_TFVARS.read_text(encoding="utf-8"),
     )
@@ -192,7 +197,7 @@ def test_swapped_iam_members_fail() -> None:
     )
     result = validate_identity_infra(
         tf_source=source,
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         tfvars_text=FIXTURE_TFVARS.read_text(encoding="utf-8"),
     )
@@ -204,7 +209,7 @@ def test_runtime_write_role_fails() -> None:
     source = load_tf_sources().replace(RUNTIME_VIEWER_ROLE, "roles/storage.objectAdmin", 1)
     result = validate_identity_infra(
         tf_source=source,
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         tfvars_text=FIXTURE_TFVARS.read_text(encoding="utf-8"),
     )
@@ -213,7 +218,7 @@ def test_runtime_write_role_fails() -> None:
 
 
 def test_missing_identity_uri_fails() -> None:
-    text = CLOUDBUILD.read_text(encoding="utf-8").replace(
+    text = deploy_text().replace(
         "HEATGUARD_IDENTITY_OBJECT_URI", "HEATGUARD_MISSING_URI"
     )
     result = validate_identity_infra(

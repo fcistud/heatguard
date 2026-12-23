@@ -731,8 +731,11 @@ Object key (every environment): `identity/heatguard-identity.db`.
 URI the revision already receives: `HEATGUARD_IDENTITY_OBJECT_URI` (refresh
 `HEATGUARD_IDENTITY_REFRESH_SECONDS=300`). The boot-time GCS loader (WO-019)
 downloads that object into the existing `hg-tmp` in-memory volume at `/tmp`
-so the read-only container root is untouched. Until that loader lands, boot
-still requires `HEATGUARD_IDENTITY_SNAPSHOT`.
+so the read-only container root is untouched. `/health/ready` fails without it.
+
+Sign-in doesn't read this object yet. It is checked against the secret
+`HEATGUARD_IDENTITY_SNAPSHOT`, which the server reads once, when it starts. So
+until sign-in uses the object, change both, then deploy.
 
 **Production identity data is Confidential. Never copy it into
 non-production.** Dev, staging, and prod each have their own bucket
@@ -828,10 +831,9 @@ gcloud storage cp \
 ```
 
 That writes a new live generation. Confirm the Cloud Run revision still has
-`HEATGUARD_IDENTITY_OBJECT_URI` pointing at this object. Once the WO-019
-loader is in place it refreshes on the 300 s loop (or the next process
-start). Until then, a restore does not change a running process that still
-boots from `HEATGUARD_IDENTITY_SNAPSHOT`.
+`HEATGUARD_IDENTITY_OBJECT_URI` pointing at this object. The server reads it
+again within 300 s. A restore doesn't change who can sign in: that is still the
+secret `HEATGUARD_IDENTITY_SNAPSHOT`, read when the server starts.
 
 ---
 
@@ -843,6 +845,9 @@ Environment `boundary-terraform`. CI never applies.
 
 A missing or revoked secret version fails the Cloud Run revision at start —
 that is correct. Do not work around it with a permissive default.
+
+The public demo uses none of this. `scripts/deploy-gcp.sh` makes its own four
+secrets (`heatguard-demo-…`), which hold no working key and no working account.
 
 ### Rotate the session signing key
 
@@ -890,10 +895,10 @@ gcloud run services update heatguard --region="${REGION}" \
 ### Staging apply and smoke check
 
 Order: bootstrap state bucket (local state) → `envs/staging apply` → add
-synthetic secret versions → Cloud Build with `_BOUNDARY_ENV=staging` and
-`_QUOTA_REDIS_HOST` from `terraform output redis_host` (the VPC connector
-name is derived as `heatguard-${_BOUNDARY_ENV}-quota` unless
-`_VPC_CONNECTOR` is set).
+synthetic secret versions → `scripts/deploy-gcp.sh --with-accounts` with
+`GCP_BOUNDARY_ENV=staging` and `GCP_QUOTA_REDIS_HOST` from
+`terraform output redis_host` (the VPC connector name is derived as
+`heatguard-staging-quota` unless `GCP_VPC_CONNECTOR` is set).
 
 ```bash
 cd infra/terraform/envs/staging
@@ -902,8 +907,8 @@ terraform apply -var-file=operator.tfvars
 python scripts/generate_boundary_secret_payloads.py --print-gcloud   # from repo root
 # From a Cloud Run revision (staging):
 #   1. gcloud run services describe … --format='yaml(spec.template.spec.containers[0].env)'
-#      confirms HEATGUARD_API_KEY_PEPPER / DIGESTS / SESSION_SIGNING_SECRET
-#      are secretKeyRef, not plaintext.
+#      confirms HEATGUARD_API_KEY_PEPPER / DIGESTS / SESSION_SIGNING_SECRET /
+#      IDENTITY_SNAPSHOT are secretKeyRef, not plaintext.
 #   2. Bounded TCP: timeout 0.05s connect to redis_host:redis_port through
 #      the connector (quota consume on GET /health/ready must stay ready or
 #      degraded, never not_ready, if Redis is down).

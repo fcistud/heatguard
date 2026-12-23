@@ -39,22 +39,21 @@ def main(argv: list[str] | None = None) -> int:
             "HEATGUARD_API_KEY_PEPPER": api_keys["pepper"],
             "HEATGUARD_API_KEY_DIGESTS": api_keys["bundle"],
             "HEATGUARD_SESSION_SIGNING_SECRET": session["signing_secret"],
+            "HEATGUARD_IDENTITY_SNAPSHOT": session["principals"],
         },
         "secret_ids": {
             "HEATGUARD_API_KEY_PEPPER": "heatguard-staging-hmac-pepper",
             "HEATGUARD_API_KEY_DIGESTS": "heatguard-staging-integrator-digests",
             "HEATGUARD_SESSION_SIGNING_SECRET": "heatguard-staging-session-signing",
+            "HEATGUARD_IDENTITY_SNAPSHOT": "heatguard-staging-identity-snapshot",
         },
     }
 
     if args.print_gcloud:
-        pepper_id = payload["secret_ids"]["HEATGUARD_API_KEY_PEPPER"]
-        digest_id = payload["secret_ids"]["HEATGUARD_API_KEY_DIGESTS"]
-        signing_id = payload["secret_ids"]["HEATGUARD_SESSION_SIGNING_SECRET"]
-        digest_json = json.dumps(payload["secrets"]["HEATGUARD_API_KEY_DIGESTS"], separators=(",", ":"))
-        print(f"printf '%s' {payload['secrets']['HEATGUARD_API_KEY_PEPPER']!r} | gcloud secrets versions add {pepper_id} --data-file=-")
-        print(f"printf '%s' {digest_json!r} | gcloud secrets versions add {digest_id} --data-file=-")
-        print(f"printf '%s' {payload['secrets']['HEATGUARD_SESSION_SIGNING_SECRET']!r} | gcloud secrets versions add {signing_id} --data-file=-")
+        for name, secret_id in payload["secret_ids"].items():
+            value = payload["secrets"][name]
+            text = value if isinstance(value, str) else json.dumps(value, separators=(",", ":"))
+            print(f"printf '%s' {text!r} | gcloud secrets versions add {secret_id} --data-file=-")
         return 0
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

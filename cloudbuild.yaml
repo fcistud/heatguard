@@ -1,5 +1,6 @@
 # Cloud Build → Artifact Registry → Cloud Run
-# Manual submit: gcloud builds submit --config cloudbuild.yaml
+# scripts/deploy-gcp.sh submits this file, for the demo and for the version with accounts.
+# The last step runs scripts/cloud-run-release.sh, which holds the Cloud Run settings.
 #
 # Uses $BUILD_ID for image tags (always set). $COMMIT_SHA is only set on repo triggers.
 # Deploy uses the immutable image digest (not :latest).
@@ -26,18 +27,18 @@
 #                 identity/heatguard-identity.db. The WO-019 loader reads this
 #                 URI into hg-tmp (/tmp). Production identity is never copied
 #                 into non-production.
+#   _IDENTITY_OBJECT_URI Where the list of accounts is, instead of that bucket.
+#                 The demo names the empty list inside the image.
 #   _BOUNDARY_ENV Environment segment for Secret Manager / Redis / VPC connector
 #                 names (default prod). Must match infra/terraform/envs/<env>.
 #   _QUOTA_REDIS_HOST Memorystore host from terraform output redis_host. Empty
 #                 keeps HEATGUARD_QUOTA_REDIS_URL unset (in-process fallback).
+#                 It also means that no VPC connector is attached.
 #   _VPC_CONNECTOR Optional connector name override. Empty derives
 #                 heatguard-${_BOUNDARY_ENV}-quota so staging cannot attach prod.
 #   _RUNTIME_SERVICE_ACCOUNT Cloud Run runtime SA email matching Terraform
 #                 var.runtime_service_account. Empty leaves the existing
 #                 revision SA unchanged — do not guess a live email here.
-#
-# Env-var lists use gcloud's ^DELIM^ form so commas inside HEATGUARD_CORS_ORIGINS
-# are not treated as additional KEY=VALUE pairs.
 
 substitutions:
   _REGION: us-central1
@@ -45,6 +46,7 @@ substitutions:
   _AR_REPO: heatguard
   _CORS_ORIGINS: ""
   _IDENTITY_ENV: prod
+  _IDENTITY_OBJECT_URI: ""
   _BOUNDARY_ENV: prod
   _QUOTA_REDIS_HOST: ""
   _VPC_CONNECTOR: ""
@@ -66,64 +68,24 @@ steps:
       - --all-tags
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}
 
+  # Cloud Build refuses a file that holds a shell variable such as $URL, so the shell part is a script.
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk
     entrypoint: bash
     args:
-      - -c
-      - |
-        set -euo pipefail
-        IMAGE="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}"
-        DIGEST="$(gcloud artifacts docker images describe "${IMAGE}:$BUILD_ID" \
-          --format='get(image_summary.digest)')"
-        echo "Deploying ${IMAGE}@${DIGEST}"
-        # Boot-safe production env. CORS origins are locked to the live service URL
-        # (plus optional _CORS_ORIGINS) immediately after deploy — do not leave a
-        # placeholder origin in the shipped revision. Secret values stay in
-        # Secret Manager; this file only names the containers.
-        REDIS_ENV=""
-        if [ -n "${_QUOTA_REDIS_HOST}" ]; then
-          REDIS_ENV="@HEATGUARD_QUOTA_REDIS_URL=redis://${_QUOTA_REDIS_HOST}:6379/0"
-        fi
-        CONNECTOR="${_VPC_CONNECTOR:-heatguard-${_BOUNDARY_ENV}-quota}"
-        SA_ARGS=()
-        if [ -n "${_RUNTIME_SERVICE_ACCOUNT}" ]; then
-          SA_ARGS+=(--service-account="${_RUNTIME_SERVICE_ACCOUNT}")
-        fi
-        gcloud run deploy "${_SERVICE}" \
-          --image="${IMAGE}@${DIGEST}" \
-          --region="${_REGION}" \
-          --platform=managed \
-          --allow-unauthenticated \
-          --memory=1Gi \
-          --cpu=1 \
-          --min-instances=0 \
-          --max-instances=3 \
-          --timeout=120 \
-          --project="$PROJECT_ID" \
-          "${SA_ARGS[@]}" \
-          --vpc-connector="${CONNECTOR}" \
-          --vpc-egress=private-ranges-only \
-          --set-secrets="HEATGUARD_API_KEY_PEPPER=heatguard-${_BOUNDARY_ENV}-hmac-pepper:latest,HEATGUARD_API_KEY_DIGESTS=heatguard-${_BOUNDARY_ENV}-integrator-digests:latest,HEATGUARD_SESSION_SIGNING_SECRET=heatguard-${_BOUNDARY_ENV}-session-signing:latest" \
-          --set-env-vars="^@^HEATGUARD_DATA_DIR=/app/data@HEATGUARD_CACHE_DIR=/var/cache/heatguard@HEATGUARD_STATIC_DIR=/app/static@HEATGUARD_LANDING_DIR=/app/landing@NUMBA_CACHE_DIR=/tmp/numba_cache@HEATGUARD_ENV=production@HEATGUARD_LIVE_WEATHER=1@HEATGUARD_CORS_ORIGINS=https://invalid.invalid@HEATGUARD_IDENTITY_OBJECT_URI=gs://${PROJECT_ID}-${_IDENTITY_ENV}-identity/identity/heatguard-identity.db@HEATGUARD_IDENTITY_REFRESH_SECONDS=300@HEATGUARD_AUTH_MODE=dual@HEATGUARD_QUOTA_CAPACITY=10000@HEATGUARD_QUOTA_REFILL_PER_SEC=1000@HEATGUARD_QUOTA_REDIS_CONNECT_TIMEOUT=0.05@HEATGUARD_QUOTA_REDIS_COMMAND_TIMEOUT=0.05@HEATGUARD_QUOTA_REDIS_BREAKER_FAILURES=3@HEATGUARD_QUOTA_REDIS_BREAKER_COOLDOWN_SEC=5${REDIS_ENV}" \
-          --add-volume=name=hg-cache,type=in-memory,size-limit=256Mi \
-          --add-volume-mount=volume=hg-cache,mount-path=/var/cache/heatguard \
-          --add-volume=name=hg-tmp,type=in-memory,size-limit=128Mi \
-          --add-volume-mount=volume=hg-tmp,mount-path=/tmp \
-          --startup-probe=initialDelaySeconds=40,timeoutSeconds=5,periodSeconds=10,failureThreshold=6,httpGet.port=8080,httpGet.path=/health/ready \
-          --liveness-probe=timeoutSeconds=5,periodSeconds=30,failureThreshold=3,httpGet.port=8080,httpGet.path=/health/live
-        URL="$(gcloud run services describe "${_SERVICE}" \
-          --region="${_REGION}" --project="$PROJECT_ID" \
-          --format='value(status.url)')"
-        EXTRA="$(echo "${_CORS_ORIGINS}" | tr -d '[:space:]')"
-        if [ -n "${EXTRA}" ]; then
-          CORS_ORIGINS="${URL},${EXTRA}"
-        else
-          CORS_ORIGINS="${URL}"
-        fi
-        echo "Locking HEATGUARD_CORS_ORIGINS=${CORS_ORIGINS}"
-        gcloud run services update "${_SERVICE}" \
-          --region="${_REGION}" --project="$PROJECT_ID" \
-          --update-env-vars="^@^HEATGUARD_CORS_ORIGINS=${CORS_ORIGINS}"
+      - scripts/cloud-run-release.sh
+    env:
+      - PROJECT=$PROJECT_ID
+      - REGION=${_REGION}
+      - SERVICE=${_SERVICE}
+      - IMAGE=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}
+      - TAG=$BUILD_ID
+      - BOUNDARY_ENV=${_BOUNDARY_ENV}
+      - IDENTITY_ENV=${_IDENTITY_ENV}
+      - IDENTITY_OBJECT_URI=${_IDENTITY_OBJECT_URI}
+      - QUOTA_REDIS_HOST=${_QUOTA_REDIS_HOST}
+      - VPC_CONNECTOR=${_VPC_CONNECTOR}
+      - RUNTIME_SERVICE_ACCOUNT=${_RUNTIME_SERVICE_ACCOUNT}
+      - CORS_ORIGINS=${_CORS_ORIGINS}
 
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:$BUILD_ID

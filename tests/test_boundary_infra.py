@@ -14,6 +14,7 @@ REPO = _REPO_ROOT
 TF_ROOT = REPO / "infra" / "terraform"
 MODULE_DIR = TF_ROOT / "modules" / "boundary"
 CLOUDBUILD = REPO / "cloudbuild.yaml"
+RELEASE = REPO / "scripts" / "cloud-run-release.sh"  # its last step
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 APPLY_WORKFLOW = REPO / ".github" / "workflows" / "boundary-terraform-apply.yml"
 RUNBOOKS = REPO / "docs" / "RUNBOOKS.md"
@@ -60,6 +61,10 @@ class ValidationResult:
 
     def fail(self, msg: str) -> None:
         self.errors.append(msg)
+
+
+def deploy_text() -> str:
+    return CLOUDBUILD.read_text(encoding="utf-8") + RELEASE.read_text(encoding="utf-8")
 
 
 def load_tf_sources(root: Path = TF_ROOT) -> str:
@@ -171,10 +176,10 @@ def validate_boundary_infra(
         for pair in normalized
         if pair[0] == REDIS_VIEWER and "runtime_service_account" in pair[1]
     ]
-    if len(accessor) != 3:
-        result.fail(f"expected three secretAccessor runtime bindings, found {len(accessor)}")
-    if len(operator) != 3:
-        result.fail(f"expected three secretVersionManager operator bindings, found {len(operator)}")
+    if len(accessor) != 4:
+        result.fail(f"expected four secretAccessor runtime bindings, found {len(accessor)}")
+    if len(operator) != 4:
+        result.fail(f"expected four secretVersionManager operator bindings, found {len(operator)}")
     if len(redis) != 1:
         result.fail(f"expected one redis.viewer runtime binding, found {len(redis)}")
 
@@ -189,18 +194,19 @@ def validate_boundary_infra(
         "HEATGUARD_API_KEY_PEPPER",
         "HEATGUARD_API_KEY_DIGESTS",
         "HEATGUARD_SESSION_SIGNING_SECRET",
+        "HEATGUARD_IDENTITY_SNAPSHOT",
     )
     for name in required_env:
         if name not in cloudbuild_text:
             result.fail(f"cloudbuild.yaml must set {name}")
     if "--set-secrets" not in cloudbuild_text and "set-secrets=" not in cloudbuild_text:
-        result.fail("cloudbuild.yaml must mount the three secret references")
+        result.fail("cloudbuild.yaml must mount the four secret references")
     if "--vpc-connector" not in cloudbuild_text and "vpc-connector=" not in cloudbuild_text:
         result.fail("cloudbuild.yaml must attach the VPC connector")
     if "private-ranges-only" not in cloudbuild_text:
         result.fail("cloudbuild.yaml must set vpc-egress=private-ranges-only")
-    if "heatguard-${_BOUNDARY_ENV}-quota" not in cloudbuild_text:
-        result.fail("cloudbuild.yaml must derive the VPC connector from _BOUNDARY_ENV")
+    if "heatguard-${BOUNDARY_ENV}-quota" not in cloudbuild_text:
+        result.fail("the release must derive the VPC connector from _BOUNDARY_ENV")
     if re.search(r"_VPC_CONNECTOR:\s*heatguard-prod-quota", cloudbuild_text):
         result.fail("cloudbuild.yaml must not hardcode the production connector as the default")
     if "_RUNTIME_SERVICE_ACCOUNT" not in cloudbuild_text:
@@ -251,7 +257,7 @@ def _default_tfvars() -> dict[str, str]:
 def test_committed_boundary_infra_invariants() -> None:
     result = validate_boundary_infra(
         tf_source=load_tf_sources(),
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         apply_workflow_text=APPLY_WORKFLOW.read_text(encoding="utf-8"),
         tfvars_texts=_default_tfvars(),
@@ -263,7 +269,7 @@ def test_public_iam_member_fails() -> None:
     source = load_tf_sources() + '\nresource "google_project_iam_member" "bad" {\n  role = "roles/viewer"\n  member = "allUsers"\n}\n'
     result = validate_boundary_infra(
         tf_source=source,
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         apply_workflow_text=APPLY_WORKFLOW.read_text(encoding="utf-8"),
         tfvars_texts=_default_tfvars(),
@@ -276,7 +282,7 @@ def test_owner_binding_fails() -> None:
     source = load_tf_sources().replace(REDIS_VIEWER, "roles/owner", 1)
     result = validate_boundary_infra(
         tf_source=source,
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         apply_workflow_text=APPLY_WORKFLOW.read_text(encoding="utf-8"),
         tfvars_texts=_default_tfvars(),
@@ -289,7 +295,7 @@ def test_runtime_write_role_fails() -> None:
     source = load_tf_sources().replace(RUNTIME_ACCESSOR, OPERATOR_WRITE, 1)
     result = validate_boundary_infra(
         tf_source=source,
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         apply_workflow_text=APPLY_WORKFLOW.read_text(encoding="utf-8"),
         tfvars_texts=_default_tfvars(),
@@ -302,7 +308,7 @@ def test_inline_secret_value_fails() -> None:
     source = load_tf_sources() + '\nresource "google_secret_manager_secret_version" "bad" {\n  secret_data = "super-secret"\n}\n'
     result = validate_boundary_infra(
         tf_source=source,
-        cloudbuild_text=CLOUDBUILD.read_text(encoding="utf-8"),
+        cloudbuild_text=deploy_text(),
         workflow_text=WORKFLOW.read_text(encoding="utf-8"),
         apply_workflow_text=APPLY_WORKFLOW.read_text(encoding="utf-8"),
         tfvars_texts=_default_tfvars(),
@@ -312,7 +318,7 @@ def test_inline_secret_value_fails() -> None:
 
 
 def test_missing_vpc_egress_fails() -> None:
-    text = CLOUDBUILD.read_text(encoding="utf-8").replace(
+    text = deploy_text().replace(
         "private-ranges-only", "all"
     )
     result = validate_boundary_infra(
@@ -389,6 +395,7 @@ def test_staging_secret_fixture_is_synthetic() -> None:
     assert secrets["HEATGUARD_API_KEY_PEPPER"]
     assert secrets["HEATGUARD_API_KEY_DIGESTS"]
     assert secrets["HEATGUARD_SESSION_SIGNING_SECRET"]
+    assert secrets["HEATGUARD_IDENTITY_SNAPSHOT"]
     blob = json.dumps(payload)
     assert "BEGIN RSA" not in blob
 
