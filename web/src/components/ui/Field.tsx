@@ -78,7 +78,7 @@ export function NumberInput({ value, onChange, min, max, step = 1 }: NumberInput
       step={step}
       onBlur={(e) => {
         const n = Number(e.target.value);
-        const next = e.target.value === "" || !Number.isFinite(n) ? value : n;
+        const next = e.target.value === "" || !Number.isFinite(n) ? value : step === 1 ? Math.round(n) : n;
         const clamped = Math.min(max, Math.max(min, next));
         e.target.value = String(clamped);
         if (clamped !== value) onChange(clamped);

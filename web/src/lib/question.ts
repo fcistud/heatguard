@@ -130,6 +130,7 @@ export function formProblem(form: SiteForm): string | null {
   }
   if (form.end <= form.start) return "The shift must end after it starts.";
   if (form.hasBreak && form.breakEnd <= form.breakStart) return "The break must end after it starts.";
+  if (form.hasBreak && form.breakEnd - form.breakStart > 480) return "The break can last up to eight hours.";
   const worked = usualBlocks(form).reduce((sum, b) => sum + b.end_min - b.start_min, 0) / 60;
   if (worked < 2 || worked > 12) return "A shift needs between 2 and 12 working hours.";
   if (form.latest - form.earliest < 120) {

@@ -51,4 +51,17 @@ describe("SiteFormPanel", () => {
     expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ newArrivalDay: 2 }));
     expect([...first.querySelectorAll("option")].at(-1)).toHaveTextContent("13 days ago");
   });
+
+  it("counts people in whole numbers, and hours in halves", async () => {
+    show();
+    const type = async (label: string, text: string) => {
+      const box = screen.getByLabelText(label);
+      await userEvent.clear(box);
+      await userEvent.type(box, `${text}{Enter}`);
+    };
+    await type("People", "60.4");
+    expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ crewSize: 60 }));
+    await type("Hours, task 1", "2.5");
+    expect(changed.mock.lastCall![0].tasks[0].hours).toBe(2.5);
+  });
 });

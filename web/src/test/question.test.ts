@@ -62,6 +62,7 @@ describe("a form that cannot be sent", () => {
     [{ earliest: 600, latest: 660 }, /at least two hours/],
     [{ tasks: [] }, /at least one task/],
     [{ newArrivals: 60 }, /cannot outnumber/],
+    [{ breakEnd: 1200 }, /up to eight hours/],
   ])("says what to fix: %j", (change, says) => {
     expect(formProblem({ ...DEFAULT_FORM, ...change })).toMatch(says);
   });
