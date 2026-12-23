@@ -19,9 +19,12 @@ function saved(languages: CardLanguage[]): string {
 /** The text to send has a hyphen between times, which every phone shows. Paper gets the proper dash. */
 const dash = (text: string) => text.replace(/(\d\d:\d\d)-(\d\d:\d\d)/g, "$1–$2");
 
+/** A phone number that breaks over two lines is easy to misread. */
+const onOneLine = (text: string) => text.replace(/\+?\d[\d ]{5,}\d/g, (number) => number.replaceAll(" ", "\u00a0"));
+
 const SHEET_PX = (272 * 96) / 25.4; // the printable height of A4, as in index.css
 
-/** Shrinks the type until a busy day fits on one sheet, measured on the copy that goes to the printer. */
+/** The largest type that keeps the day on one sheet, measured on the copy that goes to the printer. */
 function useFit(notice: Notice): [RefObject<HTMLDivElement | null>, number] {
   const paper = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(1);
@@ -30,7 +33,7 @@ function useFit(notice: Notice): [RefObject<HTMLDivElement | null>, number] {
     const measure = () => {
       const page = paper.current?.querySelector<HTMLElement>(".notice-page");
       if (!current || !page) return;
-      let size = 1;
+      let size = 1.2;
       for (; size > 0.5; size -= 0.02) {
         page.style.setProperty("--fit", String(size));
         if (page.offsetHeight <= SHEET_PX + 1) break;
@@ -102,7 +105,7 @@ function Page({ notice: n, language, fit }: { notice: Notice; language: CardLang
           {n.new_workers && <p>{dash(n.new_workers)}</p>}
           <p>{n.signs}</p>
         </div>
-        <p className="notice-emergency">{n.emergency}</p>
+        <p className="notice-emergency">{onOneLine(n.emergency)}</p>
       </div>
     </div>
   );

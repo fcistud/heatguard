@@ -88,8 +88,8 @@ export default function App() {
         </main>
       )}
 
-      <footer className="border-t border-rule print:mt-6 print:border-0">
-        <p className={`${PAGE} max-w-none py-6 text-sm text-mid print:p-0`}>
+      <footer className="border-t border-rule print:mt-1 print:border-0">
+        <p className={`${PAGE} max-w-none py-6 text-sm text-mid print:p-0 print:text-[11px] print:leading-[15px]`}>
           HeatGuard gives advice, not permission to work. Local law comes first, and a supervisor who can see the crew
           decides.
         </p>

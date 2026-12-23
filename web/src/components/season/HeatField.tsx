@@ -128,7 +128,7 @@ export function HeatField({ check, usual }: { check: SiteCheckResponse; usual: T
           onPointerDown={point}
           onPointerLeave={() => setAt(null)}
         >
-          <canvas ref={canvas} className="block h-[300px] w-full [image-rendering:pixelated] sm:h-[380px] print:h-[258px]" />
+          <canvas ref={canvas} className="block h-[300px] w-full [image-rendering:pixelated] sm:h-[380px] print:h-[236px]" />
           {months.map((m) => (
             <span
               key={m.month}

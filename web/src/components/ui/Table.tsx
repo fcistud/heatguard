@@ -24,7 +24,7 @@ export function Table({ caption, head, rows, numeric = [], wideOnly = [] }: Prop
         <thead>
           <tr className="border-b border-ink">
             {head.map((h, i) => (
-              <th key={i} scope="col" className={`pb-2 pr-4 align-bottom text-xs font-normal text-mid last:pr-0 sm:pr-6 ${align(i)}`}>
+              <th key={i} scope="col" className={`pb-2 pr-4 align-bottom text-xs font-normal text-mid last:pr-0 sm:pr-6 print:pb-1 print:text-[11px] ${align(i)}`}>
                 {h}
               </th>
             ))}

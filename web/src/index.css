@@ -51,6 +51,9 @@
   h1 {
     letter-spacing: -0.02em;
   }
+  p {
+    text-wrap: pretty;
+  }
   a {
     text-underline-offset: 3px;
   }
@@ -167,7 +170,7 @@
 }
 .notice-time {
   white-space: nowrap;
-  font-size: 5.1em;
+  font-size: min(5.1em, 17cqw);
   font-weight: 750;
   line-height: 1.02;
   letter-spacing: -0.035em;

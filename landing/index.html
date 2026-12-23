@@ -1,330 +1,331 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>HeatGuard: plan the shift around the heat</title>
-<meta name="description" content="HeatGuard moves outdoor work to the cooler hours, puts the hard jobs first and tells the crew when to rest. It keeps to the midday work bans in all six Gulf states." />
-<meta property="og:title" content="HeatGuard: plan the shift around the heat" />
-<meta property="og:description" content="Shift planning for outdoor crews in the Gulf. It keeps to the midday ban, and needs no wearables." />
+<title>HeatGuard: shift planning for work in extreme heat</title>
+<meta name="description" content="HeatGuard turns a site's weather forecast into start times, job order and rest breaks that keep to published heat limits and the local midday ban." />
+<meta property="og:title" content="HeatGuard: shift planning for work in extreme heat" />
+<meta property="og:description" content="Start times, job order and rest breaks for outdoor crews, from the forecast, inside published heat limits and the local midday ban." />
 <meta property="og:type" content="website" />
-<!-- Set this to an address you read. The "Talk to us" links stay hidden until you do. -->
+<!-- The picture a shared link shows. It needs a full address, so change this one when the site moves. -->
+<meta property="og:image" content="https://heatguard-5ysoalxi5q-uc.a.run.app/img/share.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<!-- Set this to an address you read. The contact links stay hidden until you do. -->
 <meta name="contact" content="" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-<script>
-  // Same key as the dashboard, so the choice carries over.
-  (function () {
-    var t = null;
-    try { t = localStorage.getItem("heatguard-theme"); } catch (e) { /* private mode */ }
-    if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    document.documentElement.dataset.theme = t;
-  })();
-</script>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
 <style>
-  :root {
-    --page: #ffffff; --band: #f6f8fa; --line: #dfe5ec;
-    --ink: #0f172a; --ink-2: #475569; --ink-3: #64748b;
-    --accent: #257de0; --accent-ink: #1f6cc4; --usual: #738198; --ban: #475569;
-    --track: #e8edf3; --button: #0f172a; --button-ink: #ffffff;
-    --heat-0: #fff4ea; --heat-1: #ffdab6; --heat-2: #fcbd86; --heat-3: #f79950;
-    --heat-4: #e87722; --heat-5: #c1570d; --heat-6: #863906;
-    --orange: #ff7a18;
-    color-scheme: light;
+  @font-face {
+    font-family: Archivo; src: url("fonts/archivo.woff2") format("woff2");
+    font-weight: 400 800; font-stretch: 75% 100%; font-display: swap;
   }
-  :root[data-theme="dark"] {
-    --page: #0b1220; --band: #0f192a; --line: #22304a;
-    --ink: #f1f5f9; --ink-2: #b6c2d2; --ink-3: #94a3b8;
-    --accent: #338ced; --accent-ink: #7db6f5; --usual: #8b99ae; --ban: #cbd5e1;
-    --track: #22304a; --button: #f1f5f9; --button-ink: #0f172a;
-    --heat-0: #2c2019; --heat-1: #462a19; --heat-2: #6d3a12; --heat-3: #9b4e0d;
-    --heat-4: #cc6714; --heat-5: #f28535; --heat-6: #ffb47c;
-    color-scheme: dark;
-  }
+  :root { --ink: #17181b; --mid: #50535a; --rule: #d9dadd; --wash: #f5f5f3; color-scheme: light; }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  html { scroll-behavior: smooth; scroll-padding-top: 90px; -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; background: var(--page); color: var(--ink);
-    font: 400 1.0625rem/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-    -webkit-font-smoothing: antialiased;
+    margin: 0; background: #fff; color: var(--ink); -webkit-font-smoothing: antialiased;
+    font: 400 17px/1.55 Archivo, "Helvetica Neue", Arial, sans-serif;
   }
-  h1, h2, h3, .brand { font-family: "Space Grotesk", Inter, system-ui, sans-serif; letter-spacing: -.015em; line-height: 1.15; text-wrap: balance; }
-  h1 { font-size: clamp(2.4rem, 5.4vw, 3.9rem); line-height: 1.04; margin: 0 0 1.25rem; }
-  h2 { font-size: clamp(1.65rem, 3.2vw, 2.35rem); margin: 0 0 1rem; }
-  h3 { font-size: 1.2rem; margin: 0 0 .5rem; }
-  p { margin: 0 0 1rem; max-width: 62ch; }
-  a { color: var(--accent-ink); text-underline-offset: 3px; }
-  a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-  img { display: block; max-width: 100%; height: auto; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-  .soft { color: var(--ink-2); }
-  .small { font-size: .9rem; color: var(--ink-3); }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  section { padding: clamp(56px, 8vw, 96px) 0; }
-  .band { background: var(--band); border-block: 1px solid var(--line); }
+  h1, h2, h3, p, figure { margin: 0; }
+  h1, h2 { font-weight: 650; letter-spacing: -0.018em; text-wrap: balance; }
+  h1 { font-size: clamp(36px, 4.2vw, 60px); line-height: 1.04; }
+  h2 { font-size: clamp(26px, 2.5vw, 36px); line-height: 1.15; }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  img { display: block; width: 100%; height: auto; }
+  p { text-wrap: pretty; }
+  p + p { margin-top: 14px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 0 48px; }
+  .soft { color: var(--mid); }
+  .soft a { color: var(--ink); }
+  .note { font-size: 15px; line-height: 1.5; color: var(--mid); }
+  h2 + .soft { margin-top: 14px; }
 
-  header { position: sticky; top: 0; z-index: 10; background: var(--page); border-bottom: 1px solid var(--line); }
-  header .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--ink); text-decoration: none; margin-right: auto; }
-  .brand i { width: 30px; height: 30px; border-radius: 8px; background: radial-gradient(circle at 32% 28%, #ffd27a, #ff7a18 45%, #dc2626 92%); }
-  .brand b { color: var(--orange); font-weight: 700; }
-  header nav { display: flex; gap: 24px; }
-  header nav a { color: var(--ink-2); text-decoration: none; font-size: .95rem; font-weight: 500; }
-  header nav a:hover { color: var(--ink); }
-  @media (max-width: 820px) { header nav { display: none; } header .wrap { gap: 10px; } }
-  @media (max-width: 420px) { .wrap { padding: 0 18px; } header .btn.slim { padding: 9px 11px; font-size: .88rem; } }
-  @media (max-width: 350px) { header .wrap { padding: 0 12px; gap: 6px; } }
-  .theme { width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 1px solid var(--line); border-radius: 10px; color: var(--ink-2); cursor: pointer; }
-  .theme svg { width: 18px; height: 18px; }
-  .theme .moon, :root[data-theme="dark"] .theme .sun { display: block; }
-  .theme .sun, :root[data-theme="dark"] .theme .moon { display: none; }
-
-  .btn { display: inline-block; padding: 13px 18px; border-radius: 10px; font-weight: 600; font-size: .97rem; white-space: nowrap; text-decoration: none; border: 1px solid var(--line); color: var(--ink); }
-  .btn:hover { border-color: var(--ink-3); }
-  .btn.main { background: var(--button); border-color: var(--button); color: var(--button-ink); }
-  .btn.main:hover { opacity: .88; }
-  .btn.slim { padding: 9px 14px; font-size: .92rem; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 1.75rem 0 1rem; }
-
-  .hero { padding-top: clamp(40px, 6vw, 76px); }
-  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
-  .hero .lead { font-size: 1.2rem; color: var(--ink-2); }
-  @media (max-width: 940px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); } }
-
-  .day { border: 1px solid var(--line); border-radius: 16px; padding: 22px 22px 20px; background: var(--page); }
-  .day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-weight: 600; margin-bottom: 32px; }
-  .day select { font: inherit; color: var(--ink); background: var(--band); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
-  .plot { position: relative; }
-  .strip { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; height: 46px; }
-  .strip span { border-radius: 3px; }
-  .ban { position: absolute; top: -6px; height: 58px; border: 2px solid var(--ban); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--page), 0 0 0 1px var(--page); }
-  .ban em { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%); font-style: normal; font-size: .75rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-  .ticks { position: relative; height: 20px; margin-top: 8px; font-size: .75rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-  .ticks span { position: absolute; transform: translateX(-50%); }
-  .ticks span:first-child { transform: none; } .ticks span:last-child { transform: translateX(-100%); }
-  .shift { margin-top: 16px; }
-  .shift dt { font-size: .95rem; color: var(--ink-2); } .shift dt span { display: inline-block; white-space: nowrap; }
-  .shift .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .shift dd { margin: 0; white-space: nowrap; font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-  .bar { position: relative; height: 14px; margin-top: 6px; background: var(--track); border-radius: 4px; }
-  .bar span { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--usual); }
-  .bar.moved span { background: var(--accent); }
-  .key { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--ink-3); margin-top: 10px; }
-  .key i { display: flex; gap: 2px; } .key i b { width: 14px; height: 10px; border-radius: 2px; }
-  .day .small { margin: 18px 0 0; }
-
-  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: start; }
-  @media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
-
-  .ladder { margin: 0; display: grid; gap: 18px; }
-  .ladder .row { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
-  .ladder dt { color: var(--ink-2); font-size: .98rem; } .ladder dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  .table { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: .98rem; }
-  th, td { text-align: left; padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
-  th { font-size: .85rem; font-weight: 600; color: var(--ink-3); }
-  td.n, th.n { text-align: right; padding-right: 0; padding-left: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  td.n:last-child { font-weight: 700; }
-  @media (max-width: 620px) { .shift-col { display: none; } }
-
-  .feature h3 { font-size: 1.45rem; } #product h2 { margin-bottom: 40px; }
-  .feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
-  .feature + .feature { margin-top: clamp(48px, 7vw, 88px); }
-  .feature:nth-of-type(even) .shot { order: -1; }
-  .feature:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-  @media (max-width: 860px) { .feature, .feature:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); } .feature:nth-of-type(even) .shot { order: 0; } }
-  .shot { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
-  @media (max-width: 620px) { .shot.wide img { width: 160%; max-width: none; } }
-
-  .steps { list-style: none; counter-reset: s; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
-  .steps li { counter-increment: s; border-top: 2px solid var(--ink); padding-top: 14px; }
-  .steps li::before { content: counter(s); font: 700 .95rem "Space Grotesk", sans-serif; color: var(--ink-3); }
-  .steps h3 { margin-top: 4px; } .steps p { font-size: .98rem; color: var(--ink-2); margin: 0; }
-  @media (max-width: 900px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
-
-  .faq { margin: 0; } .faq dt { font-weight: 600; margin-top: 1.4rem; } .faq dt:first-child { margin-top: 0; }
-  .faq dd { margin: .25rem 0 0; color: var(--ink-2); max-width: 62ch; }
-  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; font-size: .92rem; color: var(--ink-3); }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; }
-  footer p { flex-basis: 100%; margin: 0; max-width: none; } footer a { color: var(--ink-2); }
+  .btn {
+    display: inline-block; padding: 12px 20px; background: #fff; border: 1px solid var(--ink);
+    font-weight: 600; font-size: 16px; line-height: 24px; text-decoration: none; white-space: nowrap;
+  }
+  .btn:hover { background: var(--wash); }
+  .btn.main { background: var(--ink); color: #fff; }
+  .btn.main:hover { background: #3a3c42; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
   [data-contact] { display: none; }
+
+  header { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--rule); }
+  header .wrap { display: flex; align-items: center; gap: 32px; height: 66px; font-size: 16px; }
+  .brand {
+    display: flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none;
+    font-size: 19px; font-weight: 700; letter-spacing: -0.012em;
+  }
+  .brand svg { width: 23px; height: 23px; }
+  header nav { display: flex; gap: 30px; }
+  header nav a { text-decoration: none; }
+  header nav a:hover { text-decoration: underline; }
+  header .btn { padding: 7px 16px; }
+
+  .lead { display: grid; grid-template-columns: 7fr 5fr; gap: 24px 64px; align-items: end; padding-top: 52px; padding-bottom: 34px; }
+  .lead p { font-size: 18px; color: var(--mid); }
+
+  /* One summer's heat: hours across, days down. */
+  .field { --side: 104px; }
+  .chart, .under { margin-left: var(--side); }
+  .axis, .lane, .map { position: relative; }
+  .axis { height: 24px; font-size: 14px; color: var(--mid); font-variant-numeric: tabular-nums; }
+  .axis span { position: absolute; transform: translateX(-50%); }
+  .axis span:first-child { transform: none; }
+  .axis span:last-child { transform: translateX(-100%); }
+  .lane { height: 24px; font-size: 15px; }
+  .lane b { position: absolute; right: 100%; margin-right: 12px; font-weight: 400; white-space: nowrap; line-height: 16px; }
+  .lane i { position: absolute; top: 0; height: 16px; border: 1.5px solid var(--ink); }
+  canvas { display: block; width: 100%; image-rendering: pixelated; }
+  .field canvas { height: clamp(320px, 33vw, 470px); }
+  .month {
+    position: absolute; right: 100%; width: var(--side); padding: 6px 12px 0 0; border-top: 1px solid var(--rule);
+    font-size: 15px; line-height: 1; text-align: right;
+  }
+  .short { display: none; }
+  .box { position: absolute; border: 2px solid var(--ink); pointer-events: none; }
+  .box span { position: absolute; top: 0; left: 0; padding: 3px 9px 5px 7px; background: var(--ink); color: #fff; font-size: 14px; line-height: 1.35; white-space: nowrap; }
+  .box b { display: block; font-weight: 650; }
+  .box.ban { border-color: #fff; }
+  .box.ban span { background: #fff; color: var(--ink); }
+  .readout {
+    position: absolute; z-index: 2; padding: 5px 9px; background: var(--ink); color: #fff; pointer-events: none;
+    font-size: 14px; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .under { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 18px 64px; padding-top: 18px; }
+  .scale i { display: block; height: 10px; }
+  .scale div { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14px; color: var(--mid); font-variant-numeric: tabular-nums; }
+
+  section { padding: 92px 0 0; }
+  section.first { padding: 0; }
+  .split { display: grid; grid-template-columns: 4fr 8fr; gap: 28px 64px; }
+  .head { display: grid; grid-template-columns: 7fr 5fr; gap: 18px 64px; align-items: end; margin-bottom: 32px; }
+  .head.top { align-items: start; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: left; }
+  thead th { padding: 0 24px 10px 0; border-bottom: 1px solid var(--ink); font-weight: 400; font-size: 15px; color: var(--mid); vertical-align: bottom; }
+  tbody th, td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr > :last-child { padding-right: 0; }
+  tbody th { font-weight: 650; }
+  .cities tbody th, .cities td { vertical-align: middle; }
+  .cities small { display: block; font-size: 15px; font-weight: 400; color: var(--mid); }
+  .cities .fit { font-size: 25px; line-height: 1.1; font-weight: 650; letter-spacing: -0.015em; white-space: nowrap; }
+  .cities canvas { height: 72px; }
+  .cities .map { min-width: 300px; }
+  .cities .box { border-width: 1.5px; }
+  .cities .axis { height: 20px; margin-top: 8px; }
+  .cities td .axis, .cities td small { display: none; }
+  .rules td:nth-child(2), .rules td:nth-child(3) { white-space: nowrap; }
+  .rules tbody th, .method tbody th { width: 30%; }
+  .rules td:last-child, .method td { color: var(--mid); }
+
+  .shot { border: 1px solid var(--rule); }
+  .papers { display: grid; grid-template-columns: 1fr 1fr; gap: 56px 32px; margin-top: 56px; }
+  .sheets { display: flex; justify-content: center; gap: 20px; margin-bottom: 24px; padding: 40px; background: var(--wash); }
+  .sheets img { width: calc(50% - 10px); max-width: 300px; border: 1px solid var(--rule); }
+
+  .trial { margin-top: 96px; background: var(--ink); color: #fff; padding: 64px 0; }
+  .trial .soft { max-width: 44em; color: #c3c5ca; }
+  .trial .btn { border-color: #fff; background: none; color: #fff; }
+  .trial .btn:hover { background: #2c2e33; }
+  .trial .btn.main { background: #fff; color: var(--ink); }
+  .trial .btn.main:hover { background: #e9e9e7; }
+  .trial :focus-visible { outline-color: #fff; }
+  footer { padding: 34px 0 48px; font-size: 15px; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 18px; }
+
+  @media (max-width: 1000px) {
+    .wrap { padding: 0 32px; }
+    header nav { display: none; }
+    .lead, .head, .split, .under { grid-template-columns: minmax(0, 1fr); }
+    .lead { padding-top: 40px; padding-bottom: 34px; }
+    .box.ban span { top: auto; bottom: 0; }
+    section { padding-top: 72px; }
+    .papers { grid-template-columns: minmax(0, 1fr); }
+    .trial { margin-top: 72px; }
+
+    /* Each city becomes a block: its name, its summer, then the two shifts side by side. */
+    .cities, .cities tbody { display: block; }
+    .cities { border-top: 1px solid var(--ink); }
+    .cities thead { display: none; }
+    .cities tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+    .cities tbody th, .cities td { padding: 0; border: 0; }
+    .cities tbody th, .cities .heat { grid-column: 1 / -1; }
+    .cities tbody th small { display: inline; margin-left: 6px; }
+    .cities .heat { margin: 8px 0 12px; }
+    .cities td .axis, .cities td small { display: block; }
+    .cities .usual, .cities .moved { order: 1; }
+    .cities .fit { order: 2; margin-top: 4px; font-size: 22px; }
+  }
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    .wrap { padding: 0 16px; }
+    header .wrap { gap: 12px; height: 60px; }
+    .lead { padding-top: 30px; padding-bottom: 26px; gap: 16px; }
+    .lead p { font-size: 17px; }
+    .field { --side: 46px; }
+    .field canvas { height: 380px; }
+    .under { margin-left: 0; }
+    .month { padding-right: 8px; font-size: 14px; }
+    .lane { font-size: 14px; }
+    .lane b { margin-right: 8px; }
+    .long, .axis .odd { display: none; }
+    .short { display: inline; }
+    .box span { padding: 2px 7px 4px 6px; font-size: 13px; }
+    .cities .map { min-width: 0; }
+    .sheets { gap: 12px; padding: 20px 16px; }
+    .sheets img { width: calc(50% - 6px); }
+    .rules, .rules tbody, .method, .method tbody { display: block; }
+    .rules thead { display: none; }
+    .rules { border-top: 1px solid var(--ink); }
+    .rules tr { display: grid; grid-template-columns: auto 1fr; gap: 2px 18px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+    .rules tbody th, .rules td { width: auto; padding: 0; border: 0; }
+    .rules tbody th, .rules td:last-child { grid-column: 1 / -1; }
+    .rules td:empty { display: none; }
+    .method thead, .method thead tr, .method thead th { display: block; }
+    .method tbody tr { display: block; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+    .method tbody th, .method td { display: block; width: auto; padding: 0; border: 0; }
+  }
 </style>
 </head>
 <body>
-
 <header>
   <div class="wrap">
-    <a class="brand" href="#top"><i aria-hidden="true"></i><span>Heat<b>Guard</b></span></a>
-    <nav aria-label="Page">
-      <a href="#problem">The problem</a>
-      <a href="#product">What you get</a>
-      <a href="#how">How it works</a>
-      <a href="#limits">Limits</a>
-    </nav>
-    <button class="theme" type="button" aria-label="Switch between light and dark">
-      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg>
-      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    </button>
-    <a class="btn main slim" href="/dashboard/#season">Check your site</a>
+    <a class="brand" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b"/><path d="M8 9.5h8v5H8z" fill="#ce4425"/></svg>HeatGuard</a>
+    <nav aria-label="On this page"><a href="#product">What it produces</a><a href="#rules">Midday bans</a><a href="#evidence">Evidence</a></nav>
+    <a class="btn main" href="/dashboard/#plan">Open the planner</a>
   </div>
 </header>
 
 <main id="top">
-<section class="hero">
-  <div class="wrap">
+<section class="first">
+  <div class="wrap lead">
+    <h1>Shift planning for work in extreme heat</h1>
     <div>
-      <h1>Plan the shift around the heat</h1>
-      <p class="lead">HeatGuard moves outdoor work to the cooler hours, puts the hard jobs first and tells the crew when to rest. It keeps to the midday work bans in all six Gulf states.</p>
-      <div class="actions">
-        <a class="btn main" href="/dashboard/#season">Check last summer at your site</a>
-        <a class="btn" href="/dashboard/#plan">Plan tomorrow's shift</a>
-      </div>
-      <p class="small">No sign-up. No wearables. No tracking of individual workers.</p>
+      <p>HeatGuard turns a site's weather forecast into start times, job order and rest breaks for the next four days. Every plan keeps to published heat limits and to the local midday ban.</p>
+      <div class="actions"><a class="btn main" href="/dashboard/#plan">Plan a shift</a><a class="btn" href="/dashboard/#season">Check last summer at your site</a></div>
     </div>
-
-    <figure class="day" style="margin:0" aria-labelledby="day-title">
-      <figcaption class="day-head">
-        <label id="day-title" for="city">A July day in</label>
-        <select id="city"></select>
+  </div>
+  <div class="wrap">
+    <figure class="field">
+      <div class="chart" id="field" role="img" aria-label="Heat in Dubai for every hour of summer 2025. It is hottest from about 08:00 to 17:00. The midday ban covers 12:30 to 15:00, from 15 June. The moved shift starts at 04:00."></div>
+      <figcaption class="under">
+        <p class="note">Dubai, every hour from 1 May to 14 September 2025. Published limits leave no time for heavy work in the sun above <span data-figure="limits.no_heavy_work_above_c">30.5</span>&nbsp;°C WBGT. That was <span data-figure="dubai.no_heavy_work_h_per_day">9.5</span> hours of an average day. The midday ban covers <span data-figure="dubai.ban_h_per_day">2.5</span>.</p>
+        <div class="scale" aria-hidden="true"><i id="scale"></i><div><span>18&nbsp;°C</span><span class="long">Wet-bulb globe temperature (WBGT)</span><span class="short">WBGT</span><span>37&nbsp;°C</span></div></div>
       </figcaption>
-      <div aria-hidden="true">
-        <div class="plot">
-          <div class="strip" id="strip"></div>
-          <div class="ban" id="ban"><em>Midday ban</em></div>
-        </div>
-        <div class="ticks" id="ticks"></div>
-        <div class="key">No rest needed <i id="key"></i> All rest</div>
-      </div>
-      <dl style="margin:0" aria-live="polite">
-        <div class="shift">
-          <div class="row"><dt>Ordinary shift <span id="usual-times"></span></dt><dd id="usual-h"></dd></div>
-          <div class="bar" id="usual-bar" aria-hidden="true"></div>
-        </div>
-        <div class="shift">
-          <div class="row"><dt>Shift moved <span id="moved-times"></span></dt><dd id="moved-h"></dd></div>
-          <div class="bar moved" id="moved-bar" aria-hidden="true"></div>
-        </div>
-      </dl>
-      <p class="small">Hours of work that fit inside published heat limits, per person, out of 8 scheduled. Colour shows the rest that heavy work in the sun needs in each hour. July <span id="year"></span>, recorded weather.</p>
-      <noscript><p class="small">This picture needs JavaScript. The table below has the same figures for the whole summer.</p></noscript>
     </figure>
   </div>
 </section>
 
-<section class="band" id="problem">
+<section id="hours">
   <div class="wrap">
-    <div class="two">
-      <div>
-        <h2>The ban covers midday. The heat starts much earlier.</h2>
-        <p>Take an ordinary Dubai summer shift: 06:00 to 11:00 and 15:00 to 18:00, clear of the midday ban. In summer 2025 that put each person past published heat limits for <strong><span data-figure="dubai.hours_past_limits">720</span> of <span data-figure="dubai.scheduled_h">1,096</span> scheduled hours</strong>. None of those were banned hours. <span data-figure="dubai.hours_past_limits_before_ban_season">173</span> of them came before 15 June, when the ban starts.</p>
-        <p class="soft">A site can stop and lose the hours, or work on and put people at risk. Moving the shift is the third option. With that summer's weather, it fits about half to two thirds more work inside the limits. A plan has to start from a forecast, and then it fits about a third more.</p>
-        <p class="soft">New arrivals are at the highest risk. In the United States, 50–70% of outdoor heat deaths happen in the first few days of working in the heat, <a href="https://www.osha.gov/heat">according to OSHA</a>.</p>
-      </div>
-      <div>
-        <h3>One person's summer in Dubai, 2025</h3>
-        <dl class="ladder" id="ladder">
-          <div><div class="row"><dt>Hours scheduled</dt><dd><span data-figure="dubai.scheduled_h">1,096</span> h</dd></div><div class="bar" data-bar="scheduled_h"></div></div>
-          <div><div class="row"><dt>Fit inside the limits at today's times</dt><dd><span data-figure="dubai.fits_today_h">376</span> h</dd></div><div class="bar" data-bar="fits_today_h"></div></div>
-          <div><div class="row"><dt>Same times, hard jobs first</dt><dd><span data-figure="dubai.fits_reordered_h">418</span> h</dd></div><div class="bar" data-bar="fits_reordered_h"></div></div>
-          <div><div class="row"><dt>Shift moved to the cooler hours</dt><dd><span data-figure="dubai.fits_moved_h">629</span> h</dd></div><div class="bar moved" data-bar="fits_moved_h"></div></div>
-        </dl>
-      </div>
+    <div class="head">
+      <h2>In Dubai, <span data-figure="dubai.fits_today_h_per_day">2.7</span> of a shift's eight hours stay inside heat limits. Moved to cooler hours, <span data-figure="dubai.fits_moved_h_per_day">4.6</span> do.</h2>
+      <p class="soft">We replayed a recorded summer in seven Gulf cities against an ordinary eight-hour shift in the sun: three hours of heavy work, three of moderate work and two of light work.</p>
     </div>
-
-    <h3 style="margin-top:56px">Hours a day inside the limits, out of 8 scheduled</h3>
-    <div class="table">
-      <table>
-        <thead><tr><th>City, summer</th><th class="shift-col">Ordinary shift</th><th class="n">At today's times</th><th class="n">Shift moved</th></tr></thead>
-        <tbody id="city-rows"><tr><td>Dubai, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.7 h</td><td class="n">4.6 h</td></tr><tr><td>Abu Dhabi, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.5 h</td><td class="n">4.0 h</td></tr><tr><td>Riyadh, 2024</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">5.9 h</td><td class="n">6.8 h</td></tr><tr><td>Doha, 2024</td><td class="shift-col">05:00–10:00, 15:30–18:30</td><td class="n">3.0 h</td><td class="n">3.8 h</td></tr><tr><td>Kuwait City, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">4.8 h</td><td class="n">5.5 h</td></tr><tr><td>Muscat, 2024</td><td class="shift-col">06:00–11:00, 15:30–18:30</td><td class="n">2.8 h</td><td class="n">4.2 h</td></tr><tr><td>Manama, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">2.2 h</td><td class="n">3.1 h</td></tr></tbody>
-      </table>
-    </div>
-    <p class="small" style="margin-top:16px">For 3 hours of heavy, 3 of moderate and 2 of light work in the sun, by people used to the heat. The moved shift may start at 04:00 and end at 20:00. These are calculations on recorded weather, not results from a crew. With readings from <span data-figure="stations.count">14</span> weather stations instead, moving the shift added <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day. A plan made from a forecast gains less: on <span data-figure="forecasts.count">30</span> past forecasts, a site with a heat meter kept <span data-figure="forecasts.gain_kept_pct">83</span>% of the gain. <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">How we work them out</a>.</p>
+    <table class="cities">
+      <thead><tr><th scope="col">City</th><th scope="col">Heat by the hour, midday ban outlined<div class="axis" aria-hidden="true"></div></th><th scope="col">Usual shift</th><th scope="col">Hours inside limits</th><th scope="col">Moved shift, July</th><th scope="col">Hours inside limits</th></tr></thead>
+      <tbody id="city-rows">
+        <tr><th scope="row">Dubai <small>2025</small></th><td class="heat" data-city="dubai"></td><td class="usual"><small>Usual shift</small>06:00–11:00<br>15:00–18:00</td><td class="fit">2.7 h <small>inside limits</small></td><td class="moved"><small>Moved shift, July</small>04:00–09:00</td><td class="fit">4.6 h <small>inside limits</small></td></tr>
+        <tr><th scope="row">Abu Dhabi <small>2025</small></th><td class="heat" data-city="abu_dhabi"></td><td class="usual"><small>Usual shift</small>06:00–11:00<br>15:00–18:00</td><td class="fit">2.5 h <small>inside limits</small></td><td class="moved"><small>Moved shift, July</small>04:00–08:30</td><td class="fit">4.0 h <small>inside limits</small></td></tr>
+        <tr><th scope="row">Riyadh <small>2024</small></th><td class="heat" data-city="riyadh"></td><td class="usual"><small>Usual shift</small>06:00–11:00<br>15:00–18:00</td><td class="fit">5.9 h <small>inside limits</small></td><td class="moved"><small>Moved shift, July</small>04:00–09:00<br>15:00–18:00</td><td class="fit">6.8 h <small>inside limits</small></td></tr>
+        <tr><th scope="row">Doha <small>2024</small></th><td class="heat" data-city="doha"></td><td class="usual"><small>Usual shift</small>05:00–10:00<br>15:30–18:30</td><td class="fit">3.0 h <small>inside limits</small></td><td class="moved"><small>Moved shift, July</small>04:00–08:30<br>16:00–18:00</td><td class="fit">3.8 h <small>inside limits</small></td></tr>
+        <tr><th scope="row">Kuwait City <small>2024</small></th><td class="heat" data-city="kuwait_city"></td><td class="usual"><small>Usual shift</small>06:00–11:00<br>16:00–19:00</td><td class="fit">4.8 h <small>inside limits</small></td><td class="moved"><small>Moved shift, July</small>04:00–09:00<br>16:00–18:00</td><td class="fit">5.5 h <small>inside limits</small></td></tr>
+        <tr><th scope="row">Muscat <small>2024</small></th><td class="heat" data-city="muscat"></td><td class="usual"><small>Usual shift</small>06:00–11:00<br>15:30–18:30</td><td class="fit">2.8 h <small>inside limits</small></td><td class="moved"><small>Moved shift, July</small>04:00–08:00<br>16:00–18:00</td><td class="fit">4.2 h <small>inside limits</small></td></tr>
+        <tr><th scope="row">Manama <small>2024</small></th><td class="heat" data-city="manama"></td><td class="usual"><small>Usual shift</small>06:00–11:00<br>16:00–19:00</td><td class="fit">2.2 h <small>inside limits</small></td><td class="moved"><small>Moved shift, July</small>04:00–08:30<br>16:00–18:00</td><td class="fit">3.1 h <small>inside limits</small></td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:18px;max-width:62em">Hours of work inside published limits, per person per day, averaged over the summer, for people used to the heat. The moved shift may start at 04:00 and end at 20:00, and never uses banned hours. These are calculations on recorded weather, not measurements from a crew. A plan made from a forecast keeps <span data-figure="forecasts.gain_kept_pct">83</span>% of the gain if the site reads a heat meter. <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">How we work these out</a></p>
   </div>
 </section>
 
 <section id="product">
   <div class="wrap">
-    <h2>What you get</h2>
-    <div class="feature">
-      <div>
-        <h3>A plan for tomorrow's shift</h3>
-        <p class="soft">Enter the site, the usual hours and the jobs. You get the hours to work, which job goes where, and how many minutes to rest in each hour.</p>
-        <p class="soft">If your site can't start before six or can't split the shift, say so. The plan works inside your limits and shows what each one costs you.</p>
-        <p class="soft">The forecast picks the hours, and it can be 2 °C out. So on the day, read a heat meter where the crew works. The plan gives the highest reading each part can take, and what to do above it.</p>
-        <p><a href="/dashboard/#plan">Plan a shift</a></p>
+    <div class="head top">
+      <h2>The shift plan</h2>
+      <div class="soft">
+        <p>Enter the place, the usual shift and the day's work. For each of the next four days the plan sets when to start and finish, which task goes in which hours, and how many minutes of each hour to work.</p>
+        <p>Each stretch carries the highest heat-meter reading it is good for, and what to do above it. You decide how early the crew can start and how late it can finish. The plan shows what each choice costs in hours.</p>
       </div>
-      <div class="shot wide"><img src="img/plan.png" width="1764" height="1288" alt="A shift plan for a Dubai crew, with working hours, job order and minutes of rest for each hour" /></div>
     </div>
-    <div class="feature">
+    <picture>
+      <source media="(max-width: 600px)" srcset="img/planner-phone.webp" width="780" height="1500" />
+      <img class="shot" src="img/planner.webp" width="2160" height="1500" loading="lazy" alt="The shift plan for four days in August 2025 in Dubai. Each day is a row on a 24-hour clock, coloured by its heat, with the planned shift drawn on the cool early hours and the midday ban marked. Below it, one day in detail." />
+    </picture>
+    <div class="papers">
       <div>
-        <h3>A card the crew can read</h3>
-        <p class="soft">The plan on one page, to print for the site board or send to a phone. It says when to work, when to rest, how much to drink, and what to do if someone falls ill.</p>
-        <p class="soft">English is ready. Arabic, Hindi, Urdu, Bengali and Nepali are drafts that we are still having checked.</p>
+        <div class="sheets"><img src="img/notice-en.webp" width="640" height="906" loading="lazy" alt="A crew notice in English: work 04:00 to 08:00, no outdoor work 12:30 to 15:00, the rest breaks for each task, water, signs of heat illness and an emergency number." /><img src="img/notice-hi.webp" width="640" height="906" loading="lazy" alt="The same notice in Hindi." /></div>
+        <h2>The crew notice</h2>
+        <p class="soft">One page for the site board or a phone: working hours, rest breaks, water, the signs of heat illness and who to call. It comes in English, Arabic, Hindi, Urdu, Bengali and Nepali. The translations are drafts until a fluent speaker has checked them.</p>
       </div>
-      <div class="shot"><img src="img/card.png" width="1240" height="1110" loading="lazy" alt="The crew card: work and rest times for the day, water, and what to do in an emergency" /></div>
-    </div>
-    <div class="feature">
       <div>
-        <h3>A report on last summer at your site</h3>
-        <p class="soft">See how much of your usual shift was past heat limits in each month, and how much more would have fitted with the shift moved. Print it for a programme review or a client meeting.</p>
-        <p><a href="/dashboard/#season">Check your site</a></p>
+        <div class="sheets"><img src="img/report-1.webp" width="640" height="906" loading="lazy" alt="Page one of a season report for Dubai: every hour of summer 2025 coloured by its heat, the hours inside limits, and the shift that fits each month." /><img src="img/report-2.webp" width="640" height="906" loading="lazy" alt="Page two of the report: when heavy work fits, hours by task, what the hours are worth, the hottest days and questions for the site." /></div>
+        <h2>The season report</h2>
+        <p class="soft">Last summer at your site, hour by hour, against your own shift: how often it went past limits, how much of that came before the midday ban, and how many hours a moved shift would have kept. It prints as a short report for a programme or safety review.</p>
       </div>
-      <div class="shot wide"><img src="img/season.png" width="1764" height="1504" loading="lazy" alt="The summer report: hours inside heat limits at today's times and with the shift moved, month by month" /></div>
     </div>
   </div>
 </section>
 
-<section class="band" id="how">
-  <div class="wrap">
-    <h2>How it works</h2>
-    <ol class="steps">
-      <li><h3>Weather</h3><p>Hourly temperature, humidity, wind and sun at your site, forecast or recorded. Readings from a heat meter on site can correct it.</p></li>
-      <li><h3>Heat stress</h3><p>Converted to wet-bulb globe temperature, the measure that ISO, ACGIH and Qatar's heat law use.</p></li>
-      <li><h3>Limits</h3><p>Published work and rest times for each hour, by how hard the job is. New arrivals build up over five days. A body-temperature model checks the whole shift.</p></li>
-      <li><h3>Law</h3><p>Each country's midday ban is fixed. The plan never uses banned hours, whatever the forecast says.</p></li>
-    </ol>
-    <p class="soft" style="margin-top:36px">Then it tries the possible start times, breaks and job orders, and keeps the one that fits the most work. The method is published and <a href="https://github.com/fcistud/heatguard">the code is open</a>.</p>
-  </div>
-</section>
-
-<section id="limits">
-  <div class="wrap two">
+<section id="rules">
+  <div class="wrap split">
     <div>
-      <h2>What it won't do</h2>
-      <p><strong>It won't make a Gulf summer day eight hours long.</strong> <span class="soft">On the humid coast only three to five of eight hours fit inside the limits, even with the best plan. A site that works through the heat today will lose hours by following it.</span></p>
-      <p><strong>It hasn't been proved on a site.</strong> <span class="soft">This is a prototype. Our heat estimate comes from weather models. It was within 2 °C <span data-figure="stations.within_2c_pct">88</span>% of the time against <span data-figure="stations.count">14</span> weather stations, and <span data-figure="meters.within_2c_pct">79</span>% against <span data-figure="meters.meters">31</span> government heat meters in Singapore. It was too cool when it was hottest, so don't run a plan without a meter. Nobody has compared it with one on a building site.</span></p>
-      <p><strong>It doesn't show that anyone rested.</strong> <span class="soft">It gives advice and keeps a record of that advice. It is not certified safety equipment, and it is not legal advice.</span></p>
+      <h2>Midday work bans</h2>
+      <p class="soft">As they stood for summer 2026. No plan uses a banned hour, whatever the forecast. In other countries, plans keep to the heat limits alone.</p>
+    </div>
+    <table class="rules">
+      <thead><tr><th scope="col">Country</th><th scope="col">No outdoor work</th><th scope="col">Season</th><th scope="col">Also</th></tr></thead>
+      <tbody id="rule-rows">
+        <tr><th scope="row">Saudi Arabia</th><td>12:00–15:00</td><td>15 June to 15 September</td><td></td></tr>
+        <tr><th scope="row">United Arab Emirates</th><td>12:30–15:00</td><td>15 June to 15 September</td><td>Fine: AED 5,000 per worker, up to AED 50,000</td></tr>
+        <tr><th scope="row">Kuwait</th><td>11:00–16:00</td><td>1 June to 31 August</td><td></td></tr>
+        <tr><th scope="row">Oman</th><td>12:30–15:30</td><td>1 June to 31 August</td><td></td></tr>
+        <tr><th scope="row">Bahrain</th><td>12:00–16:00</td><td>15 June to 31 August</td><td></td></tr>
+        <tr><th scope="row">Qatar</th><td>10:00–15:30</td><td>1 June to 15 September</td><td>Work also stops above 32.1&nbsp;°C WBGT, at any hour</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="evidence">
+  <div class="wrap split">
+    <div>
+      <h2>Method and evidence</h2>
+      <p class="soft">The method is published and the <a href="https://github.com/fcistud/heatguard">code is open</a>.</p>
     </div>
     <div>
-      <h2>Questions</h2>
-      <dl class="faq">
-        <dt>Does it replace the midday ban?</dt>
-        <dd>No. The ban is the law, and every plan keeps to it. HeatGuard deals with the hours around it.</dd>
-        <dt>Why not just buy a heat meter?</dt>
-        <dd>Do buy one. A basic one costs under £200, and the plan needs it. But a meter says when to stop, not when to start. On <span data-figure="forecasts.count">30</span> past forecasts for the Gulf, a meter at today's times fitted <span data-figure="forecasts.usual_h">3.7</span> hours a day inside the limits. Our plan and a meter fitted <span data-figure="forecasts.inside_h">4.8</span>.</dd>
-        <dt>What if we can't start at four in the morning?</dt>
-        <dd>Set your own earliest start and latest finish. Any shift that reaches cooler hours helps.</dd>
-        <dt>What happens to people's pay?</dt>
-        <dd>HeatGuard plans hours, not wages. A shorter day outdoors can mean less pay for people on hourly rates or overtime. Settle that with the crew before you change the shift.</dd>
-        <dt>What do you need from us?</dt>
-        <dd>A location, the usual hours, the jobs and a heat meter on site. No names and no health data.</dd>
-      </dl>
+      <table class="method">
+        <thead><tr><th scope="col" colspan="2">Where the limits come from</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Work and rest each hour</th><td>ACGIH threshold limit values for heat stress, by workload, on the WBGT index of ISO&nbsp;7243</td></tr>
+          <tr><th scope="row">Strain over the shift</th><td>ISO&nbsp;7933 predicted heat strain, which adds rest until core temperature stays below 38&nbsp;°C</td></tr>
+          <tr><th scope="row">New arrivals</th><td>The NIOSH schedule: 20% of the usual time in the heat on the first day, and 20% more each day</td></tr>
+        </tbody>
+      </table>
+      <table class="method" style="margin-top:44px">
+        <thead><tr><th scope="col" colspan="2">How the forecast compares with measurements</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span data-figure="stations.count">14</span> weather stations in the seven cities</th><td>Our heat estimate was within 2&nbsp;°C for <span data-figure="stations.within_2c_pct">88</span>% of working hours</td></tr>
+          <tr><th scope="row"><span data-figure="meters.meters">31</span> government heat meters in Singapore</th><td>Within 2&nbsp;°C for <span data-figure="meters.within_2c_pct">79</span>% of hours, and <span data-figure="hottest.too_cool_c">1.1</span>&nbsp;°C too low when a meter read 32&nbsp;°C or more</td></tr>
+          <tr><th scope="row"><span data-figure="forecasts.count">30</span> past forecasts for <span data-figure="forecasts.instruments">13</span> Gulf stations</th><td>A site with a heat meter fitted <span data-figure="forecasts.inside_h">4.8</span> hours a day inside limits with the plan, and <span data-figure="forecasts.usual_h">3.7</span> at its usual times</td></tr>
+        </tbody>
+      </table>
+      <p class="soft" style="margin-top:28px;max-width:44em">Because the estimate runs low in the hottest hours, a plan needs a WBGT meter on site, read at the start of each stretch and every hour after. A basic one costs under £200.</p>
+      <p class="soft" style="max-width:44em">HeatGuard gives advice. It is not certified safety equipment or legal advice, and it has not yet been used on a working site.</p>
     </div>
   </div>
 </section>
 
-<section class="band">
-  <div class="wrap">
-    <h2>Start with last summer</h2>
-    <p class="soft">We want to test this with the people who run outdoor sites in the heat, and with the crews who work on them. Check your site. If the report looks wrong, <a id="tell" href="https://github.com/fcistud/heatguard/issues/new">tell us where</a>.</p>
-    <div class="actions">
-      <a class="btn main" href="/dashboard/#season">Check last summer at your site</a>
-      <a class="btn" data-contact href="#">Talk to us</a>
+<section class="trial">
+  <div class="wrap split">
+    <h2>Trial sites for summer 2027</h2>
+    <div>
+      <p class="soft">We are looking for contractors with outdoor crews to try HeatGuard on one site. A trial needs a supervisor who sets the shift, a WBGT meter, and a daily record of hours worked and breaks taken. It needs no wearables, and no names or health records.</p>
+      <p class="soft">Agree with the crew how pay will work before any hours change. A shorter day outdoors can cost people on hourly rates.</p>
+      <div class="actions"><a class="btn main" data-contact href="#">Contact us</a><a class="btn" href="/dashboard/#season">Check last summer at your site</a></div>
     </div>
   </div>
 </section>
@@ -332,72 +333,108 @@
 
 <footer>
   <div class="wrap">
-    <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">What we claim, and what we don't</a>
-    <a href="https://github.com/fcistud/heatguard">Source code</a>
-    <a data-contact href="#">Contact</a>
-    <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). Heat-meter readings from Singapore's <a href="https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view">National Environment Agency</a> (<a href="https://data.gov.sg/open-data-licence">Open Data Licence</a>). HeatGuard is a prototype, not certified safety equipment.</p>
+    <div class="links"><a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">What we claim, and what it rests on</a><a href="https://github.com/fcistud/heatguard">Source code</a><a id="tell" href="https://github.com/fcistud/heatguard/issues/new">Report an error</a><a data-contact href="#">Contact</a></div>
+    <p class="note">Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). Heat-meter readings from Singapore's <a href="https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view">National Environment Agency</a> (<a href="https://data.gov.sg/open-data-licence">Open Data Licence</a>).</p>
   </div>
 </footer>
-
-<script type="application/json" id="cities">{"dubai":{"city":"Dubai","summer":2025,"from":"2025-05-01","to":"2025-09-14","days":137,"days_past_limits":137,"usual_shift":"06:00–11:00, 15:00–18:00","usual_blocks":[[360,660],[900,1080]],"scheduled_h":1096,"fits_today_h":376,"fits_reordered_h":418,"fits_moved_h":629,"hours_past_limits":720,"hours_past_limits_before_ban_season":173,"stopped_by_law_h":0,"stopped_by_law_moved_h":0,"stopped_by_law_with_nights_h":0,"fits_today_h_per_day":2.7,"fits_moved_h_per_day":4.6,"july":{"heavy_work_min_by_hour":[22,24,26,31,34,36,32,17,3,0,0,0,0,0,0,0,2,4,7,9,12,14,18,21],"moved_shift":[[240,540]],"ban":[750,900],"fits_today_h":1.9,"fits_moved_h":3.6}},"abu_dhabi":{"city":"Abu Dhabi","summer":2025,"from":"2025-05-01","to":"2025-09-14","days":137,"days_past_limits":135,"usual_shift":"06:00–11:00, 15:00–18:00","usual_blocks":[[360,660],[900,1080]],"scheduled_h":1096,"fits_today_h":343,"fits_reordered_h":381,"fits_moved_h":544,"hours_past_limits":753,"hours_past_limits_before_ban_season":176,"stopped_by_law_h":0,"stopped_by_law_moved_h":0,"stopped_by_law_with_nights_h":0,"fits_today_h_per_day":2.5,"fits_moved_h_per_day":4.0,"july":{"heavy_work_min_by_hour":[19,21,22,23,22,22,17,7,2,1,1,0,0,0,0,1,3,5,8,10,11,13,15,17],"moved_shift":[[240,510]],"ban":[750,900],"fits_today_h":1.5,"fits_moved_h":2.8}},"riyadh":{"city":"Riyadh","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 15:00–18:00","usual_blocks":[[360,660],[900,1080]],"scheduled_h":848,"fits_today_h":621,"fits_reordered_h":623,"fits_moved_h":725,"hours_past_limits":227,"hours_past_limits_before_ban_season":28,"stopped_by_law_h":0,"stopped_by_law_moved_h":0,"stopped_by_law_with_nights_h":0,"fits_today_h_per_day":5.9,"fits_moved_h_per_day":6.8,"july":{"heavy_work_min_by_hour":[37,41,46,49,51,53,45,34,28,23,21,17,15,15,17,19,21,23,24,25,27,29,31,34],"moved_shift":[[240,540],[900,1080]],"ban":[720,900],"fits_today_h":5.9,"fits_moved_h":6.7}},"doha":{"city":"Doha","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":105,"usual_shift":"05:00–10:00, 15:30–18:30","usual_blocks":[[300,600],[930,1110]],"scheduled_h":848,"fits_today_h":318,"fits_reordered_h":349,"fits_moved_h":403,"hours_past_limits":315,"hours_past_limits_before_ban_season":0,"stopped_by_law_h":214,"stopped_by_law_moved_h":182,"stopped_by_law_with_nights_h":5,"fits_today_h_per_day":3.0,"fits_moved_h_per_day":3.8,"july":{"heavy_work_min_by_hour":[35,37,39,41,42,40,29,13,4,1,1,1,1,2,3,4,7,13,15,17,22,25,28,31],"moved_shift":[[240,510],[960,1080]],"ban":[600,930],"fits_today_h":3.6,"fits_moved_h":4.4}},"kuwait_city":{"city":"Kuwait City","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 16:00–19:00","usual_blocks":[[360,660],[960,1140]],"scheduled_h":848,"fits_today_h":505,"fits_reordered_h":518,"fits_moved_h":586,"hours_past_limits":343,"hours_past_limits_before_ban_season":0,"stopped_by_law_h":0,"stopped_by_law_moved_h":0,"stopped_by_law_with_nights_h":0,"fits_today_h_per_day":4.8,"fits_moved_h_per_day":5.5,"july":{"heavy_work_min_by_hour":[29,30,31,33,35,35,33,28,22,15,9,5,4,3,4,5,8,16,22,24,25,26,26,28],"moved_shift":[[240,540],[960,1080]],"ban":[660,960],"fits_today_h":4.7,"fits_moved_h":5.5}},"muscat":{"city":"Muscat","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 15:30–18:30","usual_blocks":[[360,660],[930,1110]],"scheduled_h":848,"fits_today_h":299,"fits_reordered_h":322,"fits_moved_h":441,"hours_past_limits":549,"hours_past_limits_before_ban_season":0,"stopped_by_law_h":0,"stopped_by_law_moved_h":0,"stopped_by_law_with_nights_h":0,"fits_today_h_per_day":2.8,"fits_moved_h_per_day":4.2,"july":{"heavy_work_min_by_hour":[23,26,27,28,26,26,18,6,2,1,0,0,0,0,1,1,3,9,17,16,16,16,17,20],"moved_shift":[[240,480],[960,1080]],"ban":[750,930],"fits_today_h":1.9,"fits_moved_h":3.2}},"manama":{"city":"Manama","summer":2024,"from":"2024-06-01","to":"2024-09-14","days":106,"days_past_limits":106,"usual_shift":"06:00–11:00, 16:00–19:00","usual_blocks":[[360,660],[960,1140]],"scheduled_h":848,"fits_today_h":235,"fits_reordered_h":265,"fits_moved_h":330,"hours_past_limits":613,"hours_past_limits_before_ban_season":60,"stopped_by_law_h":0,"stopped_by_law_moved_h":0,"stopped_by_law_with_nights_h":0,"fits_today_h_per_day":2.2,"fits_moved_h_per_day":3.1,"july":{"heavy_work_min_by_hour":[22,23,26,28,28,28,16,9,6,3,2,2,1,1,1,1,2,7,11,13,17,20,21,22],"moved_shift":[[240,510],[960,1080]],"ban":[720,960],"fits_today_h":2.4,"fits_moved_h":3.4}}}</script>
+<script type="application/json" id="cities">{"dubai":{"from":"2025-05-01","usual_blocks":[[360,660],[900,1080]],"ban":[750,900],"ban_from":"2025-06-15","ban_to":"2025-09-14","moved_shift":{"2025-05":[[240,540],[900,1080]],"2025-06":[[240,540],[960,1080]],"2025-07":[[240,540]],"2025-08":[[240,540]],"2025-09":[[240,540]]},"heat":"534a4136302d314c6d859093959799988e80726e6b68615a58544f4b4239415b7b909ba0a2a2a09b9388787574726f6a66615b585552586d8392999b9c9d9b958a7b706f6c6b68625b51463f3c3b42576f7d858c92969391897d72706d676159534f4c463d363f5b7b8f949492929190887b706e6b676565696b6a6b69687389989fa5a7a5a29e9991857a77757372706d6c6a67676a707b84888a8b8c8b878276685e5b5a595857555453524d4a576d7d868b8f908d89847a6b5d5a59595856534f4c483e3740566f8495a0a29f9990897f716d6b6764615e5b56515559657e9eb6bab1aca79d958b7d706f6f6c6a69676764605b576179949ca2a7a59a93918b857b77736f6b686765615d595463839da1a5a59c928e8d84786c6b675f5d5e5b554f49443e475f7886949d9c97928e887f7675726d635a544f49423c363e53718d9da2a8aba5a195867a76736f665d58524d4745414a5b6f818f97999a99958f8779726f6e6c6b6a635b53473d506e8592999d9f9d999489807877777473706d6a686865626d83939aa1a6a7a5a1988f837874706e6b6966625e5c5b5a65778892989b999492928a807672706e6b67625e5b59585767809eb0aba9a4a4a6a29b92847f7e7c7b7a76736f696867728ba3adb4b6b5b6b1aaa294827b7a7874706b666363625f687a94a5aeb5b8b5b0aeaaa08f8683817e797575736d6967728ba2a8a7a6acafa79f9f9b8e8984817b70665c554f555b64728dadc0b8b4b0aaaaa5998b86837e766d6665645c52484c5e7997acaca9a7a39f9c9283848584817a7169615750474a5e75889dabada9ababa59d938f8d8d8b88847f77706c6f819ab1bfc5c3bcb1a29e99918b87817e7c797776736f6a64718895979ba2a7a7a6a59e92898684827c736b635a55575964788ea4b3b5b5b3afaca1958e898584837d77726b6564647186a3bbbeb9b6b2afa89f958c8986807973706c66615d5861768c98a1abacabadaaa6a090898683807e7b7976726e6b74899fa9adb1b1afaca7a0968a837e7a75726f6b6965625f68788999a7adadb0aca29a8f827f807f7b777470685d595963788f9eadb6b5b3aba8a597848082817e78736e686461616e8599a6b2b8bab5aeada79d908a8a8784817d7974706f6d768595a0a6aaaaa7a3a29b90837d7c7975716e6b6864605c627183939da4a9aaa5a09a92877f7c78726c68625e5a5856607386949ea2a2a09f9d93887b75757674706d68625d5b5c6a84a3b9c5b7aca7a4a59f968d898788878684827f7d7e8290a1afb2b3b6b7b6b1a89f978c88858483827f7d7c7b7d808b979fa6b5c0b6b2a8a4a1998f8a847e79746f6b6b6f76798395a7b2c1b7a79e999b96918d8c8783807a746f665b5654698494a4a8a8a5a29f9c9b978b8e8c82817d726c67646969708398aeb5ada9a6a4a8a49a94938c8386888079726b6767748caec2bdbdbeb8b6b4aaa1999797938d88837f7a74716e778da5b9bdb5b2b4aea6a2988e8a87827b736c655e56534e5472939aa3a9a9aaaaa79e958d8a878789877d746d665f5b6c8ba8aeb6c2c7c8cdceb7a096919192939292938e88847e88a3b3b4b8bbc1c4c1bcb6ac9e96908b8988878382847c7076879ba8b0b6bcc3bfb6b1a89c96969493928f8d8b8a88868d9caab1b4b9bec7c3b5aba196919090908f8d8b88858789909ba8b1b8bcb9bbb9b0a9a398918f8e8d8b87827d787b828e9eb5d0d7cdc7c2bcb5b0aca29a9593928f8b8783807f80899aacb8bebcb7b6b6b4aa9d938f8c8a88868483807c7f838d9fabaeaeafaeaca8a49d968b8582838583817e79736f6b718297a2a1a1a5aeb1ada49a8f898584817c756d655d585156657787929ba4b2b8b2ab9f919092908e8d8a86827f80828b9bacb8c1c6c6bfb9b3aaa49b949393918e8b888482807a8195aec3cdc7c5c0bbb4aba39a949594908b8787847e7773829bb7cfd7d0cdc8c5bfb7aea19b999592908f8f8b8683818797a3acb1b6b8b8b4b1a69e918d8e8c8a86827c77717272788b97a7b9bcbab7b3b1a49b969698979592908c857b736f7c94b0c6c9c3c0bab4b5b3ac9f98969492928e87807976747f94b1c2c7c9c8bfb6b6b2a89c949393939292908d8785858e9ca8b1b8bdc2c3c0bfb8aea49f9d9c9b9995918d87827c8293a3b0bcc7c8c6c4bcb3a99e9b9b989795939392908e8d96a5b1bbc0c3c2bbb4b2aca49b9696938c8683817e7b79767a8797a5aeb5b7b6b3afa59b8f878483807e7c797672706d748290999ca0a3a5a3a29a8e86848281817f7c78736d6d6c728294a4aaaba89f96938d837c7d7e7c7975706a635b5859627696a39d9ea09f9e9c93888080807e7b76716a625b56525a7595a7aeb2aea7a3a09991878483827f7d7b79756e6f737b8fa6b5bac6c8c4bbb2afaa9d9997948e898785817f80808595a8b9c8cec4c4bdb8b3a89e9d98928f89827a767374777c91a6b6bfcad6ccc8c1b7aea29d9c9a948c837c79797873717d9bb3bcc4c5c4bfb8b0aaa19d9a98969492939491887f7c8b9fb3c5d3cbc3bdbeb19d969b968e8a8a8d8f8f8e7e6a6c8092a5b3b9b9b9b6b4ada3969393918d88827f7e79736e6f8198a8b4b8b7b5afaba49b8f8f8b898c8e8d8a82766e6f7b94a3b0c0c6c5c7c8c7c1b8a9a6a59d948e8e8c837e85898c99a8b3bbbebdbfc0bebab2a8a5a39e9ba0a3a09d98949194a0aeb7c9cac9cccfcbc3b7a59e9d9d9b979ca2a19d968f94a3b4bbbcd3d0c9c4bebfbaafaba39e9c9c9b9998938c898fa0b1b8bbc7cbc7c6c6c2baaca7a4a09c9a9c9d9994908e95abbccdd4d7d7d1c9c5baaa9b98999a99989594928f8d8b91a2b6ced2d0cac5c6c3bbb0a7a6a7a6a0999898948a888b90a1b2c0c5c8cccbc7c1c1bdada79f97918a807b7d83898a8796aebcc2d0d0c9c8c4beb5a9a49d97938d8b9194938e8585929ea7b6c2c6c0bdb5b0aba29d999493989d9e9c978c8384929ea4b0babebfbeb7b6af9d98989a9d9c9a958e8c89868a93a0a4a7b2b7bfc2beb6b1a7a09e9a948c87847e78797a7f97b1bfbdbdc0c3c4c3bbb1a8a6a6a49f9a96918b86827e7e8e96a1b7ccced0d0cdbdb4a39f99918a8287999e9388898e97a9bcbcbebebfb9b5b0aea7a7a19a938e8a86828185888c9badbbc4d8d5cac9c6c2b7acaaa79f96908b919793897f7d8895a9b9c4cacac3bcb6aea7a5a2a09b958f8e8f8783848592a0aab2bcc3c2bdb3afaca2a3a49f96908c8784827f79788999a7b3bfc1bebcbbb3a69c9d9b958d87827f7e7e7a77778193a4b0babdbebbb8b0a79e9d9c958c87878783808183878e96a6b2bebebab6b3aea69894908e949896928d8987868a9aa2a6b3bfbdb6b4b3aca29795928e9296949292918b8588969ca3b1bdbdb7b2afa69b93949088817c7a848e8f857d818a929fabb5b9b5b3b0a69b9293918c86817b79797b7a746f7d8e9facb6b9b6b3b1aa9f9494959088817a74706d6c6b6e7f8e9aa5adafafabaaa7a2999998989694908b8683817e7f8fa1afbbc4c4c0bbb7aea29794959797938b837e7a7977778ba7b5bcbfc5cac6c2baafa49f9c989492928b84898e8e8f9aa6b1b9bdbfbebab5ab9c908b8784807d7b7b7a7a7c7d818fa2b2bac1c7c7bfbdb8a99f9fa1998f8b8a88847f7d7e8294a8b2b9c2c0bcb8b4aea399989593918f8d8986837e79778194a3b5c3c3c0bab2aca095908c8a898a8d8b868281808190a0aebac5c7c1bdb9b4aba2a09f9d9a9695918b878583838ea7bfc8d2d2ccc6bbb0a79d9b9b968c847f7c7a79777578899babb7d0d1bfb2a8a4a09a9898999894918f8c88837c7a8898a6afb4b4b6b7b5b0a79f9fa0a09f9c9894908d8c8a8b98a6adafb4b9bebebbb2a49998969392918f8d8a87898a8c9dafbcbfbfc1c3c1bdb3a79d9b9a98948d87827c777574748191a3b1b1b3b9bab8ae9f93908e877d736b615a54575b5d749db6c1bab5b2aba6a39891938e867e7e83868582807e8191a5b6bcc2d0c9b9b6b6aca3a19a938d8985827d787675788ea4b2bbc8cec6c0b3aca89e99959088817b77777778767283a1adbbc1beb9b7b7b1aaa09d9b958f8b898e9699938885909da7b6cdc4c0bfbcbab4a6a19d9a9894939698999181757f98a4abb9c2bfbab6afa49a968e87828892959591887e7c8494a4afb1b7c0bfbbb4a9a09f9e9d9c999793908e8c8a8fa0b4c6d2d6d0c5bdb9b4a99c9a9a9b9b9b9894908b88858899adb1b1b8b4b3b3b1aa9f969493918d8884807d7a79777d91a5b2b8bfc1b9aea99f95908d8a87827e7c7a7977777573869cacbcc8c1beb6afa89d969694928e88837f7c7d7a7374828f9ba3acaca7a3a5aba59d9e9e9d9d9a938e88817f7f8292a5b5b7b6b8bbbdbdb5a89d9b989797969595938d8683899eb5c6d4d7d2c9bfbdb8aea3a0a09f9c9b999592909294959da9b9c0c5c9c7c5c0bfb6a8a4a0958a827b75706d6d6d6e7d8fa1b0bab8b2adaaa49b908c86817e7f807c78757273768698a3acb7b9b5b2ada49b9696938e8a87858281817f7d808b9ba7adb2b9bdb5aea8a098948d8784827f7c7a7979797d8b9aa6b0bbc6c6bbb6a79388837d7b7977757473737270738191a0adbbc1bbb5afa59b928d847c7671"},"abu_dhabi":{"from":"2025-05-01","usual_blocks":[[360,660],[900,1080]],"ban":[750,900],"ban_from":"2025-06-15","ban_to":"2025-09-14","moved_shift":{"2025-05":[[240,540],[900,1080]],"2025-06":[[240,510],[960,1080]],"2025-07":[[240,510]],"2025-08":[[240,540]],"2025-09":[[240,540]]},"heat":"5d58524e4e4c576d8698a1a09d9998999181716e6c6767696866635f5b5867829ea9a6a29f9b979590877b76706d69666566676566687489979a9c9c9c9a9490887f776e68676562605e5e5d5b585d6975818d979a9896958d817674716d6966625d5b58585d6a7b888e979c9a9994928c7f736e6b69696b6b6c6d6c6b6c7689959ba1a3a29f9b948d8678736f6c6a6866656462646467727a7e7c79787676756c5f5555555454535252525453535b69747b81848585817c71615454565655535353545453545d6c7982888d8f918f887e726662605e5c5a5857555355576275858f959795918d8681796c66656564625f5d5c5b5d607491a8b2acada7a09b93877e736d6a6965605d5d5e6065687589969b9fa4a29a958f82796e6967655f5d5c5c5b575754566577879097a2a8a0998d817776736f6a676159534f4d494759748b9aa0a0a2a6a29c94817b7977716c68615d59524b4f647d94a1a69f9a96908b827574726e6969686764605b5862778b979a9a989c958e8a817775747372727272717172747a848a91989d9d9b958e867e726d6b686663615f5e5e5d5e67747e888d91949697978e837873716f6e6d6d6d6b6b6d707d8e9ca5a4a09e9b98948c8277747575747271706f6d70728193a4b2bab9aea6a4a096897d79787674706d6c6a686a6d7f94b1c7d2d2c0b3a8a5a0968884817b7b7c7a76736e6d6e8098acbdbfb9b8b3a6978f897c7c7f7e7c7875727474767b8b9daebdcdcec9cabeaba39c8d867e7c7d7a736d6a6d717480898f99a2a8a9a7a29e9f9a8f8b8683817b76726d6866667b88909ca7adb0ada8a6a1998e8b8b8886838283828182838c9ca7aab0b1aeaba8a7a49e918883807e7b78757373726e76858f949b9d9ea19f9a91857b7c7b7a7b7b79767474777883949ea0a4a8a8a7a5a0978d84818181807e7c79747174778599acb2b2b1a9a29f9c988f85817f7c767473727373717283929ea9afb3aea9abaaa59f90888685848281818180807e8a98a0a4a7a8a9a9a6a0988e837c777674716e6a6765615e687887959ea6acafafaca09388858585858583807d797a7b8b9daaada9a7a9aba7a19a8f84807f807e7d7b797777797a84919da6abacacaba8a19d94847f7d7a77757373737575727b858e9597999a9c9b978f83756e6b6a69686764626364646e7c878f95999a98948e877d6f6b6b6b6967645f5c5f6669727c858d91949595938f887e736f6f6e6d6b696867666260778ca4b5beb2a8a095928e877c7979787675716d6a6869687382a6bfcac2b5a9a19a948d8179777876747473727175788799a9b6becdcbc1bcb1a8a0928c8984817e7c7c80848686919faaaeaeb7b8b1afa9a0968a85807d7a766f686462615c67819198b2c6b9b1a9a299918c8d857b79787472727174758498b2b4aaaaa6a2a3a6a0998f8b878282807e7e7e7c7d7b889fb0b8bbb7b1acaaa59f978f8d8a858484817c78757472829eb7c6c1b3aba09da09f988b86847f7c77727173757672798da0a7a6a09c9ca0a2a0978a898986827e80837f7d7c7a8396a6afb6bababab8b3b1ab9d96959494949090908a878893a5b5c0cacfcac1bab5afa79f9c9895928b878987807e7f8b99a2a9afb3b3b3afaaa59c929194959492908e8c89847f8e9ca7b1bbc2c1bcb4ada69e948e8b89878582807f7d7c7a84929da5aaafb0afaea9a1968b888887858382807e7d7c7c8694a0aaadadaaa7a8a7a0968986898a8a898988868282838d99a3aaaeb0b0aeaaa8a1968c898a8a89888786858485868e98a3a6aaaba7a6a4a29c958f8b89898783807f7e7d7d7c818f9b9ea2a9adadaaa7a1978c8784827e7c7a777475777a869aa6a9acaeaeaeaca7a39d928b88868483827f7e7d7f818b9aa5acafb3b4b3b2b1a9a0979292929291908f8d8b8d909aadbdc3c3c5c3c1beb7ada199959392918f8d8b8a88898c96abc5cfc8c8c3b9b0acaca79b9595928e8d8d8b8988888997a7b3bab9b5b3a9a096998e888c8c8c8b898784817e80838a949ca0a4a9adb0aea6a39c938e8a8684817f80807e7c7b8a9ca9abafb4b3b0afadaaa397959694918f8d8d8c898b8e98a6b0b6b6b5b4b3b0aba8a397918f8d8b898783818183868d9aa3a9aeb1b1b1afa9a39b928e8d8d8b89888686858688919da5adb3b6b8b8b5b2ada69e9a96928c898786848385858c97a0a9afb3b3b0aba3998f86848382807d7a797b7d80838b959ba2a6a6a4a09e999088807d7c7c7a7875747374747477828793989ba0a4a5a29a8e84818081817f7b77747172737b8c98989a9d9d9d99948c7f727174777877767575767673798ea6adaba7a7a7a4a0978a7f7e7d7b7875726f6c6d71737b8d9d9fa1a4a6a4a29f988e8180807d7975787b797575768196adbbb6b3aea9a9a7a19a928e8d8d8d8b89868381848998acb9c1c5c7c6bfb7b4afa49b9796959492908f8e8c8e8f8f949fa6aab2bbc7c6beb5aba29b999793918f8e8e8e929498a5afb7bec1c5c9c6bcb4aea5a09b94918f8e8f9090929294a0acb5c8d5cabfbfbfb8aca3a19f9893908c898889847c808f9fb8c6c3c0bbb6b3afa79e9d9c968e8b8784827e7977869eb0b3b9b9bbb6aeadaaa59d9a9994918c857e7c7b73686981929ca9b9c0bcb9b9b7afa7a39f9992949a9b9896949199abbfccd0cecac8c4c1beb7aea9a7a5a3a2a19f9d9b98969cabb7c2c4c3c0bfbcb8b1a79e9c9fa0a09e9c9b9c9c9d9da3b1c1ccd8dbd8d2c8c6c0b7aea9a8a6a2a1a19fa19f9fa0a2acbec9cfd8dbd6cfcbc4baaea9a8a6a4a3a19e9a9a9d9ea5b3bec3c0c1c5c6c3beb8b0a6a2a1a1a1a09e9b9a999a989faeb9c1c3c4c2c0bebcb5aca09b9c9d9c9c9c9b98999da0a5b1c1ced2d5dadbd6cfc5bdb3adafaeaaababababadaba5a3a5adbdc1bfc3d0d3c7bfb3acabaaa8a7a6a3a3a4a5a39e9fa9b4b8bcc4cdd0c7c3bfb8aeaba9a6a4a09e9ea0a2a29fa1abb9c4c4c5cad0cbbfc4b7aaa8a5a29c9794918e8e8f959facb8bcbab9bdbfc4c8c5b9ada7a3a09d9b9b9b9895949295a6b9c0bbbbbdbbbabab8b3aba8a6a4a19d9b989895949495a0b0bfcad1d1cdc9c6c9b8aca6a8aba9a6a7aaa8a5a3a4b0c5d5e8e8e4e3ddd6d1cabfb6b5b2aaa19892908e8c979a96a7aba6b2bfc9d3d2d0c4afa2a4a7a9a7a3a0a5a8a4a2a0a4b4c3cacad4d5d2d0cbc5b9aba8a9a6a5a4a2a2a2a1a09fa2b1b7aca9b3bdc9ccc8beb4aaa6a5a39e9b989697908583808b97a4adb5bbc3cbc6bdb4a9a7a4a09b97928d8a88847d788593a1abb3bbc2cac5b5aca6a7a6a19f9d968e8a8684827c8290a2b0bac8cabfbbb6aea7a7a6a49d97918e8e8f8d888a8f929fabb7c2bfb3aba7a29ea2a29e97918b888889857e7d8994a1adb7c3c5bab2aaa1999e9c9b9c98908782807e7b7c87919ba5aeb9c3beb2a8a0979ca09a928d858080807d79757f8d9da8afb6c0c3bbb2a69ea0a19c95918b888785817e7a848f9aa5b2b9b6b0aaa39a95999c9a96938f8e8d8d8d8f939ca5abadb1b2b0b1b5b1a89f9d9b9a9897948f8c89898c94a2b3c0c1bfbebcb9b7b5aea19d9b9a9996979a9c9c9e9f999ca7b3babfc2c6c6c3c5bca9a49f979291908e8d8c8a8784909daab3bcc1bfc1c3bdada1a29f9b9a999895918786867e8d9ca8b3bcc5c6bfbbb4a9a1a4a6a29f9e9c9b9893918e8d979ba3abb7c1c5c1bdb9b0a7a5a5a3a2a09a9592908f8e919da0a4adb7bebebbbbb2a49a9a9a999795939192928e8b909fadc1d8e2d9cfc7c0bcb2aaa7a29c9793908f8b848281808f9aa5b0bbc3cac9bbab9d97979897979896928e8b88878c9398a2aaaeafaeaeafaba69e9d9c9b99979695928f8e8e919ca7aeb1b4b7babbbab2a69b989594929291919090929194a1aeb6b7b7b6b9bab6ada39b9a9895918e8c89837f7b777b8b919a99a79e9ba3a9a8a198948f8a837c736e6c65666a69798b9fadaeaeabaaa99f948a8d89827b766f68666969687695aec3d5d0cbc4bbb6b2aea6a4a1a1a3a09d9894928d8687919eb1babbbbbab7b4aa9f9b9c9b9a99948e88898e979ea1adb9c5dad8cdc8c4c0b8b0a5a3a3a19e9c9c9c9c9d9d9b9da7b8c0c6c3cacbc4c1bbb1a6a5a4a4a3a09e9d9c9c9c9b9aa3b0bdc7d8d7c8beb8b5b0a7a6a8a7a5a3a1a09f9b9b9ca0aab7c0c9c8c8c6bdbbb8b0a5a2a1a09e9c9b9b9a9b9c9ba2b1b9bbbabec0bfbcbab3a89f9f9f9e9c98969593928c838594a7b2babbbcbbafa59e989293918a84817f7f817c7570708191a4bdc6bdb4b0b2b3b1acaaa8a0948e8a8789919695939599a6afb7babdc3bcb3a8a6aaa49d958c8682807e7c7b7d8b949ea9b4b7b4afada8a3a3a4a09fa0a1a09d9995939299abb8bdbab5b3b9bcb8afaaa09e9d9b9b9c9d9c9996969598a9b4babfc1bcbbbdbbb4aba2a2a2a2a19f9e9d9b9899989ba9b9cde2e0d7ccc3bab4aea5a5a5a39f9a9796948e8a8a88848592a1abb2b5b0afada59c9c9b9a968f88848484827d788092a1abb4bbc1bfb7aba0979a9c9a9693908d8b8d8e8c827c879ba7b1b9bab7b6afa59e9b9a99989491919394908c93a5afb6bbbfcac9c2bbac9e979799978d84807f7f7c7b78757e8a959ea8b3bbc8baa1928e9191919190"},"riyadh":{"from":"2024-06-01","usual_blocks":[[360,660],[900,1080]],"ban":[720,900],"ban_from":"2024-06-15","ban_to":"2024-09-14","moved_shift":{"2024-06":[[240,540],[900,1080]],"2024-07":[[240,540],[900,1080]],"2024-08":[[240,540],[900,1080]],"2024-09":[[240,540],[900,1080]]},"heat":"373134332a263d5b6d7780838486837b71645a57534e4a453e37312e2a2334475766727b8184827b6f61565048413a332d292422201d334e667782868688868076685c575049433e39332e2a27253e5c7381888b8d8c898074665a544d463d36302a2d312f2536516779889193918c857c6f60564e49413c37322d2724233f5c778b9395989892877869605c524a46423c36322f2d293f5f6e7881888f9491897e72655f5a5048433d37302a252137566d7b8285888a877f7464554d46403c38342f3030281f364d5d6a77808686837d7465554e4844403a343029262627455b6a75818a909291887b6c605a534b45403c39332e2b28405c707b858e999e948f867067635b534d48453f3a332a24375371838a9092918682746e63605c59554d433d3b3a383349636d727a84909a979b877065605a544d443c352f2d2d293a5266727a7e80827f766a5c4f474342403c36302c2d2f2c405a6e7a83858688837a7062585147413c35302c2828262136526a787f83858887807363575049433a332c25201c1b182c4e6e88948f8c8b867f74695f5851493f3836302928251e3656708087878889857f7262565149454339302b2422232136566f7b81888d8d8a8477695c575049433c3633302f2d283f596c78838884847e756e62544d483f383a3c372d28272235506677838787878680756a5f5951473e393836322f2e2a3f5a6e79848b8c8d8982796c605b56514b433c342e2d2d2c4064858e909393908d867a6a5f5a534c453c342f2a2729294164768ba49f95908c857a6f645c554c433b36332f2f2b2b4563788d9696969b9e99957967625c554f4b443d37333230405c727b82898d8d89877c6f6561584f4b48423c38383732415b72838f9393918a85776a635d5049443c352f2a2a2a273a58707f8c8f8b8a877e72665b544d473f38332f292827273f60878e909a9289848379665b575048423c332b27221b1d354a648ba09a958d888378685a554e463e37302f32312b23375e788498b2a9978c8477685b5650473f3a36312c2b29283b5262717c83888a888075685d59524a443e3a36312e2b293a526674808a908e888074685e59524c47403b36302e2c28364c5e6c7780858480796e6257524b454039312b2523201e2e475d6d777a7d7f7b746b5d534f49423a3533323130302f3b4f5f6c767c7e7f7d776f64595248423c3835312d2b2824334b60707a8083837e776b5f565048423d36302b26221f2035546f7d858c8f8c878277695e57514c463f3934343736324063839395979a97928d81736865615b55504d47423e3b394c728a898e939899948c82746c68615a57544e4e4c494a4956627489969ca1b1ab968478726e675f5d58534f4744413c49637c8d979b9fa0978f857a726c645d5754514e4945413d485c6e7d89929798959085786f6e68625d564f4a4846423d495e6f7a84898c8d88807669605c544e453d38322e2e2f2c3b556b78838e92908c867b6d635f575048423e3b3838373342596d7b858b8f908c867c6f66625a5249433d3731302f2d3e59707c84898c8d8b85786a605c56524e4b4743404142404e6779838c9295958f877c6e635d534b46423d39353535313e5e798a979a96928e88807268625954514c46403939393649687e8d9597999a96948b7a6f696059524c4842403d39364871979ea3a2a09e978d8176706f6e63554e4845413c38354660727f8a909696918a817469655f5a554d48433d38312c3e5c75828a9194958f897f7168655c56524d4a47433f3b3540576a7a858b8c8e8b857d7169635a5252524e4945403d38445a6a747f888d8c88847b6a5f5e5a534d47413a3634332f3c546876828b91928e887d6a62615d5b554e4a443e3e3d364156697886919a978583766a615c5552493f3a363130322e3a556e7c85898b8b8780796f66645e57504b48423d3a37323e556a787e808385837e76685e5c564f4946413c383534313d5568768287898b8982796b5f5c57514c46413d3a3634313e576d7984898b8c8981776c64615a54514c47433f3b342f3b51647582898c8e8b857b6e65625c5650473f3a3835332e3a5065778083878b8981776b625e58524a4443424039322f37546d7d898e8f918a80776f66635e57504b49443e3c3a3541596b7781898e8e8b84776b65635c55514b46423f3d3930394d5d6a747576777571685b4f4a433c332c29252121201b2a455d6d777d7e7c79736a61595754534f463e362e2a28252530486875738487827e7466615e57514944403c36312d27324d636e777e8489867f75695f5c564f4b47403c3937352e3a536a79858985818185796b5f58504a433e39332e2a2723304d687c86898d8d887e74675e5b544c443f3a3631323026355472858d8d8d8d8c877d6d635f57514a443f39332f2d2a3b5a758692989995938f817169675f58524b45413e3935324363869c9d989695948d807167645e575049484b4e4e4c444d6b8c968f909293918c83756d69625c57524c4949443f3c4e738e989fa6a8a1999084746c6c655e58514a4643413e3948728a90999e9f9c978c81756b655a545049413b3734322e4160788f9a9f9a95949083746a66625d56504c47423e3b35456883919ea29d9b978f83756c6c665f564e4d494142463d4460879c9e9e9c98948e8478797573706b68635d5c61635b668099a2a0a1a09e9990887d7d78747271706f6d6b6968687b8f928d90959798958f847778757474706c6969696a69677386939a9e9fa09c92887d71706b69676361605e5a585652637f929ca9b4ac9f978f8578716c6a655a524d4a4b463f3d4f667a93abb9a396938a7f736d645f5c5754544f47494c444f688599a6a9a8a8ab9c8876726e6863626059534e4c4a44506d95b3bdb6a69d968c7c6c706d66615d57534e4a45413d476380969c9998958d897d6f7069625a524b48494a4847444e647682898d8f8e8b84786a67615c585554514d4847463f475b6d7a84898a8a867e766a67615b55504a443d37322f29344c62707b7f8386847c71646059514a443f3a363331302b374f636f797d7f7f7c746758514a45403a37332e2a28251e2d4a606f7b828687857c6f605d575049433c37342e2a28232f496270797f838481796c5d5a54504b45413d3b3936332c384f62707a7f82827f776b5d5a534d46403a3533302f2d2630475b6a767f8689857a6c5c574e453c35302c29252425212f4a606f7a818586827a6d5d585048413a352f2a272627252e4d6c7e8689878480746557544e473f3c3e3c3a37353027345f7b8b939a9e9c9484726866615c564f49423e3b3734313d5b707a82888c90908372636058514b443c363230343736456684817f81817f7d766c5b57514c463b2f292928211d1e2d56849e9f999590887e705e615d564e47423d3e3a312e2b34536d7f8b8c8d837b706a5f5f58504c443b3637353330282f4f66758287868680796a5b564e463f3b36312d292d32313f5773848c979e93877e73635f59534d4844413c393531303b5e7f858b95a2aba2897664625c55504a41"},"doha":{"from":"2024-06-01","usual_blocks":[[300,600],[930,1110]],"ban":[600,930],"ban_from":"2024-06-01","ban_to":"2024-09-14","moved_shift":{"2024-06":[[240,510],[930,1080]],"2024-07":[[240,510],[960,1080]],"2024-08":[[240,480],[960,1080]],"2024-09":[[240,450],[960,1080]]},"heat":"6c60595551597694a9bfc8baafa9a191857c82868580766c65616062656c809099a0a09d9b98938a7f72706b66625e59585959585a6070808f95959494928c80726667625d5a5754514e4d49454f6882939ca2a4a5a39b948e85817d716358514f4e4c4845516e869398a1a9a6a6a8a094847873716c67655e4b373434385374929b9ea0a2a19f9a90847f7c77747472706b64615e61728897a4a9a6a6a0968e877e7e82827e7a756b5f5866788798a0a5abafaca6a0a09e978e88868586848282807c7d7e8594a1aab1b7bbbbb7b3aba29a9494908b88858180807f7b859fafb4b8bdc1c6c4c0b5a59893928d8b8985817c7a7f828d9ea5aab0b8bab6b3b2b7b9a99a959394908c8b858182808798a6abacaeafaeaaaab0a99c94908e8679736f6d6a6e71758897a4aaa8a3a2a0a39f92877d79736d655c56514d4741435b778c95999b9d9d9791969286838486827f7f807f7a757a8ca0a6a2a4a5acb0a9a5a09a9698928d8a858281807c7989a4b4b6b0abacaeada89e8f878b918e8783868885827e74758799a4a4a09d9d9b9c9990898a8c85807b70635c5b5a59627c9bb2b3b5babcb6aca49a928e908c87817c7368605b585f768f9ea0a3a6a7abb2b1a99c94938d887a63585a5950484e67819198a1acb3b4b3a3999894959497969290918e7f7889a2afb4bfc2bdb8b1aba0968c8c94948d837e7c7971717478879396a1aba7aeb8b5aaa09894938f8d898c908d8d909099afc6c2b5b5b7b8babaada09b999b9a9997928d8c9394949fb4c1b9b7b8b8b2ada99c919093959088898a878c85786756667d99a9aaadaeaeadaba08f898884837d726a696866676b8198a1a3a6a6a49f9891887f7a76726e69666462605f6165798c979fa5a6a7b5b9aea39e9c9e9b98908273645954565f7b96a6afb3b5b8b8b7b0a69d9b9a94928f867a6e6055505a78929b9ca0a3acb8baae9e93898785817c79726a64626267798f9d9c999ca0a6b5af9b95949486715848433c3434384061808f969794959590867b73727978736e69666464676b70889ea9acacaeafa8a19c958981807b7674757677777a7c7b8b9aa0a09f9e9c9a958c8277747673706d6965686d676061768f9ea0a09a98938b83796f6b6a67635e5d5e626565636170808a8f929395938d847b706c6c645b544f4c4a4644484f687c87919b9fa0a9b2afa69b96999a9996938e87817c7470849da7a9afb9bebbb4a99e9898988e837c7774716f7071778da2aeb2b3b4b9bbb7afa59c9b9c958e8b8885817c7976788ca3b1b9bdbdbbb8b7aea0979699999897928a837f80807e8a9dabb4bdc0bfb9b1aca39792969899958d86817e79787c90a8bbc5cbcbccc6beb4a9a09ea1a298847a76726f6b6a6e839cabb0b1afadb2bbb8aba19c9a94908f8a7f746e6b6967788fa2a7a7aab0b0b0aea5968f918f8b7f757476797b808495a4adb4b5b2b6b9b2a99c8d8685817d766e6562676e7278889ba8acaaa8a8a49c8e7e7370757877756f675c5455585f7b96a2a5abb5bab9b6b1aca6a0a09c958f8b8783807e7b7e92a5adababadb2bcc1b9ab9e948d8885817d7a797674706d8094a0a8b4bab7b3b2b6b2a79b9389817a77746f6d6c6c6e87a1b0b4b2aeb2b7aea7a298938f857e78736d676364676b8197a6b0b8c0c1bdbcbab2a69b91857c756f6b6a6b69686f849aa9aeb3b1b1ada5a7a39286807c7977746f6c6b6f7374859aa8aeb1b1b1adaba39386857f78706862605d5a5756586f8898a1a8a7a7a6a1a49e8d8b83766659524e4b4b4a4a4e6883969ca1a7a9a6a7b2b5aba29a8e7e75727478746d6964778e9a9fa7abadb1aaa096898d918b7e7062626c716f6d6c7d919da0a1a6a8a8a7a6a4a2a29f9e9a938a7e70686262687d94a2a7aaaeb1b2aca1988d908c86807a747271716e6b697b8e9da9ada7a29d958c84797b7a7776767677797b79757180919ca4a9acadaca89e9284868685857e70645e5b5a59597290a0a5a7acb1b4b4aea59d99999a9a9a9998969495959aa9bbcacfcdccc9c4bebab5aba7a8a7a6a5a4a2a19d9b9b9ca3b2b9bec2c3c5c7c2b8aba1a096837c7a79777473787a778193a3aeb3b0a9a49c8d807b7f7e7b77757273777b7e7f7c89969c9b989b9d988f877d737472716d6867666668686a6a7a8d9ea29e9fa19f988b7b70706e6e696361626568696764738699a9adaba9aaaeaca89f9b9a93887c716863605b56566b7b8a94a0969299a19a9a918d87817c756e69666363626173899ba3a5a5a6abaea9a29b97938f8a857e78716b6b6a69788795a3afb6b9b8b5b0a8a09a9694939291908f8f93979dadb9bfc4c8cac9c7c5bdb3a9a3a1a0a1a19f9e9e9fa1a2a6b0b9c1c7cccccacac5bab0a7a3a3a2a09f9e9d9d9d9e9ea0acb7bfc4c9cac7c0bab5ada6a4a3a3a2a09f9d9b9a999699aac4d8d8d5d3ccc2bab6b1a8a4a4a4a2a2a1a09e9b989598aec3ced1d1ccc7c4c0bdb7aeaaa7a5a4a4a2a09c96979a9eb1bdc6cccdcac4bfbdb9aea5a4a2a09e9d9a9895908c8a8da2b6c2c5c6c4c3c3bfb4a89f9fa3a49c8e86817d7a777677889ba7aeb1b0b3b8bab4aaa2a3a5a39f9a958c7e736659586c8cb3bab8bfc2c3c4beb4a9a5a4a4a4a3a1a0a09fa0a2a5b1bcc6c9cacdcec9c4bab4aaa5a3a19f9f9e9f9f9e9e9fa4b0bac1c5c9cccec8c3bfbab1afacabacacaaa9a8a6a09ba1aeb8c2ccd2d3cdbdb4bbafa2a0a1a09f9e9e9d9d9fa2a4a5b0bbc3c8c9c4bfbbb5aba19a9b9c9c9a9a9a999a9a9b9da0acb6bfc5c8c8c9c5bfb5aca29f9f9e9d9d9d9d9c99999a9eaebac3c8cbcdcbc5bcb2a69b999999999a9998979595999ea8b1bac0c4c8cac6bfb4adaaa7a3a2a2a09e9d9ea2a5a5a6b1bdc6cad0d3d2ccc1bbb5aaa6a4a2a1a19f9e9f9e9d9c9dacb6b9bec9cccfd0cabcada2a1a0a0a0a09c958e87898b8a97a5b4cdd9d0cccac3b7aba0a0a09f9f9f9e9c9b9b9c9b9aa3b3c2ced0d1d1cecac0b5acacacacaba9a8a5a19d989598a5b1bcc0c3c5c7d1d3cabaa9a39e99938e8a85807d7d7f8695a5adb1b4b5b4b0a99d8f838b8d8c87817b75716e6e6f73879fb0b8bcc1c4c2bfb6a79c989694928f8b86848383838697aab5b8bcc0c3c2bcafa097969695918e8985868b929697a5b4bcbebebbb9babaaea1999794928f8c867f7d7c7a787a8ea3afb3b5b2afadafafa89f9c989593908c8884828381849db4c8cac8c8c5bdb4aba49d9d9c9b9a999894908b89878899aab7c3d2c6bebebab3a9a09f9d999693908b86807970697c9badb3b6b7b9b9b7aea39b99989795918b8680756961657d99aeb6b6b3aeaaa8a6a097979795918c8986807978787b95b6c0c2c3c2c4c3b8aba3999b9b999794918e8984827f7d8fb0d1dacbc7c2b4b1aa9d969391928f888078716d6c6a6a7a909fa3a5a5a6a5a0a3a29b9e9c979594928a7d6f6864617495b0b7babfc0bebab1a4979393918b86807f7f838c9298b1c9dad9d1cfc4b5b0aca49b9a989794908c87817a78797d92a8b3b3b5b7b8b5b3b0a090928f8b8885817c78747577798da0abb0b2b4b5b3afa9a49c989088848385"},"kuwait_city":{"from":"2024-06-01","usual_blocks":[[360,660],[960,1140]],"ban":[660,960],"ban_from":"2024-06-01","ban_to":"2024-08-31","moved_shift":{"2024-06":[[270,570],[960,1110]],"2024-07":[[240,540],[960,1080]],"2024-08":[[240,540],[960,1080]],"2024-09":[[240,540],[900,1080]]},"heat":"6b6763605d58626c7480898e999d9a99928377746f6a65615d5954504d48505a6571797b7e7f7e7b7772696664615e5a5653504e4b4856626b747b7f8286868481776d68645f5957555453514e4d5b676f7a83898d8f9190897b6f6c66625d595856545351505f6e7a858e9597999a938d817774726e665e5b5a59524f5665717b8792979ca29f998f7f6f6b6a6864594e46454d4d4a5a718598a09c9b9c9891908476726d635a54504b4948494c627a8890979ca3a19aa69b958e857e796757545150494044607881909ea3a3a1a0978c837d83827c7771695e56575754616e7c939fa5aca5a59e9490898a8e8d8a87848281827c7681909ba09f9ea6aaa0938d8c8982787066564e555e616261707d868f9496989b97918c837a7573716c6a6765635a4b495d6f7e878d8d8f8f8d908e8378746f6a686663605c5855525c6a7a87919ba3a8a5989283676a675b555051515057595d738089929fa7a7a9aaa5998e8a897d76746c61575150546077879aa2a2a3a6aaaaa091878284827a6f69645b534d4e5565798d9aa3aaadacb2af9f897b7671675a606a6e70716d68737d8792a0aaacb0b3a2a8a1857a72655d5d69716d68656473818b9299a0a3a5a6a29a8e7b7778767473726f6b676561707c838c96a0aab8b5a39ea19d9889797779726e6f6d696677848992999ea6aca6a2adb0a9a4978379797978756e6d6b77838d96a1a9a9b0b3a8a09585796d625c595753546370676a8399a4abafb3b5b3a89c93898780726258544e49555850657f8d91979ea6a8abb3a5917e8284817e7a7773706d6c6a76818b939ba1a5a5a29d9b8f827d787674737473716e6b66717e8890999ca0a19b979289807e7f7e7b76706d6f706c647280858a90959797939490837a797675726f706d69635e5a646f777c8285898b888888847c766f696664615f5e5b595664737d82888d939999918b8378746f6a6a6965636361606174858d90979da0a49b918c867d79767674706d6b696661617180878a9297999d9a99978c83817d787474716a6162645e6c78828f999ea1a2a09a92877c777575757372716f6b6968747b82898e9395938d8886827c7b77716b696b6b6b69645e6b757c848a8c8d8f8d8783807876736f6b69696865615c5764727c8891949597979692857872696262666a6a686867616a747c848c93979da19e998e84817a76736e6b676364645e69737b858f9394989c9992877e7d7a77736e6e6b6966646575828c969b9da0a4a5a19a908785817e7b7773706d6a65657a8d98a4b0bac1c8c7b7a5938788837f7d79716c6c67616982919ba1adc3ccbfb7aba1978b88827f7f80766d73726c6b798997a1a9afb8bbb5aca0918d928c868786827d786e676574838e9ba5a5a6aaada9a3968a8985817f7b7a79797978717a858e959b9fa3a4a5a69e958d87807c7a787674726e6965727b828c94989c9d9a979088807d7a7978746d655d5958525b6977838c94999a97928c837b797776757575757475746f7b8b969fa8aeb9bbaea69c908986807f807e7a78777777748391979da6a9aaaaa7a8a399918a85817e7c7c7b7874716a778388939a9b9da3a39f9c9085827e797672706f6c6b6965748189929a9ea1a2a2a09c928c89827e7b7a7a78716b696877848d97a2a7abaaa7a39e968c88827c7a797775736f6d6d7c868e98a0a5a7a9a9a8a0938a88817a7979767674706c6977868e969d9e9ea3a6a39c928a8885817d77726e6b6a68616b788792989da0a2a2a39e9185827d767477767676767469758188919aa0a4a7a5a19c918685807c7e7f7f807a716d676e747d8a959fa2a5a6a19c958e8c88817d7b7a7a7b78756f7e8a8f98a1a8a9a4a2a39f938a8987827d7a7879797775737e888b939a9c9c9c9a969089817f7e7c7a7876767573706d737f878f969b9f9f9c96918b84837f7b7876716e6c6967626b757a838b909596969792867d7a7572716e696665676866717e85919ba4aeb3b2b0ada4918a83786f70737372716f6c76858d94a0acb6c1c6bab19f8f8d897f7b7a777572706e6a727f8790999fa1a4a29f99908988817b7977747474716d69737f848c9495939395948f8780807e797573706d6963605c647079848a8c919391918d84807f787372716e6a65605b5863727b828a9091918f8d887f787774716f6d6a6763615d58616e79848d93969495928b8276716b67696e6d6b6864625f6a77818a9398999b9a968f847b79736f6f6f6d6d6c6b68656f7c86919ca1a0a2a59d93867c7b756f6d6f6e6c6b6d6e6c727d869098a1a6a29f9d978f8989857f797674716f6d6c6a727f89939aa2a6a9aca5998c82817c7877747171716e68636c78808b959ca6b2b3afab9c8f8a817c787471717171716f79878e97a6abaaa7a5a49d918988837e7b777575767471707b878f9aa7b9d2d1c4ac9b8d868c908c7e746e6d7072706f7b89919ba7a9aaaaa5a7aba296928d8884817e7c797776757f8b92979ba2a7a7a6a5a49b918e8c8c8b8884817f7c746c717d8b97a5b8cfccbaada1938b908e88807a7875716e6a656e7e89929ea7a8a8a7a5a294888a88858482807d7b7b7976808e979ca5b0b6b3b2afa69a9192908e8c9293918a7e79747795b9cfdad7d3cfcac6bbaeacb1b1ab9f939094958a7b778394a3acb4c3cac2c1c4bcafaaa9a6a09b98999588817b737e8e98a0a5a7a8abadaba39896908c87827e7c7a7775726f788492a2a6a5a8aeb1a59b99a4aaaa9f8a80868b888b8f8889919ca6acadb9c1c0bfb9aea8a8a8a5a09c9997968f868490a1b9cac6c8c7c3c1b7aba0a09f9b958b86817a747578768397aac6c3bfc0bebcb3aaa2a1a2a2a19d9a99948e8f908c93a0afbbbdc2c6c5bfbab6aaaaa9a3a09b98948e8784848491a1b0bcc6cfdcdfbebbb8a6a09a9596958c878786837e767c8a929aa2a9b1b5b5b1a89b9b9794908c8985817f7d7b767b878e969da2a4a4a7a79e92908c8884807c787573726f6b707a828c94989995918c8884847f7c78726c68666564625e65727d8892989a99948d877d7974706d6b6866646261605d636f79838c919393918c87807e7976726e6a6969676765616a77828a9094959597938a7d7b7876726f6d6c6b6a6969676f7e89929a9d9e9f9f9e978885807c7976736f6b696867646b757f8992989b9f9d979387847e77716e6a66625e5c5c59606d79848c92969899938a7972707071706d6b68625f5c575e6c757e868b8e8f9390877b797573716e6a6664625f5d5a64737f878f9496999d9b928685807c7875716f6a6a645b5a6c7f8990989fa7aba69c908283817e7b77726f6d6965615b6677828c97a6b6b6a79d907e7f858b827066656a6d604e506878828d949aa0a6a79c9a92928c857c746e6764636467646d83929aa1a5a5a9a69f96878584817b7370747573716f6c72808b939ca6a9a6a8a29685898b88817c787472706c6b68707e878f979d9fa1a39d938584807a7672706e6c6866655f65717880888d908f8987857a7a7774726f6b676361605f5c616c78848b8d8c89847d776d6b65605f5c5a"},"muscat":{"from":"2024-06-01","usual_blocks":[[360,660],[930,1110]],"ban":[750,930],"ban_from":"2024-06-01","ban_to":"2024-08-31","moved_shift":{"2024-06":[[240,510],[960,1080]],"2024-07":[[240,480],[960,1080]],"2024-08":[[240,510],[960,1080]],"2024-09":[[240,540],[900,1080]]},"heat":"6b564d55646b7d9297999ca4b4bfbeb5ada28c7f736760595650595e5b5461869da2a6a6a6acb0aa9888838279787a7972655b524d5b7fa3b1b2b4b8b8b8b5aa9d938c8a857774818b857e7e858fa5bdccbcb5bfbfbcbdb9b5ad9c9695928f8c8881766f7a838fa4b9babbbcb9b6b2ab9f928b908d827975787e807c7b7a889fbdbab4b6b3b1b2aca3978c8b8986817a737274777e808899a4b1bfc1bcb9b6b5b1aaa09c968e847f808383817d7a8596b0b6b4b6b4b4aea99e8d8c8c8888898885837f766d6c7e90a2b1b6b5b2b1afa8a1978884817b787776746f6967697c94a2aab1b4b4afaba7a4a2968c776971726154535963677a9dafa9a6a6a5a4a4a1988e86868072645b585c62696a68758fa5afabada89f9e99938b817e74655950515750444b546586a1a9acafafaca8a6a29890908a86877d6f635e595b5e6c88a4a49da5aba09d9b8e82787067615c5855524c4f5b5e7190a6b2a3a1a3a3b0b39b8e888c8e8f8f8b7e6c655e5d7790a4b2bdc1c2c4c2bbb3aa9f9491867f7d7d818082847c758198a9b0b9c0bcb6b5b5aea3969693887c736c65636b747480909da4a7aaabadacaaa59a8e8c85796c62767f73665a536780919ea8adafb1b3b8b19b81766e6b6c6d6a675e71766a7a8a949eabb1b6bab9b2a18e818275665d5650535f6572737c96a5aeb0a9abb1b5b7a27e767d74685f5a56575c616d758499a7b6c4c7c3bebeb9ac99919999908171686868708796a7b5c4cecfccc8c5c2bcb4ab9f9c9b9998948c898a89867f8496aabbc5c8c7c2b9b3ada4939797928c878681726463697c9baab1bbc1c4c2bebbb2a5948f8a8786848187887f81868fa5bac1bbbbbec1bbbab7aa99999592928e837b72758b989facbdbdbdc4c3bcb4aba5a29995969492949590868385828ea5b6bcc3c6bab2adac9d938f959795918a7f7879837e6b799bb6b8c0bdc3c3bca8aa9f94959493908f90989d9c9d9ea8bbc3c8c8c4c4c4c0bbb5ab9d9c9b9d9d9994949a9b948891a6b1b8bab6b3a5978f8b867b87887b6e665c5c615f5f5b647d99b8b4a6a6aaa8a29f9a857d77736e6b696c717374748198aaaeb4c0c8c9c4bdb1a59a9996918a837a72696b7e87909aa9b7bcbec1c1bbb5aa99888b8f908f8f8c7f7170726f7d9cafb4b0a8a5abaeaa9e8e818b919391897c73716f7577849ea0a3a9aab1b2a79b9085787977726e6c6b6b6d6f6e7c94b0bdaea6aeb3b3b9bbaf9f8e8b8076716f6f878f888a8a8da3b4b4bac1c5c6c6c1ac9480828a9094928e8b8987898c97a4b0bbbdc0bfb7b0aaa0978f8e8f8e8a8583818181838796adb8b6b4b8b5adb0ada69c9092938e8b8c8f8c87838a9399a1a6b8bcbebcb8b4aea59c9899989695928c8a878483818da2b3bdc0c0bfbebdbab4aba0a09f9f9f9e9b9693908e8b92a5b6c7cdcbcac6c0bab3a59a9d9d9d9c978e7f78848e8f9ba6aab9c2c4bcbac1beb1a59b9a9794918f8d8c8a909a9eaabac4c6c7c7c4c2beb9ac9f969791908d8a88888e9496979dabb9c2c3c0bbb8b4ab9f928d939293928e8a858180807f8696a8b5bfc3c2bcb5a7a7a69b9a999893908c868484817b8698a8b5babfbfbcb9b3ada2999b9c9c9b9794928f8e9397a4b3bec6c8c6c6c7c5bfb5aba2a29d9a989191938f8b888492a8b9c2c5c5c2c0beb6ada296979b9c9d9b9a97949392909baeb8bfc3c3c1bfbcb5aaa4a0a09f9e9d9d9d9a999b9f9fa8b4bfc5c8c8c7c4bfb8aea29a9b9b9a97938e8d8c8e989a9db0bcc6c8c7c6c5c2bdb3aba39f9d9c9e9c9a9a958c9097a5b6b8c1c8c7c5c2bdb8b3aca4a29fa09f99948f8a8586848b9facb6bbbab6b2aca495867d81837b6f6a6561697072717893a8babeb4ada3a0a49e8a78726c68666667635d5a5f606e8d98999ea09ea0a09b9389828381786f6d6a676563645f68819097a1adb2b5b4afa498878785807a77777c7f7c7a79889cacb6bdbebdbbb8b4a9968c8e9294949392918f8c8a8a8e9198a2b6ad96919597959189868888888887858685898d90a1aa9ea29eada39e9da29b939292919191918f8e8d8f929aa8b4babcbdbdb9b1ada69d93939493928f8b8c8984888e919cb2b4b5babdbbb9b5aa9e96979a9a9894929393918e8d929fb0b7b7b8b8b6b1ada3958d8d8e908f8d8f8f8c8a8b8d93a1afb7b8b9b9b8b8b7aa9e949191929495948f8c8986828489959ea19593918a7e817671716f6e6d6d6d6c6a666e77767a8ba2a5a2a09e9b948b807878787878787877767577797e8a949da3a4a3a09a938a7f7571717273737273747474757d8c98a1a6a8a8a5a39d91837876747476767573717070717b8d9ca2a3a4a2a09d988b7d7473737372727271707171727f909ba2a6a7a39f9b958b7e7373747474747575747374777f8e9ba5aaacabacaaa59b8e83818281807f7e7e7d7a7b7d8999a3abb0b2b4b5b2ab9d8f8787868686858482808282818b9cabb6b7b5b3b2b2afa0908583868b8b898786848283838b9ba9b2b3b4b2b1ada69b8e8180828588878686878686858f9ca7b1b7b7b3b0b0ada598919394939293928e8a88898b96a4b3b9b8b8b7b8b6b3a7968d8c8d8d8c8c8a8582828282859aaaabaeb0aeaba9a4948d8989878888888684817f7c7b8390a3acadaaa9a9a49d908580808384827e7b7b7c7e7c797d89969ba4adaa9e9089868179797a7a7a7a7a7a7b7a7773798b9ba1a4a4a09d9b958e857d797576787672706e70777a808d99a3a3a1a0a09d978e857b7b7c7b7a777472737475757a8797a5aaaaa8a6a39c91867e7e7e7f7e7c7b79777674748193a0a9adadaca9a49e93847d7f7f7f7d7b797878767370788ea6b1afaeadacaaa5a09a918f8b878482817f7a7573728196a0a7abadb1b1aaa29b918788888682817f79737779767c8593a0a8abacacaaa9a1968988827f7b7670675b54565b658091969faab0b2b0ac9f8c8182817d7c7f777574716f6a697e9ca3a7b0b2b0aea9a2958c8f8b887f7573727471716d6e879ca7b0afacacaaa49b8f8488878482807f7b75706e6d768ca2adb2b5b4b3b1a8a095837c716458567077706e6d6b728693999e9e9b98958f897f757676736d67666b6c6a6e7175818d95999f9e9c9a9380767573716e6c6b6c6c6e6f6d696e7e8e9da3a5a4a19e978e827a77787a7b797471706e6f6f758390979ca2a6a39d978e837e7e7c7672717474716e6e6e7688969a9b9fa29e9a948f88827e7b7a7774716f706e6b67708695a0a7a7a5a29d93857773747470665e5656575354555a7089969b9fa1a29f988e848079716a676158534f4b4d546380929fa6a9a6a19b938b817c7875726c676b6f716d655c6783929ca6abaaa7a5a09386807c7773706f6d6a686565656d869ca0a3a5a4a29f9a91868180796c625f63666058555b697f8b8f98a3a7a9aaa9a89c8c88837b6f5e58677574685752688aa1aaafaea9a6a09589817c766b626163645c54554c507599aeb2aeaba59f9990857d797367564c4e4a4037404d5d7b90989b9c9fa4a7a094847c7568584a444e565d615351627b9eafabaaaaa69f9a978a7f705b4e4a4c"},"manama":{"from":"2024-06-01","usual_blocks":[[360,660],[960,1140]],"ban":[720,960],"ban_from":"2024-06-15","ban_to":"2024-08-31","moved_shift":{"2024-06":[[240,510],[960,1080]],"2024-07":[[240,510],[960,1080]],"2024-08":[[240,420]],"2024-09":[[240,480],[960,1080]]},"heat":"7a70676160728f9c9da0a0a3a9adaba4998d8584817e7d7c7d7d7d7d7c7c868d9295969493918d86807a76757474747576746e68686871777b858e9192918d88817a73737472717273757777767b89959ba1a4a09d9f9f998d837e7d7a76706966676868666b79868d908f90959a9c9a91857e7c736b666464666867656d7f8e959a9b989aa3a69e94897f7f7d7b7977746f68666a7b97a8a9a29b999ca0a0988c8280807975726b64676a625964839db2c0bcb2a5a09f9a918687908a87857e79746d737b8393a0a9acb1b4b4b3aca49b939496938e8b88827b7675778499a4abb1b1aeafb3b4a8a39d999897938b8583807f7e7b869aa4a5a7abaaa7a8acb1a7938e9796918f8f8f8f8a82808898aab8bab4b0aba9b3af9e948d8f928f8b89868486878a929fa7acafb2b0afada8a1998f8a8983786c6e767d8283827f889191949697999b9c948b817a83868683817c706b6c6f788fa1adc3b9b8b2a8a8a69c979597938e87868681777376879da8afb6bfc3c0b6a69d988e86898b898685848385847c859fabaaa39fa0a19c9393928b868a8b888583807c767b808b95989a9a9ca0a3a2a19c97938f8f8c8e887b7b80807e7e88969aa0a5a3a2a2a6acaca79b909496948f8e8d8a888277717c858b96a5b1b9bcbabab7aba4a5a29d9994908d8e8f898e9fa5a6a8a8abadaeb0aba39d9da4a49a8b817a7f898a8797afb8bbb9b7b3aca69e99a09c96958d8b8c8a847c7f898b97a5ababa7acadaaa7a8aeada7a3a097908c86838e99938b93a8b9babbc3c9c8c0b6b0aaa0999b969294969890828a95969b9ea3adb4b5b7b8b7b1aaa29a989592919090918e8581848e9698959a9da0a6aaa49b9591908d8d8c8a888886817c79828d9fadb5b3b0aea9a7a49c95928c86868c8d867b797f8b9faaafb1b0adafaea9a39891918e8b8e887d7b8080807f7f8f9ca2a2a09d9a9a9e999796908f8e8b85817e7d82877f818d91969a9d9d9b9a9d998e8b93928885858688857f7d777783878b9297979aa0a4a6a19798978e8c8b8a898d8f8f9396a5b0b0b1abaaadb0afaca89f989492929292939495959495a1a8aaafb1adaaa9a6a39e97949087878787857c76757977839aa7abaaa39c9899948e898284878887827e797471706b788388909597989a9d99918d89847f80818182807a736d67707a828a9298a4adb1afa89f989a98959190918c85868b94a1a6a8acb0b1b0ada9a59d9492918b8b8a8a8b88878c8e8e9aa4aaaeb0b0b1b0ada6a09691929190908f8e8f908b8891a4b1b7bcbfc0c0bdb8b2aaa09a99979695918e8a8887868da1afb8bbbdbfc0bfbcb6afa69e9d9c98948f8e8b878b9090a0b3b9b9b9b9b7b4b5b3aca49fa19d96918f8f8f90908d868e9da4abafaeacaeb1b1aa9c94958e8584878d8f8b85807a889496a0afb4b4b5b5b2a99f979797969392969a9a99989aa6afb4b8b9b8b7b2aba6a0979594908f8e8c8a8783838a8f98a0a6ababa6a5a7a8a29a99918b8a87838386847e7b797a858a8f9499a1afb9bab6b0a49e9e9c98928d8e928f8a85838f999da1a7aeb6bbbab4aca3a09f9a999690898582817f7c8ca3b3b8bab9b8b6b4aea79e9a978f88837f7d7e7f848d8f9ba5adb4b5b3b4b2ada8a0968f8c8886848586827e7d7c7c8b9cabb6bbbdbdbebeb8ada1989692908f8d8d8f938a7e8298a7abafb9bdbab7b3ada8a3a2a09794918f92918c8c8d8c969ea5b0b3aeabacaca59e9a98948d8783888d8d8b89848291999a9ba0a3a3aaaea5a19e9893857b7c848b8b8987807b868c919aa3a6a9a9a5a5a49c99988b8081899190888888858f999b9fa6a6a7abada8a2a09b999a968e8d8e8e8e8b867d848a909daab2b6b5b4b3aca3a2a29e9e9a939194938f8a848d989fa7aeb2b6b7b4aea69b999891908f8c8782807f7e768499aab1b2ada59f9a979693989a949697948e877f7f827e888e9093979a9fa4a59f9b968f8e8e8f8b83848a89817b7f98abb0aaa3a3a7acadada79a8f8d8d8f929496959492919aadc0d5d4cecbc7c4bfb7afa59e9e9e9f9f9d9b9897999b9ca4a9acadadb0b8bab8b3aba2a09e989393928f8883817e7a8997a3afb5b6b5b0a8a5a1959190919292949595949495929ba4a9aaababa5a09c9a978f94928b8b8b88827e7d7a7d859dacb0b0aeada79e9b99938f918d898a8a87837d7876777b8b908c8f9699999b9f9c9995928e89837d7e858887847c7b8d9b919e9c9799a1a6a5998f8c8b8a8b90949696948b8790a1abaeaeaca8a4a1a09e968b8d92979a9a98938d8988878a9497979ba1a1a5b1b6b3b0a8a2a2a19f9c98969491908e92a4b1bac4cfcfc7c0bebab4aca7a3a0a0a19e99969596999facb4bcc5d0d3ccc5bebcb6aca6a5a4a3a3a19e9c9c9c9ba0b1bbc9dfe2d7cec5bab0a8a09c9e9f9e9b98959494918d91a3b5c1c6c7c1b8afadaaa1979596999a9997938d8a86848ba3b6bebebcb9b7b5b5b0a8a09ea0a1a09e9a989897949196a5acb0b2b5bbc0c2c1bdb5aca9a9a9a8a6a4a09b9494969aaab2b7babdbfbfbebdbab2a7a4a49f96928f8a8886858382929fa0a1a5a7a7a6aeb9b9afaba39b9b97928b858b908c8a9aacb2b8bcc0bcb6b2b3afa7a7a7a7a5a4a5a4a2a09e9ea2adb8c0c4c8cbced3d2c5b8ada6a6a5a5a6a4a2a1a09f9e9fabb5bcc4ced4d2ccc5bcb2a9a6a6a6a5a4a19e9c9b9b9b9facb9c4cacdcbc6c4c0b8b1a8a3a09f9e9e9e9c9a9a9b9ca0abb6bec3c6c6c5c7cac4baafa7a3a19e9d9c9c9b9a99999aa4b3c2d1d3d0ccc6bfb8b0a7a6a6a5a5a3a09e9d9b9c9c9fabb7c1c9d5ded3cbc2b2a29898989897979796949295999caab7c3cacfcdc4bbb7b1a79e9f9f9d9c9b9b97959ba2a1a2acb6bcc1c7d5d6cfccbeb0a8a7a5a5a6a6a5a2a09e9ea0a4b4bfc3c3c3c7cdc9c2b8ada6a6a5a5a5a19f9e9c9d9d9d9da5acafb1b6bec4c4c1beb7aba7a5a39f9b9a9d9f9995908ea6bbc3c6c6c6c4c3c1c1bbaea9a8a7a6a4a2a19f9c9b9d9ea5b2bab7b7babcbbb7b1a89d9a999896949593908a8b949499a0a5acb0afb0b1afa89e959492908e8b8883807c7c838c9aa3a9adb0b3b6b6b3a99c92908f8e8c88868586858381808a97a7b4bcbec1c0bdb2a29592919090908f8f8e8f908e909eaab1b1b0afadafb6b3a89e9c9b9b9994908d8986827e7c818b9fb3babbbbbbb8b0a69b97969593908d8b8b8c8f8f8f9da19d9fabb7bcbebdb1a2979595949493908c8a89898b8e99a0a2a1a3a3a3adb5aa9f9c9b9a9894908c88847f7b77737c8da1aeb2b1adacaea89c9291908b89867e7a7e7e7c808a9fb1bcc2c4c4c4c2bcb3a9a09d9c9b99969393938d8e8d879ab3babbc1c5c5c5c1b3a69c9897969392908d89868381859aabb8b9b2a8a19f9e9c99908f8f8e8c87807e82888b888592a0a29fa0a4a5a09e9f9c98989694928f8c8883807d7a7c8e9ba2a5a8adb3babdb9b0a39f9e9c9a979391919591898998b2c9c7c4bfbcbcbcb3a79a969597989493938d8584878d9fadb1b1ada29d9d9c9d968b8a8b8a888581807f7c77767e95a4abb1b3b0aeaba69c918b8c8c8b8c8981"}}</script>
 <script>
 (function () {
-  var root = document.documentElement, $ = function (id) { return document.getElementById(id); };
-  document.querySelector(".theme").addEventListener("click", function () {
-    var t = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = t;
-    try { localStorage.setItem("heatguard-theme", t); } catch (e) { /* private mode */ }
+  var cities = JSON.parse(document.getElementById("cities").textContent), DAY = 1440;
+  // The same scale as the planner's (web/src/lib/heat.ts): WBGT in °C, and its colour.
+  var SCALE = [[18, "f7f1e3"], [22, "f8e5bc"], [25, "f9cd7c"], [27, "f3a548"], [29, "e67530"], [31, "ce4425"], [33, "a12026"], [35, "6a1224"], [37, "350917"]];
+  var rgb = function (hex) { return [0, 2, 4].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }); };
+  function colour(c) {
+    var i = 0;
+    while (i < SCALE.length - 2 && c > SCALE[i + 1][0]) i++;
+    var a = SCALE[i], b = SCALE[i + 1], t = Math.max(0, Math.min(1, (c - a[0]) / (b[0] - a[0])));
+    return rgb(a[1]).map(function (v, k) { return Math.round(v + (rgb(b[1])[k] - v) * t); });
+  }
+  // Two hex digits an hour, in tenths of a degree above 15 °C (scripts/public_numbers.py).
+  function heat(city, day, hour) {
+    var at = 2 * (24 * day + hour), v = parseInt(city.heat.slice(at, at + 2), 16);
+    return v ? 15 + v / 10 : null;
+  }
+  function make(tag, cls, text, style) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return Object.assign(e.style, style || {}), e;
+  }
+  var across = function (min) { return (100 * min) / DAY + "%"; };
+  var clock = function (min) { return ("0" + Math.floor(min / 60)).slice(-2) + ":" + ("0" + (min % 60)).slice(-2); };
+  var noon = function (iso) { return new Date(iso + "T12:00:00"); };
+  var say = function (d, parts) { return d.toLocaleDateString("en-GB", parts); };
+
+  /** The heat of one summer, with the ban drawn on it. */
+  function map(city) {
+    var box = make("div", "map"), canvas = make("canvas"), days = city.heat.length / 48, g = canvas.getContext("2d");
+    canvas.width = 24; canvas.height = days;
+    var pixels = g.createImageData(24, days);
+    for (var d = 0; d < days; d++) for (var h = 0; h < 24; h++) {
+      var c = heat(city, d, h);
+      if (c !== null) pixels.data.set(colour(c).concat(255), 4 * (24 * d + h));
+    }
+    g.putImageData(pixels, 0, 0);
+    var row = function (iso) { return Math.round((noon(iso) - noon(city.from)) / 864e5); };
+    box.append(canvas, make("div", "box ban", "", {
+      left: across(city.ban[0]), width: across(city.ban[1] - city.ban[0]),
+      top: (100 * row(city.ban_from)) / days + "%", height: (100 * (row(city.ban_to) + 1 - row(city.ban_from))) / days + "%",
+    }));
+    return { box: box, canvas: canvas, days: days, row: row };
+  }
+  function axis(el, every) {
+    for (var h = 0; h <= 24; h += every) el.append(make("span", h % 6 ? "odd" : "", clock(60 * (h % 24)), { left: across(60 * h) }));
+    return el;
+  }
+
+  // The large picture: Dubai, with the usual shift above it and the moved shift on it, month by month.
+  var city = cities.dubai, chart = document.getElementById("field"), m = map(city);
+  var lane = make("div", "lane"), usual = make("b");
+  usual.append("Usual", make("span", "long", " shift"));
+  lane.append(usual);
+  city.usual_blocks.forEach(function (b) { lane.append(make("i", "", "", { left: across(b[0]), width: across(b[1] - b[0]) })); });
+  chart.append(axis(make("div", "axis"), 3), lane, m.box);
+  function label(box, name, text) { var tag = make("span"); if (name) tag.append(make("b", "", name)); tag.append(text); box.append(tag); }
+  label(m.box.lastElementChild, "Midday ban", "from " + say(noon(city.ban_from), { day: "numeric", month: "long" }));
+  var months = Object.keys(city.moved_shift), runs = [];
+  months.forEach(function (month, i) {
+    var top = m.row(month + "-01"), end = i + 1 < months.length ? m.row(months[i + 1] + "-01") : m.days, date = noon(month + "-01");
+    var name = make("span", "month", "", { top: (100 * top) / m.days + "%" });
+    name.append(make("span", "long", say(date, { month: "long" })), make("span", "short", say(date, { month: "short" }).slice(0, 3)));
+    m.box.append(name);
+    city.moved_shift[month].forEach(function (b) {
+      var same = runs.find(function (r) { return r.from === b[0] && r.to === b[1] && r.end === top; });
+      if (same) same.end = end; else runs.push({ from: b[0], to: b[1], top: top, end: end });
+    });
+  });
+  runs.forEach(function (r, i) {
+    var box = make("div", "box", "", { left: across(r.from), width: across(r.to - r.from), top: (100 * r.top) / m.days + "%", height: (100 * (r.end - r.top)) / m.days + "%" });
+    label(box, i ? "" : "Moved shift", clock(r.from) + "–" + clock(r.to));
+    m.box.append(box);
+  });
+  var tip = make("div", "readout"); tip.hidden = true; m.box.append(tip);
+  m.box.addEventListener("pointermove", function (e) {
+    var r = m.canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    var h = Math.floor((24 * x) / r.width), d = Math.floor((m.days * y) / r.height), c = heat(city, d, h);
+    tip.hidden = c === null || h < 0 || h > 23 || d < 0 || d >= m.days;
+    if (tip.hidden) return;
+    var date = noon(city.from); date.setDate(date.getDate() + d);
+    tip.textContent = say(date, { day: "numeric", month: "long" }) + ", " + clock(60 * h) + ": " + c.toFixed(1) + " °C";
+    tip.style.top = y + 16 + "px";
+    tip.style.left = Math.max(0, Math.min(x + 14, r.width - tip.offsetWidth)) + "px";
+  });
+  m.box.addEventListener("pointerleave", function () { tip.hidden = true; });
+  document.getElementById("scale").style.background = "linear-gradient(90deg," + SCALE.map(function (s) { return "#" + s[1] + " " + (100 * (s[0] - 18)) / 19 + "%"; }) + ")";
+
+  // The small ones in the table.
+  axis(document.querySelector(".cities thead .axis"), 6);
+  document.querySelectorAll("[data-city]").forEach(function (cell) {
+    cell.append(map(cities[cell.dataset.city]).box, axis(make("div", "axis"), 6));
   });
 
   var contact = document.querySelector('meta[name="contact"]').content.trim();
-  if (contact) {
-    $("tell").href = "mailto:" + contact;
-    document.querySelectorAll("[data-contact]").forEach(function (a) {
-      a.href = "mailto:" + contact; a.style.display = "inline-block";
-    });
-  }
-
-  var cities = JSON.parse($("cities").textContent), FROM = 240, SPAN = 960; // 04:00 to 20:00
-  var at = function (min) { return (100 * (min - FROM)) / SPAN + "%"; };
-  var clock = function (min) { return ("0" + Math.floor(min / 60)).slice(-2) + ":" + ("0" + (min % 60)).slice(-2); };
-  // Seven steps, as in the dashboard (web/src/lib/heat.ts): 0 is no rest in the hour, 6 is nearly all of it.
-  var step = function (work) { return "var(--heat-" + Math.min(6, Math.ceil((60 - work) / 10)) + ")"; };
-  var bar = function (el, blocks) {
-    el.replaceChildren.apply(el, blocks.map(function (b) {
-      var s = document.createElement("span");
-      s.style.left = at(b[0]); s.style.width = (100 * (b[1] - b[0])) / SPAN + "%";
-      return s;
-    }));
-  };
-  var times = function (blocks) { return blocks.map(function (b) { return clock(b[0]) + "–" + clock(b[1]); }).join(", "); };
-
-  function show(key) {
-    var c = cities[key], j = c.july;
-    $("strip").replaceChildren.apply($("strip"), j.heavy_work_min_by_hour.slice(4, 20).map(function (w) {
-      var s = document.createElement("span"); s.style.background = step(w); return s;
-    }));
-    $("ban").style.left = at(j.ban[0]); $("ban").style.width = (100 * (j.ban[1] - j.ban[0])) / SPAN + "%";
-    bar($("usual-bar"), c.usual_blocks); bar($("moved-bar"), j.moved_shift);
-    $("usual-times").textContent = times(c.usual_blocks); $("moved-times").textContent = times(j.moved_shift);
-    $("usual-h").textContent = j.fits_today_h.toFixed(1) + " h"; $("moved-h").textContent = j.fits_moved_h.toFixed(1) + " h";
-    $("year").textContent = c.summer;
-  }
-
-  var select = $("city");
-  Object.keys(cities).forEach(function (key) { select.add(new Option(cities[key].city, key)); });
-  select.addEventListener("change", function () { show(select.value); });
-  [4, 8, 12, 16, 20].forEach(function (h) {
-    var s = document.createElement("span"); s.textContent = clock(h * 60); s.style.left = at(h * 60); $("ticks").append(s);
-  });
-  for (var i = 0; i < 7; i++) { var b = document.createElement("b"); b.style.background = "var(--heat-" + i + ")"; $("key").append(b); }
-  show(select.value);
-
-  document.querySelectorAll("[data-bar]").forEach(function (el) {
-    var s = document.createElement("span");
-    s.style.left = 0; s.style.width = (100 * cities.dubai[el.dataset.bar]) / cities.dubai.scheduled_h + "%";
-    el.append(s); el.setAttribute("aria-hidden", "true");
-  });
+  if (contact) document.querySelectorAll("[data-contact]").forEach(function (a) { a.href = "mailto:" + contact; a.style.display = "inline-block"; });
 })();
 </script>
-</body>
-</html>
+</body></html>

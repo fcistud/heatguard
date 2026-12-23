@@ -4,9 +4,12 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
+
+from heatguard import calendar_ban
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("public_numbers", ROOT / "scripts" / "public_numbers.py")
@@ -36,12 +39,22 @@ def test_the_tables_are_the_published_ones(page):
     assert shown == public_numbers.table(list(PUBLISHED.values()))
 
 
-def test_the_landing_page_carries_the_published_figures():
+def test_the_landing_page_draws_the_published_summers():
     page = public_numbers.LANDING.read_text(encoding="utf-8")
     assert _between(page, public_numbers.DATA_START, public_numbers.DATA_END) == public_numbers.landing_data(PUBLISHED)
+    d = PUBLISHED["dubai"]
+    first, last = date.fromisoformat(d["from"]), date.fromisoformat(d["to"])
+    assert f"every hour from {first.day} {first:%B} to {last.day} {last:%B} {last.year}." in page
 
 
-def test_moving_a_dubai_shift_fits_as_much_more_work_as_the_landing_page_says():
+def test_the_landing_page_lists_the_bans_the_planner_keeps_to():
+    page = public_numbers.LANDING.read_text(encoding="utf-8")
+    shown = _between(page, public_numbers.RULES_START, public_numbers.RULES_END)
+    assert shown == public_numbers.rule_rows().strip()
+    assert shown.count("<tr>") == len(calendar_ban.GCC_BANS) == 6
+
+
+def test_moving_a_dubai_shift_fits_as_much_more_work_as_the_claims_page_says():
     """Two thirds more on our weather, half more on the airports' readings, a third more on forecasts."""
     assert PUBLISHED["dubai"]["fits_moved_h"] / PUBLISHED["dubai"]["fits_today_h"] == pytest.approx(5 / 3, abs=0.05)
     airports = [s["station_h_per_day"] for s in STATIONS["stations"] if s["key"] == "dubai"]
@@ -52,10 +65,13 @@ def test_moving_a_dubai_shift_fits_as_much_more_work_as_the_landing_page_says():
         assert AT[name]["inside_h"] / AT[name]["usual_h"] == pytest.approx(4 / 3, abs=0.05)
 
 
-@pytest.mark.parametrize("page", [public_numbers.LANDING, public_numbers.SITE_CLAIMS], ids=lambda p: p.parent.name)
-def test_the_city_tables_on_the_web_are_the_published_ones(page):
+@pytest.mark.parametrize("page, rows", [
+    (public_numbers.LANDING, public_numbers.landing_rows),
+    (public_numbers.SITE_CLAIMS, public_numbers.html_rows),
+], ids=["landing", "website"])
+def test_the_city_tables_on_the_web_are_the_published_ones(page, rows):
     shown = _between(page.read_text(encoding="utf-8"), public_numbers.ROWS_START, public_numbers.ROWS_END)
-    assert shown == public_numbers.html_rows(PUBLISHED)
+    assert shown == rows(PUBLISHED).strip()
 
 
 def test_every_marked_figure_on_the_web_is_the_published_one():

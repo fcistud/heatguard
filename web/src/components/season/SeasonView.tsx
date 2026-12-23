@@ -33,9 +33,9 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mt-12 print:mt-7 print:break-inside-avoid">
+    <section className="mt-12 print:mt-5 print:break-inside-avoid">
       <h2 className="text-2xl print:text-[17px]">{title}</h2>
-      {note && <p className="mt-2 max-w-[46em] text-mid print:text-[12px]">{note}</p>}
+      {note && <p className="mt-2 max-w-[46em] text-mid print:mt-1 print:text-[12px] print:leading-[16px]">{note}</p>}
       <div className="mt-4 print:mt-2">{children}</div>
     </section>
   );
@@ -84,7 +84,7 @@ function Worth({
   const cost = `Cost of one worker-hour${CURRENCY[check.site.country] && `, ${CURRENCY[check.site.country]}`}`;
   return (
     <>
-      <ul className="max-w-[52em] divide-y divide-rule border-y border-rule print:text-[12px] print:leading-[16px]">
+      <ul className="max-w-[52em] divide-y divide-rule border-y border-rule print:max-w-none print:text-[12px] print:leading-[16px]">
         {w.banned_h > 0 && (
           <li className="py-3 print:py-1.5">
             <b className="font-semibold">If the site stops only when the law says so,</b> it lost {hours(w.banned_h)} per
@@ -105,7 +105,7 @@ function Worth({
           {priced && `. That is ${money(lostNow)} against ${money(lostPlan)} for ${crew} people`}.
         </li>
       </ul>
-      <p className="mt-4 max-w-[46em] text-sm text-mid print:mt-2 print:text-[11px] print:leading-[15px]">
+      <p className="mt-4 max-w-[46em] text-sm text-mid print:mt-2 print:max-w-none print:text-[11px] print:leading-[15px]">
         This uses the weather as it turned out. A plan made from a forecast gains less by moving the shift: about 80% as
         much in our test on past forecasts, with a heat meter on site.
       </p>
@@ -235,7 +235,7 @@ export function SeasonView({ form, onChange }: Props) {
         </p>
       </div>
 
-      <div className="mt-9 print:mt-5">
+      <div className="mt-9 print:mt-4">
         <HeatField check={check} usual={usual} />
       </div>
 
@@ -281,7 +281,7 @@ export function SeasonView({ form, onChange }: Props) {
         />
         </div>
         {less.length > 0 && (
-          <p className="mt-3 max-w-[46em] text-sm text-mid print:mt-2 print:text-[11px] print:leading-[15px]">
+          <p className="mt-3 max-w-[46em] text-sm text-mid print:mt-2 print:max-w-none print:text-[11px] print:leading-[15px]">
             {less.map((t) => t.name).join(" and ")} would get less time than today, so that harder work can use the
             coolest hours.
           </p>
@@ -311,14 +311,14 @@ export function SeasonView({ form, onChange }: Props) {
       </Section>
 
       <Section title="Questions for the site">
-        <ol className="max-w-[46em] list-decimal space-y-2 pl-5 print:space-y-6 print:text-[12px]">
+        <ol className="max-w-[46em] list-decimal space-y-2 pl-5 print:space-y-2.5 print:text-[12px]">
           {QUESTIONS.map((q) => (
             <li key={q}>{q}</li>
           ))}
         </ol>
       </Section>
 
-      <section className="mt-12 max-w-[46em] space-y-2 border-t border-rule pt-4 text-sm text-mid print:mt-6 print:text-[11px] print:leading-[15px]">
+      <section className="mt-12 max-w-[46em] space-y-2 border-t border-rule pt-4 text-sm text-mid print:mt-5 print:max-w-none print:pt-2 print:text-[11px] print:leading-[15px]">
         <p>
           Limits are hourly work and rest times for people used to the heat, in ordinary work clothes, with water and
           shade nearby. The weather is modelled for an area of several kilometres. It cannot see radiant heat from plant,

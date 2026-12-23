@@ -16,7 +16,7 @@ export function WeatherNote({ weather }: { weather: WeatherProvenance }) {
     archive: "Recorded weather.",
   }[weather.source];
   return (
-    <p role={warn ? "status" : undefined} className={warn ? "border border-alert px-3 py-2 text-sm" : "text-sm text-mid print:text-xs print:leading-[15px]"}>
+    <p role={warn ? "status" : undefined} className={warn ? "border border-alert px-3 py-2 text-sm" : "text-sm text-mid print:text-[11px] print:leading-[15px]"}>
       {text}{" "}
       <a className="link" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
         {weather.attribution}

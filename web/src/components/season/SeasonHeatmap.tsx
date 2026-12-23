@@ -1,6 +1,6 @@
 import type { SiteCheckResponse } from "../../types";
 import { restColour } from "../../lib/heat";
-import { longDate, monthLabel, span } from "../../lib/time";
+import { monthLabel, shortDate, span } from "../../lib/time";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const two = (h: number) => String(h).padStart(2, "0");
@@ -38,7 +38,7 @@ export function SeasonHeatmap({ check }: { check: SiteCheckResponse }) {
           <tbody>
             {heatmap.rows.map((r) => (
               <tr key={r.month}>
-                <th scope="row" className="text-left text-sm font-normal">
+                <th scope="row" className="text-left text-sm font-normal print:text-[12px]">
                   {monthLabel(r.month)}
                 </th>
                 {r.work_min.map((m, h) => {
@@ -47,7 +47,7 @@ export function SeasonHeatmap({ check }: { check: SiteCheckResponse }) {
                     <td
                       key={h}
                       title={`${monthLabel(r.month)}, ${two(h)}:00: ${m} min of work an hour${banned ? ", inside the midday ban" : ""}`}
-                      className="h-8 border border-white p-0"
+                      className="h-8 border border-white p-0 print:h-5"
                       style={restColour(m)}
                     >
                       {m}
@@ -59,9 +59,9 @@ export function SeasonHeatmap({ check }: { check: SiteCheckResponse }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 max-w-[46em] text-sm text-mid print:mt-2 print:text-[11px] print:leading-[15px]">
+      <p className="mt-3 max-w-[46em] text-sm text-mid print:mt-2 print:max-w-none print:text-[11px] print:leading-[15px]">
         Average minutes of work in each hour that stay inside limits, in the {heatmap.place === "sun" ? "sun" : heatmap.place === "shade" ? "shade" : "uncooled building"}.
-        {ban && from && ` The black bar marks the midday ban, ${span(ban)}, in force from ${longDate(from)}.`}
+        {ban && from && ` The black bar marks the midday ban, ${span(ban)}, from ${shortDate(from)}.`}
       </p>
     </div>
   );

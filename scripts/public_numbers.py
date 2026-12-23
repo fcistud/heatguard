@@ -2,10 +2,11 @@
 """The figures we quote in public, worked out by the engine and nobody else.
 
 One ordinary shift per city (the one the dashboard starts from) against a recorded summer.
-Writes ``data/public_numbers.json``, the tables in the README, the claims page, the landing page
-and the docs site, and every ``data-figure`` in those pages. The figures that compare us with
-instruments come from ``scripts/station_check.py`` and ``scripts/instrument_check.py``, so run those
-first. ``tests/test_public_numbers.py`` fails when any of them is stale.
+Writes ``data/public_numbers.json``, the tables in the README, the claims page, the landing page and
+the docs site, and every ``data-figure`` in those pages. The table of midday bans comes from
+``calendar_ban``. The figures that compare us with instruments come from ``scripts/station_check.py``
+and ``scripts/instrument_check.py``, so run those first. ``tests/test_public_numbers.py`` fails when
+any of them is stale.
 
     uv run --extra api --extra ml python scripts/public_numbers.py
 """
@@ -14,12 +15,16 @@ from __future__ import annotations
 import json
 import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from heatguard import planning  # noqa: E402
+from heatguard import calendar_ban, planning  # noqa: E402
+from heatguard.types import MetabolicCategory  # noqa: E402
+from heatguard.worktables import WBGT_TLV  # noqa: E402
 
 OUT = ROOT / "data" / "public_numbers.json"
 STATION_CHECK = ROOT / "data" / "station_check.json"
@@ -33,6 +38,7 @@ STATIONS_START, STATIONS_END = "<!-- stations:start -->", "<!-- stations:end -->
 FORECASTS_START, FORECASTS_END = "<!-- forecasts:start -->", "<!-- forecasts:end -->"
 DATA_START, DATA_END = '<script type="application/json" id="cities">', "</script>"
 ROWS_START, ROWS_END = '<tbody id="city-rows">', "</tbody>"
+RULES_START, RULES_END = '<tbody id="rule-rows">', "</tbody>"
 FIGURE = re.compile(r'(data-figure="(\w+)\.(\w+)">)([^<]*)(?=<)')
 
 TASKS = [
@@ -56,17 +62,11 @@ def _clock(minute: int) -> str:
     return f"{minute // 60:02d}:{minute % 60:02d}"
 
 
-def _july(check: dict) -> dict:
-    """One month hour by hour: the picture on the landing page."""
-    month = next(m for m in check["months"] if m["month"].endswith("-07"))
-    heat = next(r for r in check["heatmap"]["rows"] if r["month"] == month["month"])
-    return {
-        "heavy_work_min_by_hour": heat["work_min"],
-        "moved_shift": [[b["start_min"], b["end_min"]] for b in month["blocks"]],
-        "ban": [check["ban_window"]["start_min"], check["ban_window"]["end_min"]],
-        "fits_today_h": month["usual_inside_h"],
-        "fits_moved_h": month["plan_inside_h"],
-    }
+def _packed(field: list[dict]) -> str:
+    """Each hour's WBGT as two hex digits, in tenths of a degree above 15 °C. 00: no weather."""
+    def two(x: float | None) -> str:
+        return "00" if x is None else f"{min(255, max(1, round((x - 15) * 10))):02x}"
+    return "".join(two(x) for day in field for x in day["wbgt_c"])
 
 
 def question(key: str) -> planning.ShiftQuestion:
@@ -84,6 +84,7 @@ def measure(key: str) -> dict:
     start, rest, back, end = USUAL[key]
     check = planning.site_check(question(key))
     days, person = check["period"]["days"], check["per_worker"]
+    ban = check["ban_window"]["start_min"], check["ban_window"]["end_min"]
     return {
         "city": check["site"]["name"],
         "summer": int(check["period"]["start"][:4]),
@@ -104,7 +105,15 @@ def measure(key: str) -> dict:
         "stopped_by_law_with_nights_h": person["banned_night_h"],
         "fits_today_h_per_day": round(person["usual_inside_h"] / days, 1),
         "fits_moved_h_per_day": round(person["plan_inside_h"] / days, 1),
-        "july": _july(check),
+        "no_heavy_work_h_per_day": check["heatmap"]["no_work_h"],
+        "ban": list(ban),
+        "ban_h_per_day": (ban[1] - ban[0]) / 60,
+        "ban_from": check["ban_season_start"],
+        "ban_to": check["ban_season_end"],
+        "moved_shift": {
+            m["month"]: [[b["start_min"], b["end_min"]] for b in m["blocks"]] for m in check["months"]
+        },
+        "heat": _packed(check["field"]),
     }
 
 
@@ -156,7 +165,46 @@ def _signed(value: float) -> str:
 
 
 def landing_data(cities: dict[str, dict]) -> str:
-    return json.dumps(cities, ensure_ascii=False, separators=(",", ":"))
+    """What the landing page draws its pictures from."""
+    drawn = ("from", "usual_blocks", "ban", "ban_from", "ban_to", "moved_shift", "heat")
+    return json.dumps(
+        {key: {name: c[name] for name in drawn} for key, c in cities.items()},
+        ensure_ascii=False, separators=(",", ":"),
+    )
+
+
+def landing_rows(cities: dict[str, dict]) -> str:
+    """The city table of the landing page. The ``<small>`` labels stand in for the headings on a phone."""
+    def shift(blocks: list[list[int]]) -> str:
+        return "<br>".join(f"{_clock(a)}–{_clock(b)}" for a, b in blocks)
+
+    return "".join(
+        f'\n        <tr><th scope="row">{c["city"]} <small>{c["summer"]}</small></th>'
+        f'<td class="heat" data-city="{key}"></td>'
+        f'<td class="usual"><small>Usual shift</small>{shift(c["usual_blocks"])}</td>'
+        f'<td class="fit">{c["fits_today_h_per_day"]} h <small>inside limits</small></td>'
+        f'<td class="moved"><small>Moved shift, July</small>{shift(c["moved_shift"][f"{c['summer']}-07"])}</td>'
+        f'<td class="fit">{c["fits_moved_h_per_day"]} h <small>inside limits</small></td></tr>'
+        for key, c in cities.items()
+    ) + "\n      "
+
+
+def rule_rows() -> str:
+    """The midday bans that the planner keeps to."""
+    def day(month_day: tuple[int, int]) -> str:
+        return f"{month_day[1]} {date(2000, month_day[0], 1):%B}"
+
+    def also(rule: calendar_ban.BanRule) -> str:
+        if rule.wbgt_cutoff_c is not None:
+            return f"Work also stops above {rule.wbgt_cutoff_c}&nbsp;°C WBGT, at any hour"
+        return f"Fine: {rule.fine_note}" if rule.fine_note else ""
+
+    return "".join(
+        f'\n        <tr><th scope="row">{planning.COUNTRIES[code][0]}</th>'
+        f"<td>{rule.daily_start:%H:%M}–{rule.daily_end:%H:%M}</td>"
+        f"<td>{day(rule.season_start)} to {day(rule.season_end)}</td><td>{also(rule)}</td></tr>"
+        for code, rule in calendar_ban.GCC_BANS.items()
+    ) + "\n      "
 
 
 def html_rows(cities: dict[str, dict]) -> str:
@@ -170,11 +218,13 @@ def html_rows(cities: dict[str, dict]) -> str:
 def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
     """Everything that a ``data-figure`` on the web can name."""
     checked = json.loads(INSTRUMENT_CHECK.read_text(encoding="utf-8"))
+    hot = checked["heat_figure"]["hot"]
     return cities | {
         "stations": json.loads(STATION_CHECK.read_text(encoding="utf-8"))["summary"],
         "meters": checked["heat_figure"],
-        "hottest": checked["heat_figure"]["hot"],
+        "hottest": hot | {"too_cool_c": -hot["difference_c"]},
         "corrected": checked["heat_figure"]["corrected"],
+        "limits": {"no_heavy_work_above_c": WBGT_TLV[MetabolicCategory.HEAVY]["25"]},
         "forecasts": checked["plans"]["gulf"] | {"count": checked["plans"]["forecasts"]},
     }
 
@@ -190,7 +240,8 @@ def _between(text: str, start: str, end: str, body: str) -> str:
 
 
 def main() -> None:
-    cities = {key: measure(key) for key in USUAL}
+    with ProcessPoolExecutor() as pool:
+        cities = dict(zip(USUAL, pool.map(measure, USUAL)))
     stations = json.loads(STATION_CHECK.read_text(encoding="utf-8"))["stations"]
     places = json.loads(INSTRUMENT_CHECK.read_text(encoding="utf-8"))["plans"]["gulf"]["by_place"]
     rows = table(list(cities.values()))
@@ -206,7 +257,8 @@ def main() -> None:
         (TABLE_PAGES[1], STATIONS_START, STATIONS_END, f"\n{station_table(stations)}\n"),
         (TABLE_PAGES[1], FORECASTS_START, FORECASTS_END, f"\n{forecast_table(places)}\n"),
         (LANDING, DATA_START, DATA_END, landing_data(cities)),
-        (LANDING, ROWS_START, ROWS_END, html_rows(cities)),
+        (LANDING, ROWS_START, ROWS_END, landing_rows(cities)),
+        (LANDING, RULES_START, RULES_END, rule_rows()),
         (SITE_CLAIMS, ROWS_START, ROWS_END, html_rows(cities)),
     ):
         page.write_text(_between(page.read_text(encoding="utf-8"), start, end, body), encoding="utf-8")
