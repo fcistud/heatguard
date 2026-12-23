@@ -180,6 +180,24 @@ def test_hour_estimated_vs_measured():
     assert "estimated_wbgt_c" in meas  # both shown for comparison
 
 
+@pytest.mark.parametrize("field, value", [
+    *((name, "NaN") for name in (
+        "tdb", "rh", "wind", "solar", "measured_wbgt", "weight_kg", "height_m",
+    )),
+    ("weight_kg", "Infinity"), ("weight_kg", "0"), ("height_m", "-1"), ("age", "-3"),
+])
+def test_decide_refuses_numbers_that_would_hang_the_body_model(field, value):
+    """JSON allows no NaN, but Python's parser does, and one request froze a worker for good."""
+    known = {"tdb": "39", "rh": "35"} | {field: value}
+    body = "{" + ", ".join(f'"{k}": {v}' for k, v in known.items()) + "}"
+    r = client.post("/decide", content=body, headers={"content-type": "application/json"})
+    assert r.status_code == 422, r.text
+
+
+def test_hour_measured_nan_422():
+    assert client.get("/hour/dubai/2025-05-16/12?measured_wbgt=nan").status_code == 422
+
+
 def test_hour_measured_out_of_range_422():
     assert client.get("/hour/dubai/2025-05-16/12?measured_wbgt=99").status_code == 422
 

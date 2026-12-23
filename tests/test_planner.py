@@ -160,6 +160,46 @@ def test_no_weather_means_no_plan(grids):
     assert (plan.status, plan.slots, plan.inside_h) == ("no_data", (), 0.0)
 
 
+def _without_hour(grid, day, hour):
+    """The same weather with one hour missing on one day."""
+    tdb = grid.slots.tdb_c.copy()
+    first = grid.day_start(day) + hour * 2
+    tdb[first:first + 2] = np.nan
+    return P.HeatGrid(replace(grid.slots, tdb_c=tdb))
+
+
+@pytest.mark.parametrize("hour, planned", [
+    (5, False),   # in the moved shift
+    (16, False),  # in the usual shift
+    (13, True),   # in the midday break
+    (23, True),   # at night
+])
+def test_a_shift_is_never_planned_across_missing_weather(grids, hour, planned):
+    """A blank hour once sent the body model into an endless loop."""
+    days = [date(2025, 7, 14), date(2025, 7, 15), date(2025, 7, 16)]
+    request = replace(REQUEST, usual=SPLIT_SHIFT)
+    whole = P.plan_days(grids["dubai"], days, request)
+    assert whole[0].pattern[0] <= 2 * 5 < whole[0].pattern[1]
+    holed = P.plan_days(_without_hour(grids["dubai"], days[1], hour), days, request)
+    assert [p.status != "no_data" for p in holed] == [True, planned, True]
+    assert planned or holed[1].slots == ()
+
+
+def test_a_missing_row_does_not_shift_the_rest_of_the_day(grids):
+    """Without the check, every later half hour of that day would be read an hour early."""
+    grid, day = grids["dubai"], date(2025, 7, 15)
+    first = grid.day_start(day) + 6
+    keep = np.r_[0:first, first + 2:len(grid.slots)]
+    slots = grid.slots
+    columns = {
+        name: getattr(slots, name)[keep] for name in (
+            "tdb_c", "rh_pct", "wind_ms", "pressure_hpa", "shortwave_wm2", "direct_wm2", "cossza",
+        )
+    }
+    holed = replace(slots, starts=tuple(slots.starts[i] for i in keep), **columns)
+    assert P.plan_day(P.HeatGrid(holed), day, REQUEST).status == "no_data"
+
+
 def test_indoor_work_may_continue_during_a_ban_but_shade_may_not():
     grid = _grid(tdb=22.0, sun=200.0)
     midday = P.ShiftPattern(12 * 60, 15 * 60)

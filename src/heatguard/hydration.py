@@ -61,6 +61,17 @@ def _clamp_rh(tdb_c, rh_pct):
     return np.where(inside, rh_pct, 100.0 * np.clip(pa, _PA_MIN, _PA_MAX) / p_sat)
 
 
+def _check_numbers(weight: float, height: float, **inputs) -> None:
+    """Refuse what the library's solver cannot finish: given a NaN, it loops forever."""
+    bad = [name for name, value in inputs.items() if not np.all(np.isfinite(value))]
+    bad += [
+        name for name, value in (("weight", weight), ("height", height))
+        if not (math.isfinite(value) and value > 0)
+    ]
+    if bad:
+        raise ValueError(f"cannot model body heat without a usable {' or '.join(bad)}")
+
+
 def _run_phs(c: Conditions, worker: Worker, met: float, duration_min: int):
     # Clamp inputs to the ISO 7933 Annex A applicability envelope so the model
     # stays solvable in Gulf extremes (tr<=60 desert globe, tdb<=50, v<=3, vapour
@@ -76,13 +87,15 @@ def _run_phs_impl(c: Conditions, worker: Worker, met: float, duration_min: int):
     tdb = max(15.0, min(50.0, c.weather.tdb_c))
     tr = max(0.0, min(60.0, c.globe_c))
     v = max(0.3, min(3.0, c.weather.wind_ms))
+    rh = float(_clamp_rh(tdb, c.weather.rh_pct))
+    _check_numbers(worker.weight_kg, worker.height_m, tdb=tdb, tr=tr, v=v, rh=rh, met=met)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         result = phs(
             tdb=tdb,
             tr=tr,                        # radiant load from the globe temperature (never just tdb under sun)
             v=v,
-            rh=float(_clamp_rh(tdb, c.weather.rh_pct)),
+            rh=rh,
             met=_clamp_met(met),
             clo=_CLO_GULF_CONSTRUCTION,
             posture=c.posture.value,
@@ -160,12 +173,17 @@ def _run_phs_arrays(
     state = {
         key: _column(_START[key] if carry is None else getattr(carry, key), n) for key in _CARRY
     }
+    inputs = {
+        "tdb": tdb,
+        "tr": np.clip(_column(globe_c, n), 0.0, 60.0),
+        "v": np.clip(_column(wind_ms, n), 0.3, 3.0),
+        "rh": _column(_clamp_rh(tdb, _column(rh_pct, n)), n),
+        "met": np.clip(_column(met, n), PHS_MET_MIN, PHS_MET_MAX),
+        **state,
+    }
+    _check_numbers(weight_kg, height_m, **inputs)
     return phs(
-        tdb=tdb,
-        tr=np.clip(_column(globe_c, n), 0.0, 60.0),
-        v=np.clip(_column(wind_ms, n), 0.3, 3.0),
-        rh=_column(_clamp_rh(tdb, _column(rh_pct, n)), n),
-        met=np.clip(_column(met, n), PHS_MET_MIN, PHS_MET_MAX),
+        **inputs,
         clo=_column(_CLO_GULF_CONSTRUCTION, n),
         wme=_column(0.0, n),
         posture=["standing"] * n,
@@ -176,7 +194,6 @@ def _run_phs_arrays(
         drink=1,
         round_output=False,
         limit_inputs=False,  # already clamped above
-        **state,
     )
 
 

@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
+
+import numpy as np
+import pytest
 
 from heatguard import hydration
 from heatguard.scheduler import build_conditions
@@ -118,3 +122,28 @@ def test_strain_carries_over_between_hours():
 def test_a_fresh_body_has_resting_values():
     assert hydration.core_c(None) == 36.8
     assert hydration.sweat_l(None) == 0.0
+
+
+HOT = {"tdb_c": 40.0, "globe_c": 55.0, "wind_ms": 2.0, "rh_pct": 30.0, "met": 3.9}
+
+
+@pytest.mark.parametrize("blank", list(HOT))
+def test_a_blank_reading_is_refused_instead_of_looping_forever(blank):
+    with pytest.raises(ValueError, match="usable"):
+        hydration.advance(hydration.ShiftSegment(minutes=30, **(HOT | {blank: math.nan})))
+
+
+def test_a_blank_reading_among_good_ones_is_refused():
+    with pytest.raises(ValueError, match="usable rh"):
+        hydration.max_safe_minutes_batch(
+            np.full(3, 40.0), np.full(3, 55.0), np.full(3, 2.0), np.array([30.0, np.nan, 30.0]),
+            MC.HEAVY, acclimatized=True,
+        )
+
+
+@pytest.mark.parametrize("body", [
+    {"weight_kg": math.nan}, {"weight_kg": 0.0}, {"height_m": math.nan}, {"height_m": -1.0},
+])
+def test_an_impossible_body_is_refused(riyadh, veteran, body):
+    with pytest.raises(ValueError, match="usable"):
+        hydration.max_safe_minutes(_cond(riyadh, 9, 39, 35, 720), replace(veteran, **body))

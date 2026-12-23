@@ -106,6 +106,19 @@ def test_missing_weather_allows_no_work():
     assert (np.delete(minutes, touched) == 60).all()
 
 
+@pytest.mark.parametrize("field", ["rh_pct", "shortwave_wm2", "direct_wm2"])
+def test_a_slot_needs_humidity_and_sunlight_too(field):
+    """Missing sunlight read as zero would make noon look like night."""
+    samples = _samples(25, tdb=20.0)
+    samples[12] = replace(samples[12], **{field: float("nan")})
+    series = S.build_slots(samples, get_site("riyadh"))
+    assert not series.valid.all()
+    minutes = S.work_minutes_per_hour(
+        S.heat_load(series, Exposure.SUN), MC.LIGHT, WORKERS["veteran"]
+    )
+    assert (minutes[~series.valid] == 0).all()
+
+
 def test_null_cells_become_nan_only_when_asked():
     payload = {
         "utc_offset_seconds": 10800,
@@ -114,8 +127,8 @@ def test_null_cells_become_nan_only_when_asked():
             "temperature_2m": [None, 40.0],
             "relative_humidity_2m": [20, None],
             "wind_speed_10m": [2, 2],
-            "shortwave_radiation": [500, 600],
-            "direct_radiation": [400, 500],
+            "shortwave_radiation": [None, 600],
+            "direct_radiation": [400, None],
             "dew_point_2m": [10, 10],
             "surface_pressure": [940, 940],
         },
@@ -123,6 +136,7 @@ def test_null_cells_become_nan_only_when_asked():
     site = get_site("riyadh")
     strict = openmeteo.parse_samples(payload, site, missing_as_nan=True)
     assert math.isnan(strict[0].tdb_c) and math.isnan(strict[1].rh_pct)
+    assert math.isnan(strict[0].shortwave_wm2) and math.isnan(strict[1].direct_wm2)
     lenient = openmeteo.parse_samples(payload, site)
     assert lenient[0].tdb_c == 0.0 and lenient[1].rh_pct == 30.0
 

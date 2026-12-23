@@ -28,7 +28,7 @@ _INDOOR_AIR_SPEED_MS = 0.3  # still air inside a building shell
 
 @dataclass(frozen=True, slots=True)
 class SlotSeries:
-    """Mean weather per slot. Slots without a usable temperature or humidity are NaN."""
+    """Mean weather per slot. A slot missing its temperature, humidity or sunlight is not valid."""
 
     site: Site
     minutes: int
@@ -46,7 +46,7 @@ class SlotSeries:
 
     @property
     def valid(self) -> np.ndarray:
-        return np.isfinite(self.tdb_c) & np.isfinite(self.rh_pct)
+        return np.isfinite([self.tdb_c, self.rh_pct, self.shortwave_wm2, self.direct_wm2]).all(axis=0)
 
 
 @dataclass(frozen=True, slots=True)

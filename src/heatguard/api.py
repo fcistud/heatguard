@@ -6,6 +6,7 @@ Thin layer over ``heatguard.service``.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import sys
 import time
@@ -15,10 +16,12 @@ from datetime import date
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query, Response
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import health as health_probes
 from . import planning, service
@@ -170,6 +173,16 @@ app = FastAPI(
     description="Adaptive WBGT-driven work-rest-hydration scheduler for Gulf outdoor crews.",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def _refuse_invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's own reply, except that NaN and infinity are echoed as text.
+
+    The reply quotes the refused value, and JSON has no way to write those two.
+    """
+    detail = json.loads(json.dumps(jsonable_encoder(exc.errors())), parse_constant=str)
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 def register_cors_middleware(
@@ -533,6 +546,8 @@ def compliance_export(site_key: str, fmt: str = Query("csv", pattern="^(csv|json
 
 
 class DecideRequest(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     site_key: str = "riyadh"
     tdb: float = Field(..., ge=-10, le=60, description="air temperature degC")
     rh: float = Field(..., ge=0, le=100, description="relative humidity %")
@@ -544,9 +559,9 @@ class DecideRequest(BaseModel):
     acclimatized: bool = True
     experienced: bool = False
     measured_wbgt: float | None = Field(None, ge=0, le=60)
-    weight_kg: float = 75.0
-    height_m: float = 1.75
-    age: int = 30
+    weight_kg: float = Field(75.0, ge=30, le=250)
+    height_m: float = Field(1.75, ge=1.2, le=2.4)
+    age: int = Field(30, ge=14, le=100)
     has_comorbidity: bool = False
 
 

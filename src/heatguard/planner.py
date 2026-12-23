@@ -754,7 +754,7 @@ def plan_days(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> lis
     tasks = [t for t, q in zip(request.tasks, quota) if q]
     quota = [q for q in quota if q]
 
-    usable = [d for d in days if _has_data(grid, d, usual)]
+    usable = [d for d in days if _covered(grid, d, usual)]
     minutes = np.zeros((len(usable), HORIZON_SLOTS, len(tasks)))
     for row, day in enumerate(usable):
         base = grid.day_start(day)
@@ -767,7 +767,7 @@ def plan_days(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> lis
     plans = {
         day: _fill_day(grid, day, request, tasks, quota, pattern, minutes[row])
         for row, day in enumerate(usable)
-        if pattern is None or grid.day_start(day) + pattern[3] <= len(grid.slots)
+        if pattern is None or _covered(grid, day, _slots_of(pattern))
     }
     worked = _hours_used(pattern, plans.values()) if pattern else None
     return [
@@ -795,11 +795,15 @@ def _hours_used(pattern: Shape, plans: Iterable[DayPlan]) -> Shape | None:
     return start, first_end, second_start, finish
 
 
-def _has_data(grid: HeatGrid, day: date, usual: Sequence[int]) -> bool:
-    base = grid.day_start(day)
-    if base is None or base + usual[-1] >= len(grid.slots):
+def _covered(grid: HeatGrid, day: date, offsets: Sequence[int]) -> bool:
+    """Whether we have weather for every one of these half hours. We never plan across a gap."""
+    base, last = grid.day_start(day), int(offsets[-1])
+    if base is None or base + last >= len(grid.slots):
         return False
-    return grid.slots.valid[base + usual[0]: base + usual[-1] + 1].mean() >= 0.75
+    elapsed = grid.slots.starts[base + last] - grid.slots.starts[base]
+    return elapsed == last * timedelta(minutes=SLOT_MINUTES) and bool(
+        grid.slots.valid[base + np.asarray(offsets)].all()
+    )
 
 
 def _no_data(day: date, request: PlanRequest) -> DayPlan:

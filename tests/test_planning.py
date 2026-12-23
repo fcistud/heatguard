@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -227,3 +228,21 @@ def test_repeat_questions_reuse_the_heat_grid():
         tasks = [QUESTION["tasks"][0] | {"hours": hours}]
         assert ask(replay=True, tasks=tasks).status_code == 200
     assert len(planning._grids) == 1
+
+
+@pytest.mark.parametrize("path", ["/plan", "/site-check"])
+@pytest.mark.parametrize("old, new", [
+    ('"meter_offset_c": 0.5', '"meter_offset_c": NaN'),
+    ('"hours": 3', '"hours": NaN'),
+    ('"hours": 3', '"hours": Infinity'),
+])
+def test_a_number_that_is_not_a_number_is_refused(path, old, new):
+    question = copy.deepcopy(QUESTION) | {"meter_offset_c": 0.5}
+    if path == "/site-check":
+        question.pop("replay_from", None)
+    body = json.dumps(question)
+    assert old in body
+    response = client.post(
+        path, content=body.replace(old, new, 1), headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 422, response.text

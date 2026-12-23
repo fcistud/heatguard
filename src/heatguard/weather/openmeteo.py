@@ -46,6 +46,9 @@ HOURLY_VARS = [
     "dew_point_2m",
     "surface_pressure",
 ]
+_NEEDED_TO_PLAN = {
+    "temperature_2m", "relative_humidity_2m", "shortwave_radiation", "direct_radiation",
+}
 
 
 def _slug(site: Site) -> str:
@@ -114,8 +117,9 @@ def parse_samples(
     values. Most callers want :func:`_parse`; the planner uses these raw samples
     to interpolate inside the hour.
 
-    ``missing_as_nan`` keeps null temperature and humidity as NaN. The planner needs
-    that: a missing temperature read as 0 degC would look like perfect working weather.
+    ``missing_as_nan`` keeps null temperature, humidity and sunlight as NaN. The planner
+    needs that: a missing temperature read as 0 degC would look like perfect working
+    weather, and missing sunlight read as 0 would make noon look like night.
     """
     global _LAST_SUBSTITUTIONS
     # Clear first so a mid-parse failure never leaves a prior call's summary.
@@ -140,7 +144,7 @@ def parse_samples(
             v = cols[key][i]
             if v is None:
                 substitutions[key] = substitutions.get(key, 0) + 1
-                if missing_as_nan and key in ("temperature_2m", "relative_humidity_2m"):
+                if missing_as_nan and key in _NEEDED_TO_PLAN:
                     return float("nan")
                 return default
             return float(v)
