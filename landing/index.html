@@ -221,7 +221,7 @@
       <div>
         <h2>The ban covers midday. The heat starts much earlier.</h2>
         <p>Take an ordinary Dubai summer shift: 06:00 to 11:00 and 15:00 to 18:00, clear of the midday ban. In summer 2025 that put each person past published heat limits for <strong><span data-figure="dubai.hours_past_limits">720</span> of <span data-figure="dubai.scheduled_h">1,096</span> scheduled hours</strong>. None of those were banned hours. <span data-figure="dubai.hours_past_limits_before_ban_season">173</span> of them came before 15 June, when the ban starts.</p>
-        <p class="soft">A site can stop and lose the hours, or work on and put people at risk. Moving the shift is the third option. It fits about half to two thirds more work inside the limits.</p>
+        <p class="soft">A site can stop and lose the hours, or work on and put people at risk. Moving the shift is the third option. With that summer's weather, it fits about half to two thirds more work inside the limits. A plan has to start from a forecast, and then it fits about a third more.</p>
         <p class="soft">New arrivals are at the highest risk. In the United States, 50–70% of outdoor heat deaths happen in the first few days of working in the heat, <a href="https://www.osha.gov/heat">according to OSHA</a>.</p>
       </div>
       <div>
@@ -242,7 +242,7 @@
         <tbody id="city-rows"><tr><td>Dubai, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.7 h</td><td class="n">4.6 h</td></tr><tr><td>Abu Dhabi, 2025</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">2.5 h</td><td class="n">4.0 h</td></tr><tr><td>Riyadh, 2024</td><td class="shift-col">06:00–11:00, 15:00–18:00</td><td class="n">5.9 h</td><td class="n">6.8 h</td></tr><tr><td>Doha, 2024</td><td class="shift-col">05:00–10:00, 15:30–18:30</td><td class="n">3.0 h</td><td class="n">3.8 h</td></tr><tr><td>Kuwait City, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">4.8 h</td><td class="n">5.5 h</td></tr><tr><td>Muscat, 2024</td><td class="shift-col">06:00–11:00, 15:30–18:30</td><td class="n">2.8 h</td><td class="n">4.2 h</td></tr><tr><td>Manama, 2024</td><td class="shift-col">06:00–11:00, 16:00–19:00</td><td class="n">2.2 h</td><td class="n">3.1 h</td></tr></tbody>
       </table>
     </div>
-    <p class="small" style="margin-top:16px">For 3 hours of heavy, 3 of moderate and 2 of light work in the sun, by people used to the heat. The moved shift may start at 04:00 and end at 20:00. These are calculations on recorded weather, not results from a crew. With readings from <span data-figure="stations.count">14</span> weather stations instead, moving the shift added <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day. <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">How we work them out</a>.</p>
+    <p class="small" style="margin-top:16px">For 3 hours of heavy, 3 of moderate and 2 of light work in the sun, by people used to the heat. The moved shift may start at 04:00 and end at 20:00. These are calculations on recorded weather, not results from a crew. With readings from <span data-figure="stations.count">14</span> weather stations instead, moving the shift added <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day. A plan made from a forecast gains less: on <span data-figure="forecasts.count">30</span> past forecasts, a site with a heat meter kept <span data-figure="forecasts.gain_kept_pct">83</span>% of the gain. <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">How we work them out</a>.</p>
   </div>
 </section>
 
@@ -254,6 +254,7 @@
         <h3>A plan for tomorrow's shift</h3>
         <p class="soft">Enter the site, the usual hours and the jobs. You get the hours to work, which job goes where, and how many minutes to rest in each hour.</p>
         <p class="soft">If your site can't start before six or can't split the shift, say so. The plan works inside your limits and shows what each one costs you.</p>
+        <p class="soft">The forecast picks the hours, and it can be 2 °C out. So on the day, read a heat meter where the crew works. The plan gives the highest reading each part can take, and what to do above it.</p>
         <p><a href="/dashboard/#plan">Plan a shift</a></p>
       </div>
       <div class="shot wide"><img src="img/plan.png" width="1764" height="1288" alt="A shift plan for a Dubai crew, with working hours, job order and minutes of rest for each hour" /></div>
@@ -281,7 +282,7 @@
   <div class="wrap">
     <h2>How it works</h2>
     <ol class="steps">
-      <li><h3>Weather</h3><p>Hourly temperature, humidity, wind and sun at your site, forecast or recorded. One reading from a heat meter on site can correct it.</p></li>
+      <li><h3>Weather</h3><p>Hourly temperature, humidity, wind and sun at your site, forecast or recorded. Readings from a heat meter on site can correct it.</p></li>
       <li><h3>Heat stress</h3><p>Converted to wet-bulb globe temperature, the measure that ISO, ACGIH and Qatar's heat law use.</p></li>
       <li><h3>Limits</h3><p>Published work and rest times for each hour, by how hard the job is. New arrivals build up over five days. A body-temperature model checks the whole shift.</p></li>
       <li><h3>Law</h3><p>Each country's midday ban is fixed. The plan never uses banned hours, whatever the forecast says.</p></li>
@@ -295,7 +296,7 @@
     <div>
       <h2>What it won't do</h2>
       <p><strong>It won't make a Gulf summer day eight hours long.</strong> <span class="soft">On the humid coast only three to five of eight hours fit inside the limits, even with the best plan. A site that works through the heat today will lose hours by following it.</span></p>
-      <p><strong>It hasn't been proved on a site.</strong> <span class="soft">This is a prototype. Our heat estimate comes from weather models. Against <span data-figure="stations.count">14</span> weather stations it was within 2 °C <span data-figure="stations.within_2c_pct">88</span>% of the time. It hasn't been compared with a heat meter on a building site.</span></p>
+      <p><strong>It hasn't been proved on a site.</strong> <span class="soft">This is a prototype. Our heat estimate comes from weather models. It was within 2 °C <span data-figure="stations.within_2c_pct">88</span>% of the time against <span data-figure="stations.count">14</span> weather stations, and <span data-figure="meters.within_2c_pct">79</span>% against <span data-figure="meters.meters">31</span> government heat meters in Singapore. It was too cool when it was hottest, so don't run a plan without a meter. Nobody has compared it with one on a building site.</span></p>
       <p><strong>It doesn't show that anyone rested.</strong> <span class="soft">It gives advice and keeps a record of that advice. It is not certified safety equipment, and it is not legal advice.</span></p>
     </div>
     <div>
@@ -303,12 +304,14 @@
       <dl class="faq">
         <dt>Does it replace the midday ban?</dt>
         <dd>No. The ban is the law, and every plan keeps to it. HeatGuard deals with the hours around it.</dd>
+        <dt>Why not just buy a heat meter?</dt>
+        <dd>Do buy one. A basic one costs under £200, and the plan needs it. But a meter says when to stop, not when to start. On <span data-figure="forecasts.count">30</span> past forecasts for the Gulf, a meter at today's times fitted <span data-figure="forecasts.usual_h">3.7</span> hours a day inside the limits. Our plan and a meter fitted <span data-figure="forecasts.inside_h">4.8</span>.</dd>
         <dt>What if we can't start at four in the morning?</dt>
         <dd>Set your own earliest start and latest finish. Any shift that reaches cooler hours helps.</dd>
         <dt>What happens to people's pay?</dt>
         <dd>HeatGuard plans hours, not wages. A shorter day outdoors can mean less pay for people on hourly rates or overtime. Settle that with the crew before you change the shift.</dd>
         <dt>What do you need from us?</dt>
-        <dd>A location, the usual hours and the jobs. No names and no health data.</dd>
+        <dd>A location, the usual hours, the jobs and a heat meter on site. No names and no health data.</dd>
       </dl>
     </div>
   </div>
@@ -331,7 +334,7 @@
     <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md">What we claim, and what we don't</a>
     <a href="https://github.com/fcistud/heatguard">Source code</a>
     <a data-contact href="#">Contact</a>
-    <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). HeatGuard is a prototype, not certified safety equipment.</p>
+    <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). Heat-meter readings from Singapore's <a href="https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view">National Environment Agency</a> (<a href="https://data.gov.sg/open-data-licence">Open Data Licence</a>). HeatGuard is a prototype, not certified safety equipment.</p>
   </div>
 </footer>
 

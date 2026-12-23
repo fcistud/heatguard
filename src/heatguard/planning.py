@@ -1,7 +1,7 @@
 """Planner service: a site's answers in, a plan, a crew card or a season check out.
 
-Joins the pure engine (``planner``, ``season_check``, ``crew_card``) to weather and the
-site list. Nothing a customer types is stored or logged.
+Joins the pure engine (``planner``, ``season_check``, ``crew_card``, ``meter``) to weather and
+the site list. Nothing a customer types is stored or logged.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 import numpy as np
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from . import borders, calendar_ban, crew_card, planner, season_check
+from . import borders, calendar_ban, crew_card, meter, planner, season_check
 from .sites import get_site
 from .slots import SLOT_MINUTES, build_slots
 from .types import Exposure, MetabolicCategory, Site
@@ -272,7 +272,6 @@ def _day_payload(
 ) -> dict:
     country = grid.slots.site.country
     window = calendar_ban.ban_window_today(country, plan.day)
-    exposed = [s for s in plan.slots if s.new_arrival_min_per_hour > 0]
     step = timedelta(minutes=SLOT_MINUTES)
     midnight = datetime.combine(plan.day, datetime.min.time())
 
@@ -320,9 +319,23 @@ def _day_payload(
         ],
         "new_arrivals": {
             "task": plan.new_arrival_task.name,
-            "start_min": minute(exposed[0].start),
-            "end_min": minute(exposed[-1].start + step),
-        } if exposed else None,
+            "blocks": [
+                {"start_min": minute(run[0].start), "end_min": minute(run[-1].start + step)}
+                for run in plan.new_arrival_blocks()
+            ],
+        } if plan.new_arrival_blocks() else None,
+        "meter": [
+            {
+                "start_min": minute(c.start),
+                "end_min": minute(c.end),
+                "task": c.task.name,
+                "new_arrivals": c.new_arrivals,
+                "work_min": c.work_min_per_hour,
+                "up_to_c": c.up_to_c,
+                "less": [{"work_min": work, "up_to_c": up_to} for work, up_to in c.less],
+            }
+            for c in meter.checks(grid, plan)
+        ],
         "strain": {
             "peak_core_c": round(plan.peak_core_c, 1),
             "sweat_l": _hours(plan.sweat_l),

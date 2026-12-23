@@ -1,5 +1,5 @@
 import type {
-  LeverId, PlanDay, PlanResponse, PlanSlot, PlanStatus, ShiftLimits, TaskHours, TimeBlock,
+  LeverId, MeterCheck, PlanDay, PlanResponse, PlanSlot, PlanStatus, ShiftLimits, TaskHours, TimeBlock,
 } from "../types";
 import type { SiteForm } from "./question";
 import { usualBlocks } from "./question";
@@ -35,6 +35,12 @@ export function cycle(workMin: number): string {
   if (workMin <= 0) return "Rest in shade";
   if (workMin >= 60) return "Normal breaks";
   return `${workMin} min work, ${60 - workMin} min rest`;
+}
+
+/** "30 min work an hour up to 30.0, 15 min up to 31.5, then stop" */
+export function whenHotter({ less }: MeterCheck): string {
+  const steps = less.map((s, i) => `${s.work_min} min${i ? "" : " work an hour"} up to ${s.up_to_c.toFixed(1)}`);
+  return steps.length ? `${steps.join(", ")}, then stop` : "stop";
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;

@@ -112,6 +112,10 @@ function Worth({
           {priced && `. That is ${money(lostNow)} against ${money(lostPlan)} for ${crew} people`}.
         </li>
       </ul>
+      <p className="mt-3 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+        This uses the weather as it turned out. A plan made from a forecast gains less by moving the
+        shift: about 80% as much in our test on past forecasts, with a heat meter on site.
+      </p>
       <Field
         label={`Cost of one worker-hour${CURRENCY[check.site.country] && ` (${CURRENCY[check.site.country]})`}`}
         hint="Wages, housing, transport and overheads. Stays in this browser."

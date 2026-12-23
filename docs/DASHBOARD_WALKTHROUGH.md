@@ -31,6 +31,9 @@ Open **Shift plan**. The site and jobs carry over.
   banned hours.
 - **What would add more hours** shows what each of their own limits costs. This is where you learn what
   they can't change: lighting, transport, noise, pours, prayer times.
+- **On the day, read a heat meter** gives the highest reading each part of the plan can take, and what to
+  do above it. Ask if they own a meter and who reads it. **Print a sheet for the readings** gives the
+  supervisor something to fill in.
 - **New arrivals** get a shorter day that builds up over five days.
 - **Card for the crew** prints the plan or sends it to a phone. Only the English is checked.
 
@@ -57,8 +60,13 @@ manager or a researcher may want this. Most people don't.
 **"Our people want the hours."** Take this seriously. Fewer hours can mean less pay. Ask how pay works
 and whether other work is available indoors or in shade.
 
-**"Is the heat figure right?"** It is an estimate. Against 14 weather stations it was within 2 °C 88% of
-the time. Offer to compare it with a meter on their site. That is the cheapest first step we have.
+**"Is the heat figure right?"** It is an estimate. It was within 2 °C 88% of the time against 14 weather
+stations, and 79% of the time against 31 heat meters in Singapore. It was too cool when it was hottest.
+Offer to compare it with a meter on their site. That is the cheapest first step we have.
+
+**"Why not just buy a meter?"** They should. A basic one costs under £200, and the plan needs it. But a
+meter says when to stop, not when to start. On 30 past forecasts, a meter at today's times fitted 3.7
+hours a day inside the limits. Our plan and a meter fitted 4.8.
 
 **"Does the inspector accept this?"** We don't know. It helps them keep to the ban. It is not legal advice.
 

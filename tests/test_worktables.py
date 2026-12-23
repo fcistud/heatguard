@@ -115,3 +115,14 @@ def test_met_units_in_phs_valid_window_for_work_categories():
     # moderate/heavy/very-heavy must be inside PHS validity [1.72, 7.74]
     for cat in (MC.MODERATE, MC.HEAVY, MC.VERY_HEAVY):
         assert 1.72 <= wt.met_for_category(cat) <= 7.74
+
+
+@pytest.mark.parametrize("acclimatized", [ACC, UNACC])
+@pytest.mark.parametrize("cat", [MC.LIGHT, MC.MODERATE, MC.HEAVY, MC.VERY_HEAVY])
+def test_the_highest_reading_is_the_table_read_backwards(cat, acclimatized):
+    """For any meter reading, "up to" says yes exactly when the table does."""
+    for work_min in (15, 20, 30, 40, 45, 50, 60):
+        up_to = wt.highest_wbgt(work_min, cat, acclimatized)
+        for tenths in range(200, 360):
+            reading = tenths / 10
+            assert (reading <= up_to) == (60 * frac(reading, cat, acclimatized) >= work_min), (work_min, reading)

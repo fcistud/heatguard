@@ -44,7 +44,9 @@ scheduler needs).
 |---|---|---|---|
 | **Open-Meteo Historical (Archive) API** — `archive-api.open-meteo.com/v1/archive` | free | **uses-now** | Key-less ERA5/ERA5-Land reanalysis, hourly, **1940→present**, global. All 7 variables confirmed; wind requestable in m/s, pressure in hPa. |
 | **Open-Meteo Forecast API** — `api.open-meteo.com/v1/forecast` | free | **uses-now** | Same variables; near-live signal (`fetch_forecast`). Not cached in-repo (hits network). |
-| **NOAA GHCNh** hourly stations — `noaa-ghcnh-pds` on AWS | free | **uses-now** | Air temperature, dew point and wind at 14 stations in and near the seven cities. `scripts/station_check.py` checks our weather against them. Not cached in-repo. |
+| **NOAA GHCNh** hourly stations — `noaa-ghcnh-pds` on AWS | free | **uses-now** | Air temperature, dew point and wind at 14 stations in and near the seven cities. `scripts/station_check.py` checks our weather against them. Only 30 days of 2026 are cached in-repo. |
+| **Singapore heat-stress meters** — NEA, `data.gov.sg` | free | **uses-now** | 31 outdoor WBGT meters, every 15 minutes, from an open API. `scripts/instrument_check.py` compares our heat figure and our plans with them. A sample from 2026 is in `data/instruments.npz`. |
+| **Open-Meteo open data** — `openmeteo` bucket on AWS | free | **uses-now** | Past ECMWF forecasts as they were issued, kept for about three months. We use 30 of them to test plans made in advance. |
 | **ERA5 single-levels** (Copernicus CDS) | free+reg | could-use | The authoritative source Open-Meteo repackages. 0.25° (~28 km), hourly, 1940→. Needs ECMWF/CDS account + per-dataset Copernicus licence; bulk requests queue; ERA5T ~5-day, final ERA5 ~2–3-month latency. |
 | **ERA5-Land** (Copernicus CDS) | free+reg | could-use | Land-only, 0.1° (~9–11 km), hourly, 1950→. Same registration/latency. |
 | **ERA5-HEAT** (C3S thermal-comfort) | free+reg | reference | ⚠️ **Contains UTCI + mean-radiant-temperature only — NOT WBGT.** Common misconception; there is no official Copernicus WBGT variable. Now spans 1940→near-real-time. |

@@ -112,6 +112,14 @@ WBGT = 0.7·T_nwb + 0.3·T_db                  (shade / no sun)</code></pre>
           <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day.
           <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#checked-against-weather-stations" target="_blank" rel="noopener">The results for each station</a>.
         </p>
+        <p>
+          Weather stations don't measure WBGT, so we also compared it with <span data-figure="meters.meters">31</span> outdoor heat
+          meters that Singapore's government runs. By day it was <span data-figure="meters.difference_c">0.9</span> °C too hot on average,
+          and within 2 °C <span data-figure="meters.within_2c_pct">79</span>% of the time. When a meter read 32 °C or more, ours was 1.1 °C
+          too cool. That is why a plan comes with the highest meter reading that each part of it can
+          take. Our model also assumes a 5 cm black globe. The standard one is 15 cm, and reads higher in
+          strong sun.
+        </p>
 
         <h2 id="work-rest">The work-rest cycle — ACGIH / ISO 7243 <a class="anchor" href="#work-rest">#</a></h2>
         <div class="explain">

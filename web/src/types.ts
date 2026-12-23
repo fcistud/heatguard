@@ -378,6 +378,17 @@ export interface PlanSlot {
   dark: boolean;
 }
 
+/** One stretch of the plan, and the readings on the site's heat meter that it can take. */
+export interface MeterCheck extends TimeBlock {
+  task: string;
+  new_arrivals: boolean;
+  work_min: number;
+  /** The planned work stands up to this WBGT. */
+  up_to_c: number;
+  /** Above it: work minutes an hour, and up to which reading. Past the last one, stop. */
+  less: { work_min: number; up_to_c: number }[];
+}
+
 /** One half hour of the day, whether or not anyone is on site. */
 export interface StripSlot {
   min: number;
@@ -406,7 +417,8 @@ export interface PlanDay {
   };
   tasks: TaskHours[];
   slots: PlanSlot[];
-  new_arrivals: ({ task: string } & TimeBlock) | null;
+  new_arrivals: { task: string; blocks: TimeBlock[] } | null;
+  meter: MeterCheck[];
   strain: {
     peak_core_c: number;
     sweat_l: number;

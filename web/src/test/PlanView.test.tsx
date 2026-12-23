@@ -49,6 +49,50 @@ describe("PlanView", () => {
     expect(rows[rows.length - 1]).toHaveTextContent("18:00");
   });
 
+  it("says which meter reading each stretch can take, and what to do above it", async () => {
+    const answer = planAnswer();
+    const [day] = answer.days;
+    day.new_arrivals = { task: "Snagging", blocks: [{ start_min: 240, end_min: 300 }, { start_min: 960, end_min: 990 }] };
+    day.meter.push({
+      start_min: 960, end_min: 990, task: "Snagging", new_arrivals: true, work_min: 15, up_to_c: 30, less: [],
+    });
+    plan.mockResolvedValue(answer);
+    show();
+    const table = await screen.findByRole("table", { name: "Meter readings" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("04:00–05:30");
+    expect(rows[0]).toHaveTextContent("Up to 27.5 °C: as planned");
+    expect(rows[0]).toHaveTextContent("Above that: 30 min work an hour up to 29.0, 15 min up to 30.5, then stop");
+    expect(rows[rows.length - 1]).toHaveTextContent("Snagging, new arrivalsUp to 30.0 °C: as plannedAbove that: stop");
+    expect(screen.getByText(/New arrivals: Snagging only, 04:00–05:00 and 16:00–16:30/)).toBeInTheDocument();
+  });
+
+  it("tells a site that has already entered a difference to adjust it, not to replace it", async () => {
+    plan.mockResolvedValue(planAnswer());
+    show({ ...DEFAULT_FORM, meterOffset: 2 });
+    expect(await screen.findByText(/already include the 2\s°C from your form/)).toHaveTextContent(
+      "adjust that number by the difference",
+    );
+    expect(screen.queryByText(/enter the difference on the form/)).not.toBeInTheDocument();
+  });
+
+  it("prints the meter sheet on its own, with a line to fill in for every hour", async () => {
+    plan.mockResolvedValue(planAnswer());
+    show();
+    const button = await screen.findByRole("button", { name: "Print a sheet for the readings" });
+    let printed;
+    const print = vi.spyOn(window, "print").mockImplementation(() => {
+      printed = document.body.dataset.print;
+    });
+    await userEvent.click(button);
+    print.mockRestore();
+    expect(printed).toBe("meter");
+    expect(document.body.dataset.print).toBeUndefined();
+    const lines = [...document.querySelectorAll(".print-meter tbody tr")].map((tr) => tr.textContent);
+    // 04:00–05:30, 05:30–06:30, 06:30–08:00, 16:00–17:00 and 17:00–18:00
+    expect(lines.map((x) => x?.slice(0, 5))).toEqual(["04:00", "05:00", "05:30", "06:30", "07:30", "16:00", "17:00"]);
+  });
+
   it("says so when the usual shift runs into the midday ban", async () => {
     const answer = planAnswer();
     for (const d of answer.days) d.usual.banned_h = 1.5;

@@ -85,6 +85,21 @@ def test_new_workers_get_their_own_hours_and_the_strictest_cycle(plan):
     assert ("normal breaks" if strictest == 60 else f"work {strictest} min") in line
 
 
+@pytest.mark.parametrize("arrived", [0, 3, 6])
+def test_new_workers_are_never_given_hours_when_nobody_is_on_site(grids, arrived):  # noqa: F811
+    """From day four their share of the shift can reach past the midday break."""
+    crew = P.Crew(size=50, new_arrivals=5, new_arrival_day=arrived)
+    crossed = 0
+    for day in grids["dubai"].days()[:20]:
+        plan = P.plan_day(grids["dubai"], day, replace(REQUEST, crew=crew))
+        line = next((x for x in _card(plan).splitlines() if x.startswith("New workers")), "")
+        times = re.findall(r"(\d\d:\d\d)-(\d\d:\d\d)", line)
+        on_site = [(f"{a:%H:%M}", f"{b:%H:%M}") for a, b in plan.blocks()]
+        assert all(any(a <= start and end <= b for a, b in on_site) for start, end in times), line
+        crossed += len(times) > 1
+    assert crossed or arrived < 3
+
+
 def test_a_crew_with_nobody_new_has_no_new_worker_line(grids):  # noqa: F811
     plan = P.plan_day(grids["dubai"], DAY, replace(REQUEST, crew=P.Crew(50)))
     assert "New workers" not in _card(plan)

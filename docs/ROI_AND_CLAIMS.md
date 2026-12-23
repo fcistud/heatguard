@@ -11,9 +11,11 @@ Neither holds up. Both are withdrawn, and the reasons are below.
 | Claim | What it rests on | Always add |
 |---|---|---|
 | In Dubai in summer 2025, an ordinary shift put each person past published heat limits for **720 of 1,096 scheduled hours**. None of them were banned hours. | Our engine on recorded weather | The city, the summer, the shift and the kind of work |
-| Moving that shift to cooler hours fits **4.6 hours a day inside the limits instead of 2.7**. | Our engine on recorded weather | "Of 8 scheduled", and that it is a calculation, not a trial |
+| Moving that shift to cooler hours fits **4.6 hours a day inside the limits instead of 2.7**. | Our engine on recorded weather | "Of 8 scheduled", that it is a calculation, not a trial, and that a plan made from a forecast gains less |
 | With readings from **14 weather stations** instead of our own weather, moving the shift added **0.6 to 1.8 hours** a day inside the limits. | [The station check](#checked-against-weather-stations) | "In seven Gulf cities", and that sunlight still came from our weather |
 | Our heat estimate was **within 2 °C 88% of the time** against those stations. | The same check | That a building site can differ from an airport |
+| On **30 real forecasts** in autumn 2026, our shift times and a heat meter fitted **4.8 hours a day inside the limits**. A meter at today's times fitted **3.7**. | [The forecast test](#checked-against-heat-meters-and-past-forecasts) | "At 13 Gulf weather stations", and that it is a calculation |
+| Against **31 government heat meters** in Singapore, our heat estimate was **within 2 °C 79% of the time**. | The same test | That it read 1.1 °C too cool when it was hottest |
 | HeatGuard never plans work in banned hours. | The code, and tests that fail if it does | Nothing |
 | New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
 | Rest, shade and water can protect kidneys. At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters fell from 21% to 1% over three harvests. | [Hansson et al. 2025](https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/) | One mill, the group at highest risk, and a programme that supervisors ran on site |
@@ -46,6 +48,9 @@ Per person, per day, averaged over one summer. Every shift is 8 hours and avoids
   limits.
 - **The ban** is the 2026 rule, applied to the recorded summer.
 - **The weather** is one recorded summer from Open-Meteo, which is modelled, not measured on a site.
+- **A real plan gains less.** These figures use the weather as it turned out. When we planned from past
+  forecasts instead, a site with a heat meter kept 83% of the gain
+  ([how we tested that](#checked-against-heat-meters-and-past-forecasts)).
 
 `scripts/public_numbers.py` writes the table. A test fails if the engine stops agreeing with it.
 
@@ -90,8 +95,87 @@ What it can't settle:
 - Weather models may already use airport readings, so a site far from an airport could do worse.
 - An airport is open and breezy. A building site often isn't. Dhahran is across the sea from Manama.
 
-A heat meter on the site is the only real test, and a basic one costs under £200.
 `scripts/station_check.py` repeats all of this.
+
+## Checked against heat meters and past forecasts
+
+The station check left two questions. Is our figure right where a real heat meter stands? And does a
+plan made from a forecast still hold when the day comes?
+
+### Heat meters
+
+Singapore's government runs 31 outdoor heat meters and
+[publishes what they read](https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view). We compared them with
+our figure on five days of every month of 2026, from 07:00 to 19:00.
+
+- **On average ours was 0.9 °C too hot.** It was within 1 °C of the meter 51% of the time, and within
+  2 °C 79% of the time.
+- **It was too cool when it was hottest.** When a meter read 32 °C or more, ours was 1.1 °C lower on
+  average.
+
+### Plans made from forecasts
+
+We took the forecast as it stood on each of 30 days from 20 September 2026, for the places where 13 Gulf
+weather stations stand, and planned the next three days from it. Then we scored the plans on what the
+stations read. This is the work that fits inside the limits, per person per day, if the crew rests by the
+heat at the station. On a site, a heat meter would show that.
+
+| Shift | Hours inside the limits |
+|---|---:|
+| Today's times | 3.7 h |
+| Our plan, made from the forecast | 4.8 h |
+| Our plan, had the weather been known in advance | 5.0 h |
+
+- **Every station gained**, by 0.6 to 1.5 hours a day.
+- **A plan needs a meter.** If nobody reads one, 13% of the planned work falls past the limits, or 0.7
+  hours a day. A crew that works straight through today's shift is past them for 4.3 hours.
+- **A meter alone isn't enough.** It says when to stop, not when to start. That is the difference
+  between 3.7 and 4.8 hours.
+- **The forecast failed in Muscat.** It was 2.0 °C too cool, and 41% of the planned work was past the
+  limits. Don't run a plan there without a meter.
+- **Correct our figure only if it is 1 °C or more out**, on average over three days of readings. In Muscat
+  that cut the planned work past the limits to 24%, and the plan promised 4.6 hours instead of 6.4, much
+  closer to the 3.5 the crew could keep. Smaller corrections did no good.
+- **The forecast itself** was within 2 °C of the station 90% of the time a day ahead, and 85% of the time
+  three days ahead.
+
+Hours in this table are again for a crew that rests by the heat at the station:
+
+<!-- forecasts:start -->
+| Station | Forecast heat minus theirs | Planned work past the limits, if nobody reads a meter | Today's times | Our plan | Weather known in advance |
+|---|---:|---:|---:|---:|---:|
+| Dubai Intl | 0.0 °C | 10% | 3.4 h | 4.5 h | 4.8 h |
+| Sharjah Intl | +0.1 °C | 7% | 3.7 h | 5.0 h | 5.2 h |
+| Al Maktoum Intl | −0.2 °C | 6% | 4.0 h | 5.5 h | 5.7 h |
+| Al Bateen | +0.1 °C | 14% | 3.2 h | 4.1 h | 4.5 h |
+| Abu Dhabi Intl | +0.3 °C | 10% | 4.3 h | 5.0 h | 5.6 h |
+| King Khalid Intl | −0.1 °C | 1% | 6.8 h | 7.7 h | 7.7 h |
+| Doha Intl | −0.5 °C | 24% | 2.4 h | 3.2 h | 3.3 h |
+| Hamad Intl | +0.2 °C | 12% | 3.1 h | 3.7 h | 4.0 h |
+| Umm Said | −0.4 °C | 15% | 3.2 h | 3.9 h | 4.3 h |
+| Kuwait Intl | −0.3 °C | 6% | 5.4 h | 6.8 h | 7.0 h |
+| Muscat Intl | −2.0 °C | 41% | 2.4 h | 3.8 h | 3.8 h |
+| Bahrain Intl | −0.2 °C | 19% | 2.5 h | 3.5 h | 3.6 h |
+| Dhahran (King Abdulaziz) | −0.3 °C | 12% | 3.6 h | 5.1 h | 5.3 h |
+<!-- forecasts:end -->
+
+**In Singapore** we scored the same plans on 30 of the meters, for a day shift from 08:00 to 17:00 that
+could move between 06:00 and 20:00. Today's times fit 4.6 hours. One shift a day does no better, at 4.2.
+A shift split by a long break fits 6.6.
+
+What these tests can't settle:
+
+- At the Gulf stations, sunlight still came from our weather.
+- All 30 days came after the summer bans had ended. Midsummer could turn out differently.
+- Singapore is cloudier than the Gulf, and its meters don't stand on building sites.
+- These were ECMWF's forecasts. A live plan uses the model that Open-Meteo picks for the place, which
+  can be another one.
+- Our calculation assumes a smaller black globe than a standard meter has. In strong sun the standard
+  one reads higher.
+
+Only a meter on a building site can settle the first question, and a basic one costs under £200.
+`scripts/instrument_check.py` repeats the tests without the network. `scripts/fetch_instruments.py`
+collects the data again.
 
 ## What it costs an employer
 
@@ -142,6 +226,7 @@ Until something has been measured, we don't claim it.
 
 ```bash
 python scripts/public_numbers.py     # the hours table
+python scripts/instrument_check.py   # heat meters and past forecasts
 heatguard roi dubai                  # the withdrawn cost model, with the missing cost
 pytest tests/test_public_numbers.py  # the published figures still match the engine
 ```

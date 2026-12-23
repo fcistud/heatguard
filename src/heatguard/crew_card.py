@@ -14,14 +14,12 @@ import math
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from functools import lru_cache
-from itertools import groupby
 
 from . import calendar_ban
 from ._paths import data_file
-from .planner import DayPlan, PlannedSlot
+from .planner import DayPlan, PlannedSlot, Task
 from .slots import SLOT_MINUTES
 
-_STEP = timedelta(minutes=SLOT_MINUTES)
 _LTR_START, _LTR_END = "\u2066", "\u2069"  # keep "04:30-09:30" in order inside Arabic text
 
 
@@ -41,20 +39,6 @@ def languages() -> list[dict]:
 def _span(start: datetime, end: datetime, rtl: bool) -> str:
     text = f"{start:%H:%M}-{end:%H:%M}"
     return f"{_LTR_START}{text}{_LTR_END}" if rtl else text
-
-
-def _stretches(slots: Sequence[PlannedSlot]) -> list[tuple[datetime, datetime, PlannedSlot]]:
-    """Merge neighbouring slots that carry the same instruction."""
-    out: list[tuple[datetime, datetime, PlannedSlot]] = []
-    for s in slots:
-        if out:
-            start, end, last = out[-1]
-            same = (last.task, last.work_min_per_hour) == (s.task, s.work_min_per_hour)
-            if end == s.start and same:
-                out[-1] = (start, s.start + _STEP, last)
-                continue
-        out.append((s.start, s.start + _STEP, s))
-    return out
 
 
 def water_ml_per_20_min(slots: Sequence[PlannedSlot]) -> int:
@@ -88,38 +72,30 @@ def render(
         if ban:
             lines.append(ban)
         lines.append("")
-        for start, end, slot in _stretches(plan.slots):
-            if slot.work_min_per_hour == 0:
-                how = p["rest_only"]
-                lines.append(f"{_span(start, end, rtl)}  {how}")
-                continue
-            how = _cycle(p, slot.work_min_per_hour)
-            lines.append(f"{_span(start, end, rtl)}  {slot.task.name}: {how}")
+        for run in plan.stretches():
+            what = _task(p, run[0].task, run[0].work_min_per_hour)
+            lines.append(f"{_times(run, rtl)}  {what}")
         lines += ["", p["water"].format(ml=water_ml_per_20_min(plan.slots))]
-        new = _new_worker_window(plan)
+        new = [
+            (_times(run, rtl), _task(p, plan.new_arrival_task, min(s.new_arrival_min_per_hour for s in run)))
+            for run in plan.new_arrival_blocks()
+        ]
         if new:
-            start, end, minutes = new
-            lines.append(p["new_workers"].format(
-                range=_span(start, end, rtl),
-                task=f"{plan.new_arrival_task.name}: {_cycle(p, minutes)}",
-            ))
+            *earlier, (times, task) = new
+            before = "".join(f"{t} ({what}), " for t, what in earlier)
+            lines.append(p["new_workers"].format(range=before + times, task=task))
     lines += ["", p["signs"], p["emergency"].format(contact=contact.strip() or p["contact_blank"])]
     if ban and plan.status == "too_hot":
         lines.insert(2, ban)
     return "\n".join(lines)
 
 
-def _cycle(p: dict, work_min: int) -> str:
-    if work_min >= 60:
-        return p["steady"]
-    return p["cycle"].format(work=work_min, rest=60 - work_min)
+def _times(run: Sequence[PlannedSlot], rtl: bool) -> str:
+    return _span(run[0].start, run[-1].start + timedelta(minutes=SLOT_MINUTES), rtl)
 
 
-def _new_worker_window(plan: DayPlan) -> tuple[datetime, datetime, int] | None:
-    """The unbroken stretch in which new arrivals may work, and its strictest cycle."""
-    for on, group in groupby(plan.slots, key=lambda s: s.new_arrival_min_per_hour > 0):
-        if on:
-            run = list(group)
-            strictest = min(s.new_arrival_min_per_hour for s in run)
-            return run[0].start, run[-1].start + _STEP, strictest
-    return None
+def _task(p: dict, task: Task, work_min: int) -> str:
+    if work_min == 0:
+        return p["rest_only"]
+    how = p["steady"] if work_min >= 60 else p["cycle"].format(work=work_min, rest=60 - work_min)
+    return f"{task.name}: {how}"

@@ -87,6 +87,18 @@ def work_fraction(wbgt_c: float, cat: MetabolicCategory, acclimatized: bool) -> 
     return 0.0, listed[-1][1]  # hotter than the 25% ceiling -> STOP
 
 
+def highest_wbgt(work_min: float, cat: MetabolicCategory, acclimatized: bool) -> float:
+    """The highest WBGT, to a tenth of a degree, that allows ``work_min`` minutes of work an hour.
+
+    :func:`work_fraction` read the other way round, for comparing with a meter.
+    """
+    enough = [thr for frac, thr in _listed(cat, acclimatized) if frac * 60 >= work_min]
+    if enough:
+        return max(enough)
+    # No published figure for this much work: only a reading under the Action Limit allows it.
+    return round(min(thr for _, thr in _listed(cat, acclimatized=False)) - 0.1, 1)
+
+
 def work_rest_cycle(wbgt_c: float, cat: MetabolicCategory, acclimatized: bool) -> WorkRestCycle:
     frac, thr = work_fraction(wbgt_c, cat, acclimatized)
     work_min = round(frac * 60 / 5) * 5

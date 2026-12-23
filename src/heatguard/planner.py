@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import functools
 import itertools
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 
@@ -41,6 +41,7 @@ from .slots import (
 )
 from .types import Exposure, MetabolicCategory, Worker
 
+_STEP = timedelta(minutes=SLOT_MINUTES)
 SLOTS_PER_HOUR = 60 // SLOT_MINUTES
 DAY_SLOTS = 24 * SLOTS_PER_HOUR
 # A planning day runs to 06:00 the next morning so a night shift fits in one piece.
@@ -216,14 +217,23 @@ class DayPlan:
 
     def blocks(self) -> list[tuple[datetime, datetime]]:
         """Continuous stretches on site."""
-        step = timedelta(minutes=SLOT_MINUTES)
-        out: list[tuple[datetime, datetime]] = []
-        for s in self.slots:
-            if out and out[-1][1] == s.start:
-                out[-1] = (out[-1][0], s.start + step)
-            else:
-                out.append((s.start, s.start + step))
-        return out
+        return [(run[0].start, run[-1].start + _STEP) for run in _unbroken(self.slots)]
+
+    def stretches(self) -> list[tuple[PlannedSlot, ...]]:
+        """Neighbouring slots with the same task and the same rest."""
+        return _unbroken(self.slots, lambda s: (s.task, s.work_min_per_hour))
+
+    def new_arrival_blocks(self) -> list[tuple[PlannedSlot, ...]]:
+        """When new arrivals may work in the heat."""
+        return _unbroken([s for s in self.slots if s.new_arrival_min_per_hour > 0])
+
+
+def _unbroken(
+    slots: Sequence[PlannedSlot], same: Callable[[PlannedSlot], object] = lambda _: None,
+) -> list[tuple[PlannedSlot, ...]]:
+    """Slots that follow on from each other, for as long as ``same`` doesn't change."""
+    runs = itertools.groupby(enumerate(slots), key=lambda js: (js[1].start - js[0] * _STEP, same(js[1])))
+    return [tuple(s for _, s in run) for _, run in runs]
 
 
 class HeatGrid:

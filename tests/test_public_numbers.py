@@ -15,6 +15,9 @@ spec.loader.exec_module(public_numbers)
 
 PUBLISHED = json.loads((ROOT / "data" / "public_numbers.json").read_text(encoding="utf-8"))["cities"]
 STATIONS = json.loads((ROOT / "data" / "station_check.json").read_text(encoding="utf-8"))
+INSTRUMENTS = json.loads((ROOT / "data" / "instrument_check.json").read_text(encoding="utf-8"))
+METERS, FORECASTS = INSTRUMENTS["heat_figure"], INSTRUMENTS["plans"]["gulf"]
+AT = {p["place"]: p for p in FORECASTS["by_place"]}
 
 
 @pytest.mark.parametrize("key", sorted(PUBLISHED))
@@ -38,13 +41,15 @@ def test_the_landing_page_carries_the_published_figures():
     assert _between(page, public_numbers.DATA_START, public_numbers.DATA_END) == public_numbers.landing_data(PUBLISHED)
 
 
-def test_moving_a_dubai_shift_fits_half_to_two_thirds_more_work():
-    """The landing page says so: two thirds on our weather, about half on each airport's readings."""
+def test_moving_a_dubai_shift_fits_as_much_more_work_as_the_landing_page_says():
+    """Two thirds more on our weather, half more on the airports' readings, a third more on forecasts."""
     assert PUBLISHED["dubai"]["fits_moved_h"] / PUBLISHED["dubai"]["fits_today_h"] == pytest.approx(5 / 3, abs=0.05)
     airports = [s["station_h_per_day"] for s in STATIONS["stations"] if s["key"] == "dubai"]
     assert len(airports) == 3
     for usual, moved in airports:
         assert moved / usual == pytest.approx(1.5, abs=0.1)
+    for name in (s["station"] for s in STATIONS["stations"] if s["key"] == "dubai"):
+        assert AT[name]["inside_h"] / AT[name]["usual_h"] == pytest.approx(4 / 3, abs=0.05)
 
 
 @pytest.mark.parametrize("page", [public_numbers.LANDING, public_numbers.SITE_CLAIMS], ids=lambda p: p.parent.name)
@@ -57,7 +62,7 @@ def test_every_marked_figure_on_the_web_is_the_published_one():
     marked = {p: p.read_text(encoding="utf-8") for p in public_numbers.HTML_PAGES}
     marked = {p: text for p, text in marked.items() if "data-figure=" in text}
     assert {p.name for p in marked} >= {"index.html", "problem.html", "roi.html", "science.html", "faq.html"}
-    figures = PUBLISHED | {"stations": STATIONS["summary"]}
+    figures = public_numbers.web_figures(PUBLISHED)
     for path, text in marked.items():
         assert len(public_numbers.FIGURE.findall(text)) == text.count("data-figure="), path
         assert public_numbers.with_figures(text, figures) == text, path
@@ -79,7 +84,7 @@ def test_the_claims_page_quotes_the_published_figures():
 
 
 def _flat(path: Path) -> str:
-    return re.sub(r"[\s*]+", " ", path.read_text(encoding="utf-8"))
+    return re.sub(r"\s+", " ", path.read_text(encoding="utf-8").replace("**", ""))
 
 
 @pytest.mark.parametrize("name", ["README.md", "docs/ROI_AND_CLAIMS.md"])
@@ -107,3 +112,72 @@ def test_the_claims_page_shows_every_station():
         if r["station"] in ("Doha Intl", "Hamad Intl", "Muscat Intl", "Bahrain Intl"):
             assert r["wbgt_difference_before_9am_c"] <= r["wbgt_difference_c"] < -0.3, r["station"]
             assert r["station_h_per_day"][1] < r["ours_h_per_day"][1], r["station"]
+
+
+def test_the_claims_page_quotes_the_heat_meters_and_the_forecasts_as_they_came_out():
+    path = ROOT / "docs" / "ROI_AND_CLAIMS.md"
+    shown = _between(
+        path.read_text(encoding="utf-8"), public_numbers.FORECASTS_START, public_numbers.FORECASTS_END
+    )
+    assert shown == public_numbers.forecast_table(FORECASTS["by_place"])
+
+    text, f, muscat = _flat(path), FORECASTS, AT["Muscat Intl"]
+    gains = [round(p["inside_h"] - p["usual_h"], 1) for p in f["by_place"]]
+    split, single = (INSTRUMENTS["plans"][f"singapore_{k}"] for k in ("split_shift", "one_shift"))
+    ahead = {n["days_ahead"]: n["within_2c_pct"] for n in f["forecast"]}
+    for sentence in (
+        f"Against {METERS['meters']} government heat meters in Singapore, our heat estimate was within 2 °C "
+        f"{METERS['within_2c_pct']}% of the time",
+        f"it read {-METERS['hot']['difference_c']} °C too cool when it was hottest",
+        f"On average ours was {METERS['difference_c']} °C too hot. It was within 1 °C of the meter "
+        f"{METERS['within_1c_pct']}% of the time, and within 2 °C {METERS['within_2c_pct']}% of the time",
+        f"When a meter read {METERS['hot_from_c']:.0f} °C or more, ours was {-METERS['hot']['difference_c']} °C lower",
+        f"our shift times and a heat meter fitted {f['inside_h']} hours a day inside the limits. A meter at "
+        f"today's times fitted {f['usual_h']}",
+        f"on each of {INSTRUMENTS['plans']['forecasts']} days from 20 September 2026",
+        f"where {f['instruments']} Gulf weather stations stand",
+        f"| Today's times | {f['usual_h']} h |",
+        f"| Our plan, made from the forecast | {f['inside_h']} h |",
+        f"| Our plan, had the weather been known in advance | {f['known_h']} h |",
+        f"kept {f['gain_kept_pct']}% of the gain",
+        f"Every station gained, by {min(gains)} to {max(gains)} hours a day",
+        f"{f['planned_past_pct']}% of the planned work falls past the limits, or {f['planned_past_h']} hours a day",
+        f"past them for {f['straight_through_past_h']} hours",
+        f"It was {-muscat['difference_c']} °C too cool, and {muscat['planned_past_pct']}% of the planned work",
+        f"past the limits to {muscat['corrected']['planned_past_pct']}%, and the plan promised "
+        f"{muscat['corrected']['planned_h']} hours instead of {muscat['planned_h']}, much closer to the "
+        f"{muscat['corrected']['inside_h']} the crew could keep",
+        f"within 2 °C of the station {ahead[1]}% of the time a day ahead, and {ahead[3]}% of the time three days",
+        f"scored the same plans on {single['instruments']} of the meters",
+        f"Today's times fit {single['usual_h']} hours. One shift a day does no better, at {single['inside_h']}. "
+        f"A shift split by a long break fits {split['inside_h']}",
+    ):
+        assert sentence in text, sentence
+
+
+@pytest.mark.parametrize("name, sentences", [
+    ("README.md", (
+        "and {meters}% of the time against {count} government heat meters",
+        "fitted {inside} hours a day inside the limits. A meter at today's times fitted {usual}",
+    )),
+    ("docs/HANDBOOK.md", (
+        "of {count} government heat meters in Singapore {meters}% of the time",
+        "{past}% of the planned work would have been past the limits with nobody reading a meter. In "
+        "Muscat it was {muscat}%",
+    )),
+    ("docs/DASHBOARD_WALKTHROUGH.md", (
+        "{meters}% of the time against {count} heat meters in Singapore",
+        "a meter at today's times fitted {usual} hours a day inside the limits. Our plan and a meter fitted {inside}",
+    )),
+    ("website/roi.html", ("where the forecast was too cool, it was {muscat}%",)),
+    ("website/science.html", ("When a meter read 32 °C or more, ours was {too_cool} °C too cool",)),
+    ("web/src/components/season/SeasonView.tsx", ("about {roughly}% as much in our test on past forecasts",)),
+])
+def test_other_pages_quote_them_as_they_came_out(name, sentences):
+    text = _flat(ROOT / name)
+    for sentence in sentences:
+        assert sentence.format(
+            meters=METERS["within_2c_pct"], count=METERS["meters"], too_cool=-METERS["hot"]["difference_c"],
+            inside=FORECASTS["inside_h"], usual=FORECASTS["usual_h"], past=FORECASTS["planned_past_pct"],
+            muscat=AT["Muscat Intl"]["planned_past_pct"], roughly=round(FORECASTS["gain_kept_pct"], -1),
+        ) in text, sentence

@@ -84,6 +84,7 @@ python -c "from heatguard.cache_integrity import write_checksums_manifest; write
 | Gulf epidemiology constants | Published aggregates | `data/epidemiology/gulf_heat.json` | future risk model |
 | Gulf country borders | Real (Natural Earth 1:10m, public domain) | `data/gcc_borders.json` | `borders.py`: which country's law covers a pair of coordinates |
 | Crew card phrases | Written for this project | `data/crew_card_phrases.json` | `crew_card.py`. English is reviewed; Arabic, Hindi, Urdu, Bengali and Nepali are drafts until a fluent speaker checks them and `review` is set to `reviewed` |
+| Past forecasts, weather stations and heat meters, 2026 | Real (Open-Meteo, NOAA, Singapore's NEA) | `data/instruments.npz` | `scripts/instrument_check.py`, which writes `data/instrument_check.json` |
 | ML personal risk model | PHS-labelled, real weather inputs | `data/models/risk_model.joblib` | `risk_model.assess()` on each `Advisory` |
 
 Retrain after changing demo weather archives:
@@ -130,11 +131,29 @@ Not a substitute for legal advice.
 3. Run `heatguard fetch-datasets`.
 4. Commit the new `data/cache/*.json` file and refresh `CHECKSUMS.json`.
 
+## Heat meters and past forecasts
+
+`data/instruments.npz` holds what `scripts/instrument_check.py` compares us with. To collect it again,
+run `scripts/fetch_instruments.py`. Open-Meteo keeps old forecasts for about three months, so a new run
+can only cover recent weeks.
+
+| What | From | Licence |
+|---|---|---|
+| ECMWF forecasts issued on 30 days from 20 September 2026, and the weather that followed | [Open-Meteo's open data](https://github.com/open-meteo/open-data) | CC BY 4.0 |
+| Hourly readings at 14 Gulf weather stations on those days | [NOAA GHCNh](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly) | Public domain |
+| Readings from 31 heat meters in Singapore, every 15 minutes | [NEA, through data.gov.sg](https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view) | [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) |
+
+Contains information from the National Environment Agency's
+[WBGT dataset](https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view), accessed on
+23 December 2026 from data.gov.sg, which is made available under the terms of the
+[Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
+
 ## What we do not ship
 
 - Individual worker health records (not publicly available)
-- On-site WBGT meter time series (use `measured_wbgt` on `/decide` for ad-hoc input)
-- Hourly weather-station readings. `scripts/station_check.py` downloads them from
+- WBGT readings from a building site, because we have none. A site types its own difference into the plan,
+  and `/decide` takes a reading as `measured_wbgt`
+- A whole summer of weather-station readings. `scripts/station_check.py` downloads them from
   [NOAA's GHCNh archive](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly)
   and keeps only the results, in `data/station_check.json`
 - UK/NHS datasets (see [hackathon data page](https://healthinclimate.ai/hackathons/london/data) — not used in this Gulf MVP)

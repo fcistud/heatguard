@@ -79,6 +79,19 @@ def test_the_page_gets_numbers_that_agree_with_each_other():
         assert "Al Quoz 4" in day["cards"]["en"]
 
 
+def test_every_stretch_comes_with_the_meter_reading_it_can_take():
+    body = ask(replay=True, crew={"size": 40, "new_arrivals": 6, "new_arrival_day": 4}).json()
+    for day in body["days"]:
+        crew = [m for m in day["meter"] if not m["new_arrivals"]]
+        worked = sum(m["end_min"] - m["start_min"] for m in crew)
+        assert worked == 30 * sum(s["work_min"] > 0 for s in day["slots"])
+        new = [{k: m[k] for k in ("start_min", "end_min")} for m in day["meter"] if m["new_arrivals"]]
+        assert new == (day["new_arrivals"] or {"blocks": []})["blocks"]
+        for m in day["meter"]:
+            ladder = [m["up_to_c"], *(step["up_to_c"] for step in m["less"])]
+            assert ladder == sorted(set(ladder))
+
+
 def test_each_lever_can_be_applied_as_it_is_offered():
     body = ask(replay=True, limits={"earliest_min": 360, "latest_min": 1080, "split_ok": False}).json()
     lever = next(x for x in body["levers"] if x["id"] == "start_earlier")

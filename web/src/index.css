@@ -88,8 +88,9 @@ html.dark .viz {
   --heat-ink-6: #0f172a;
 }
 
-/* Printing: the season report prints as it stands; the crew card prints on its own. */
-.print-card {
+/* Printing: the season report prints as it stands; the crew card and the meter sheet print alone. */
+.print-card,
+.print-meter {
   display: none;
 }
 @media print {
@@ -101,7 +102,7 @@ html.dark .viz {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  body[data-print="card"] #root {
+  body[data-print] #root {
     display: none;
   }
   body[data-print="card"] .print-card {
@@ -109,5 +110,9 @@ html.dark .viz {
     font-size: 17pt;
     line-height: 1.5;
     white-space: pre-wrap;
+  }
+  body[data-print="meter"] .print-meter {
+    display: block;
+    font-size: 10pt;
   }
 }

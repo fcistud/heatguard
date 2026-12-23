@@ -78,6 +78,30 @@
           <li><strong>The weather</strong> is modelled, not measured on a site. With readings from <span data-figure="stations.count">14</span> weather stations instead, moving the shift added <span data-figure="stations.gain_low">0.6</span> to <span data-figure="stations.gain_high">1.8</span> hours a day. See <a href="science.html#wbgt">how close the estimate is</a>.</li>
         </ul>
 
+        <h2 id="forecasts">When the plan is made from a forecast <a class="anchor" href="#forecasts">#</a></h2>
+        <p>
+          The table above uses the weather as it turned out. A real plan has to start from a forecast,
+          so we took <span data-figure="forecasts.count">30</span> past ones from autumn 2026, for the places where
+          <span data-figure="forecasts.instruments">13</span> Gulf weather stations stand. We planned the next three days from each and
+          scored the plans on what the stations then read. Hours are per person per day, for a crew
+          that rests by the heat at the station, as a heat meter on site would show it.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Shift</th><th class="n">Hours inside the limits</th></tr></thead>
+            <tbody>
+              <tr><td>Today's times</td><td class="n"><span data-figure="forecasts.usual_h">3.7</span> h</td></tr>
+              <tr><td>Our plan, made from the forecast</td><td class="n"><span data-figure="forecasts.inside_h">4.8</span> h</td></tr>
+              <tr><td>Our plan, had the weather been known in advance</td><td class="n"><span data-figure="forecasts.known_h">5.0</span> h</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>A plan needs a meter.</strong> If nobody reads one, <span data-figure="forecasts.planned_past_pct">13</span>% of the planned work falls past the limits. In Muscat, where the forecast was too cool, it was 41%.</li>
+          <li><strong>A meter alone isn't enough.</strong> It says when to stop, not when to start.</li>
+        </ul>
+        <p><a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#checked-against-heat-meters-and-past-forecasts" target="_blank" rel="noopener">The results for each station</a>, with what this can't settle.</p>
+
         <h2 id="cost">What it costs an employer <a class="anchor" href="#cost">#</a></h2>
         <p>
           On the Gulf coast, published limits and a full summer shift don't both fit. In Dubai even

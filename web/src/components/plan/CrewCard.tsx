@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { CardLanguage, PlanDay } from "../../types";
+import { printOnly } from "../../lib/print";
 import { BUTTON, CONTROL } from "../ui/Field";
 
 const STORAGE_KEY = "heatguard-card-language";
@@ -39,11 +40,6 @@ export function CrewCard({ day, languages }: { day: PlanDay; languages: CardLang
       setCopied(false);
     }
   };
-  const print = () => {
-    document.body.dataset.print = "card";
-    window.print();
-    delete document.body.dataset.print;
-  };
 
   return (
     <div>
@@ -64,7 +60,7 @@ export function CrewCard({ day, languages }: { day: PlanDay; languages: CardLang
         <button type="button" className={BUTTON} onClick={copy}>
           {copied ? "Copied" : "Copy"}
         </button>
-        <button type="button" className={BUTTON} onClick={print}>
+        <button type="button" className={BUTTON} onClick={() => printOnly("card")}>
           Print
         </button>
         <a

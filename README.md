@@ -15,6 +15,8 @@ states.
 - **Shift plan.** Give it a site, the usual hours and the jobs. It reads the forecast and returns the
   hours to work, which job goes where and how long to rest in each hour. New arrivals get a shorter day
   that builds up over their first five.
+- **Meter sheet.** For each part of the plan, the highest reading on a heat meter at which it still
+  holds, and how much to cut back above that. The forecast sets the shift. The meter has to check it.
 - **Crew card.** The same plan on one page, to print or send. English is ready. Arabic, Hindi, Urdu,
   Bengali and Nepali are drafts that a fluent speaker still has to check.
 - **Last summer at your site.** The same question asked of a whole recorded summer: how much of the
@@ -44,11 +46,16 @@ These are calculations on recorded weather, not results from a crew. With readin
 stations instead, moving the shift added 0.6 to 1.8 hours a day.
 [How they are worked out](docs/ROI_AND_CLAIMS.md#hours-of-work-that-fit-inside-the-limits).
 
+A real plan starts from a forecast, so it gains less. On 30 past forecasts for the Gulf, our plan and a
+heat meter fitted 4.8 hours a day inside the limits. A meter at today's times fitted 3.7.
+[How we tested it](docs/ROI_AND_CLAIMS.md#checked-against-heat-meters-and-past-forecasts).
+
 ## Where it stands
 
-This is a prototype, and no site has used it yet. Against 14 weather stations its heat estimate was
-within 2 °C 88% of the time. It has not been compared with a heat meter on a building site. It gives
-advice. It is not certified safety equipment or legal advice.
+This is a prototype, and no site has used it yet. Its heat estimate was within 2 °C 88% of the time
+against 14 weather stations, and 79% of the time against 31 government heat meters in Singapore. It was
+too cool when it was hottest, so don't run a plan without a meter. Nobody has compared it with one on a
+building site. It gives advice. It is not certified safety equipment or legal advice.
 
 ## Run it
 
@@ -77,7 +84,7 @@ uv run pytest -q
 ## How it works
 
 1. **Weather.** Hourly temperature, humidity, wind and sun from [Open-Meteo](https://open-meteo.com).
-   One reading from a meter on site can correct it.
+   Readings from a meter on site can correct it.
 2. **Heat stress.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
 3. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
    the person is used to the heat. ISO 7933 checks body temperature and water loss over the shift.

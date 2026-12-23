@@ -42,6 +42,7 @@ recorded summer.
 | `planner.py` | Finds the shift, breaks and job order that fit the most work |
 | `season_check.py` | Runs the planner over a past summer |
 | `crew_card.py` | The plan as text for a crew, in six languages |
+| `meter.py` | The heat-meter reading that each part of a plan can take, and what to do above it |
 | `planning.py` | Checks a site's question and answers it for the API |
 | `weather/live.py` | Live forecasts and last summer from Open-Meteo, with limits on use |
 | `compliance.py` | The chained log of advice |
@@ -92,8 +93,9 @@ set that language's `review` to `reviewed`. Until then the card says that it is 
 
 ### Change a limit or the planner
 
-Expect these to move: the golden files, `data/public_numbers.json`, `data/station_check.json` and the
-pages that quote them. Run `heatguard golden check` first to see what changed. Then, in this order:
+Expect these to move: the golden files, `data/public_numbers.json`, `data/station_check.json`,
+`data/instrument_check.json` and the pages that quote them. Run `heatguard golden check` first to see
+what changed. Then, in this order:
 
 ```bash
 heatguard golden capture
@@ -104,6 +106,10 @@ python scripts/station_check.py
 ```
 
 ```bash
+python scripts/instrument_check.py
+```
+
+```bash
 python scripts/public_numbers.py
 ```
 
@@ -111,9 +117,11 @@ Read the difference before you commit it. Say in the pull request why the new fi
 
 ## What it can't do
 
-- **The heat is an estimate.** It was within 2 °C of 14 weather stations 88% of the time, and nobody has
-  compared it with a heat meter on a building site. A site can type in the difference that its own meter
-  shows.
+- **The heat is an estimate.** It was within 2 °C of 14 weather stations 88% of the time, and of 31
+  government heat meters in Singapore 79% of the time. It was too cool when it was hottest, and nobody
+  has compared it with a meter on a building site. So a plan needs a meter on the day.
+- **A forecast can be wrong.** On 30 past forecasts, 13% of the planned work would have been past the
+  limits with nobody reading a meter. In Muscat it was 41%.
 - **The limits are for groups.** They protect most healthy people who are used to the heat. Someone who
   is ill, older or on some medicines can be in danger well inside them.
 - **It doesn't see the crew.** It knows what it advised, not what happened.

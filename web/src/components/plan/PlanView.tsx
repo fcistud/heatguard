@@ -15,6 +15,7 @@ import { Table } from "../ui/Table";
 import { WeatherNote } from "../ui/WeatherNote";
 import { CrewCard } from "./CrewCard";
 import { DayChart } from "./DayChart";
+import { MeterChecks } from "./MeterChecks";
 
 type When = "forecast" | "replay";
 
@@ -155,7 +156,7 @@ function ByTask({ day }: { day: PlanDay }) {
   );
 }
 
-function DayDetail({ plan, day }: { plan: PlanResponse; day: PlanDay }) {
+function DayDetail({ plan, day, offset }: { plan: PlanResponse; day: PlanDay; offset: number }) {
   if (day.status === "no_data") {
     return <Notice>There is no weather for {dayLabel(day.date)}, so there is no plan.</Notice>;
   }
@@ -171,6 +172,7 @@ function DayDetail({ plan, day }: { plan: PlanResponse; day: PlanDay }) {
       {day.slots.length > 0 && (
         <>
           <Timetable day={day} />
+          <MeterChecks day={day} site={plan.site.name} offset={offset} />
           <div>
             <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-50">
               Work inside limits, by task
@@ -190,7 +192,7 @@ function DayDetail({ plan, day }: { plan: PlanResponse; day: PlanDay }) {
             )}
             {day.new_arrivals && (
               <li>
-                New arrivals: {day.new_arrivals.task} only, {span(day.new_arrivals)}. Work is short on
+                New arrivals: {day.new_arrivals.task} only, {spans(day.new_arrivals.blocks)}. Work is short on
                 purpose while their bodies adapt.
               </li>
             )}
@@ -324,7 +326,7 @@ export function PlanView({ form, onChange }: Props) {
               {dayLabel(day.date)}
               {day.blocks.length > 0 && `: ${spans(day.blocks)}`}
             </h2>
-            <DayDetail plan={answer} day={day} />
+            <DayDetail plan={answer} day={day} offset={form.meterOffset} />
           </section>
 
           <Levers plan={answer} form={form} onApply={onChange} />
