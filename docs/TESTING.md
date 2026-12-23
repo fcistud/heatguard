@@ -120,6 +120,18 @@ These are intentional failure drills — do not merge:
 # 4) Introduce an ESLint error in web/src → web-build red
 ```
 
+## Packages with known security flaws
+
+CI doesn't look for these. Check once a month, and before a release:
+
+```bash
+npm audit --prefix web
+uvx pip-audit -r requirements.txt --disable-pip --no-deps
+```
+
+To fix one, run `npx npm@11 audit fix` in `web`, or `uv lock --upgrade-package <name>` followed by
+`python scripts/export_requirements.py`. Then run all the tests.
+
 ## Published figures
 
 `tests/test_public_numbers.py` runs the engine for each city in `data/public_numbers.json` and fails if
