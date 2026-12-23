@@ -1,6 +1,6 @@
 {
   "description": "Live FastAPI route inventory for the WO-006 enforcement coverage gate. Diff against app.routes using the production classify_request helper. Do not auto-update this file; classify new routes in src/heatguard/boundary/enforcement.py (_ROUTE_SPEC) in the same change.",
-  "non_probe_count": 31,
+  "non_probe_count": 32,
   "non_probe_count_note": "Bump only after classifying the new route in _ROUTE_SPEC and adding it to entries below in the same change. Do not bump this number blindly.",
   "exempt_paths": [
     "/health",
@@ -271,6 +271,14 @@
       "path": "/timeline/{site_key}/{day}",
       "method": "GET",
       "name": "timeline",
+      "group": "advisory",
+      "exempt": false
+    },
+    {
+      "kind": "route",
+      "path": "/live",
+      "method": "POST",
+      "name": "live_board",
       "group": "advisory",
       "exempt": false
     },

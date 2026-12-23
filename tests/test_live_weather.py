@@ -129,12 +129,13 @@ def test_only_a_rounded_position_leaves_the_process(feed):
     assert (asked_for.lat, asked_for.lon, asked_for.name) == (25.13, 55.23, "")
 
 
-def test_a_forecast_starts_today_on_the_sites_own_clock(feed):
+def test_a_forecast_starts_the_day_before_on_the_sites_own_clock(feed):
     weather, upstream, clock = feed
     clock.now = datetime(2026, 7, 1, 21, 0, tzinfo=timezone.utc)  # already 2 July in Dubai
     got = weather.forecast(SITE)
-    assert upstream.calls[0][2:] == (date(2026, 7, 2), date(2026, 7, 6))
-    assert got.today == got.samples[0].timestamp.date() == date(2026, 7, 2)
+    assert upstream.calls[0][2:] == (date(2026, 7, 1), date(2026, 7, 6))
+    assert got.today == date(2026, 7, 2)
+    assert got.samples[0].timestamp.date() == date(2026, 7, 1), "a night shift from yesterday may still be on"
 
 
 def test_calls_are_capped_per_hour(feed, monkeypatch):

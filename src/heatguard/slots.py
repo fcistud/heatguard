@@ -119,12 +119,14 @@ def _series(site: Site, minutes: int, starts: list[datetime], rows: list[tuple])
     return SlotSeries(site, minutes, tuple(starts), *(c.copy() for c in cols))
 
 
-def heat_load(slots: SlotSeries, exposure: Exposure, *, meter_offset_c: float = 0.0) -> HeatLoad:
+def heat_load(
+    slots: SlotSeries, exposure: Exposure, *, meter_offset_c: float | np.ndarray = 0.0
+) -> HeatLoad:
     """WBGT and radiant load per slot for work in the sun, in shade, or indoors.
 
     Shade removes the direct beam and keeps diffuse light, so it is a cautious estimate
     for a proper canopy. ``meter_offset_c`` shifts WBGT by what the site's own meter reads
-    above (or below) this estimate.
+    above (or below) this estimate: one figure for every slot, or a figure for each.
     """
     valid = slots.valid
     wind = slots.wind_ms
@@ -142,8 +144,8 @@ def heat_load(slots: SlotSeries, exposure: Exposure, *, meter_offset_c: float = 
             slots.tdb_c[valid], slots.rh_pct[valid], slots.pressure_hpa[valid], wind[valid],
             shortwave[valid], direct[valid], slots.cossza[valid],
         )
-        if meter_offset_c:
-            w = w + meter_offset_c
+        if np.any(meter_offset_c):
+            w = w + np.broadcast_to(meter_offset_c, valid.shape)[valid]
             tdb = slots.tdb_c[valid]
             tnwb = np.array([stull_wet_bulb(t, h) for t, h in zip(tdb, slots.rh_pct[valid])])
             g = np.maximum((w - 0.7 * tnwb - 0.1 * tdb) / 0.2, tdb)

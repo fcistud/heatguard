@@ -444,6 +444,7 @@ def forecast_timeline(site_key: str) -> dict:
             w for w in rows
             if WORK_START <= w.timestamp.hour <= WORK_END
             and math.isfinite(w.tdb_c) and math.isfinite(w.rh_pct)
+            and (feed.source == "sample" or w.timestamp.date() >= issued)
         ]
         timeline_rows: list[dict] = []
         danger_hours = work_hours = 0

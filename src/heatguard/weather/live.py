@@ -49,7 +49,8 @@ ENV_ARCHIVE_URL = "HEATGUARD_OPENMETEO_ARCHIVE_URL"
 
 ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)"
 
-FORECAST_DAYS = 5  # today, three days to plan ahead, and the night after the last of them
+# Yesterday for a night shift that is still on, today, three days to plan ahead, and the night after them.
+FORECAST_DAYS = 6
 FRESH_FOR = timedelta(hours=1)
 USABLE_FOR = timedelta(hours=24)
 RETRY_AFTER = timedelta(minutes=1)
@@ -58,7 +59,7 @@ MAX_CALLS_PER_HOUR = 1000
 MAX_PLACES = 256
 MAX_SEASONS = 24
 TIMEOUT_S = 12.0
-_SAMPLE_PAST_DAYS = 1  # the committed forecasts start the day before they were issued
+_PAST_DAYS = 1  # every forecast starts the day before, the committed ones too
 _SAME_PLACE_DEG = 0.25  # weather-model grid spacing
 
 Source = Literal["live", "stale", "sample", "archive"]
@@ -227,7 +228,7 @@ class LiveWeather:
     # -- public ---------------------------------------------------------------
 
     def forecast(self, site: Site) -> WeatherFeed:
-        """The next few days, from the provider, from memory, or from the samples."""
+        """Yesterday and the next few days, from the provider, from memory, or from the samples."""
         if not enabled():
             return self._sample(site)
         key = _place(site)
@@ -241,7 +242,8 @@ class LiveWeather:
                 today = now.astimezone(ZoneInfo(site.tz)).date()
                 try:
                     feed = self._load(
-                        site, "forecast", today, today + timedelta(days=FORECAST_DAYS - 1)
+                        site, "forecast", today - timedelta(days=_PAST_DAYS),
+                        today + timedelta(days=FORECAST_DAYS - _PAST_DAYS - 1),
                     )
                 except WeatherUnavailable as exc:
                     self._failed_at[key] = now
@@ -339,7 +341,7 @@ class LiveWeather:
                 "Live weather is switched off, and there is no sample forecast for this site."
             )
         samples = _parse(payload, site)
-        issued = samples[0].timestamp + timedelta(days=_SAMPLE_PAST_DAYS)
+        issued = samples[0].timestamp + timedelta(days=_PAST_DAYS)
         return WeatherFeed(samples, "sample", issued, issued)
 
 

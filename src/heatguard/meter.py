@@ -60,20 +60,20 @@ def _check(
     at = grid.day_start(plan.day) + since_midnight // slot
     hottest = float(grid.load(task.exposure).wbgt_c[at:at + len(run)].max())
 
-    up_to = _highest(grid, task, work, new_arrivals)
+    up_to = highest(grid, task, work, new_arrivals)
     if work < 60 * worktables.work_fraction(hottest, task.category, not new_arrivals)[0]:
         # The table would allow more. Body heat set this pace, and we only checked it at the heat
         # we expect.
         up_to = min(up_to, round(hottest, 1))
     less = []
     for step in STEPS:
-        limit = _highest(grid, task, step, new_arrivals)
+        limit = highest(grid, task, step, new_arrivals)
         if step < work and limit > (less[-1][1] if less else up_to):
             less.append((step, limit))
     return MeterCheck(run[0].start, run[-1].start + slot, task, new_arrivals, work, up_to, tuple(less))
 
 
-def _highest(grid: HeatGrid, task: Task, work_min: int, new_arrivals: bool) -> float:
+def highest(grid: HeatGrid, task: Task, work_min: int, new_arrivals: bool) -> float:
     """The highest reading that allows this much work, by the published table and by law."""
     limit = worktables.highest_wbgt(work_min, task.category, acclimatized=not new_arrivals)
     rule = calendar_ban.GCC_BANS.get(grid.slots.site.country)

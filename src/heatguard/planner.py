@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import functools
 import itertools
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 
@@ -86,7 +86,7 @@ _REST_MET = MetabolicCategory.REST.met
 _BREAK_ROOM = {"tdb_c": 26.0, "globe_c": 26.0, "wind_ms": 0.3, "rh_pct": 50.0}
 # NIOSH: a 240 ml cup every 15-20 minutes in the heat, and never more than about 1.4 L/h
 # (hyponatremia).
-MIN_DRINK_IN_HEAT_L_PER_H = 0.7
+MIN_DRINK_IN_HEAT_L_PER_H, MIN_DRINK_L_PER_H = 0.7, 0.25
 MAX_DRINK_L_PER_H = 1.4
 _CIVIL_TWILIGHT_COS = -0.1045  # sun 6 degrees below the horizon
 
@@ -245,7 +245,11 @@ def _unbroken(
 class HeatGrid:
     """Allowed work minutes for every slot, place, intensity and group, computed once."""
 
-    def __init__(self, slots: SlotSeries, *, meter_offset_c: float = 0.0) -> None:
+    def __init__(
+        self, slots: SlotSeries, *,
+        meter_offset_c: float | Mapping[Exposure, np.ndarray] = 0.0,
+    ) -> None:
+        """``meter_offset_c`` is what a meter reads above our WBGT: one figure, or one a slot for each place."""
         self.slots = slots
         self.meter_offset_c = meter_offset_c
         self._loads: dict[Exposure, HeatLoad] = {}
@@ -257,8 +261,10 @@ class HeatGrid:
 
     def load(self, exposure: Exposure) -> HeatLoad:
         if exposure not in self._loads:
+            offset = self.meter_offset_c
             self._loads[exposure] = heat_load(
-                self.slots, exposure, meter_offset_c=self.meter_offset_c
+                self.slots, exposure,
+                meter_offset_c=offset[exposure] if isinstance(offset, Mapping) else offset,
             )
         return self._loads[exposure]
 
@@ -580,19 +586,19 @@ def _segment(minutes: int, met: float, load: HeatLoad, i: int) -> hydration.Shif
 
 
 @dataclass(frozen=True, slots=True)
-class _Strain:
+class Strain:
     minutes: list[int]    # work minutes per hour, one cycle per part of the shift
     core_c: list[float]   # highest core temperature in each slot
     sweat_l: list[float]  # sweat lost during each slot
     eased: list[bool]     # more rest than the limits ask for, because strain had built up
 
-    def only(self, keep: Sequence[int]) -> "_Strain":
-        return _Strain(*([column[j] for j in keep] for column in (
+    def only(self, keep: Sequence[int]) -> "Strain":
+        return Strain(*([column[j] for j in keep] for column in (
             self.minutes, self.core_c, self.sweat_l, self.eased,
         )))
 
 
-def _fit_to_strain(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> _Strain:
+def fit_to_strain(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> Strain:
     """Walk the shift once, easing any task during which strain would build up too far.
 
     A task is eased to one slower pace for its whole length unless easing only its later
@@ -653,7 +659,13 @@ def _fit_to_strain(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) 
         rows += even[0]
         state = even[1]
     minutes, core, sweat = (list(c) for c in zip(*rows)) if rows else ([], [], [])
-    return _Strain(minutes, core, sweat, [m < a for m, a in zip(minutes, allowed)])
+    return Strain(minutes, core, sweat, [m < a for m, a in zip(minutes, allowed)])
+
+
+def drink_l_per_h(work_min_per_hour: int, sweat_l: float) -> float:
+    """What to drink to replace the sweat of one slot. In heat that calls for rest, never less than NIOSH says."""
+    floor = MIN_DRINK_IN_HEAT_L_PER_H if work_min_per_hour < 60 else MIN_DRINK_L_PER_H
+    return min(MAX_DRINK_L_PER_H, max(floor, sweat_l * SLOTS_PER_HOUR))
 
 
 def _worth_keeping(slots: Sequence[int], minutes: Sequence[int], visit: int) -> list[int]:
@@ -752,15 +764,17 @@ def reclaimable_hours(grid: HeatGrid, base: int, request: PlanRequest) -> float:
     )
 
 
-def _lightest(tasks: Sequence[Task]) -> Task:
+def lightest(tasks: Sequence[Task]) -> Task:
     """The least demanding task, preferring outdoor work: the body has to meet the heat."""
     return min(tasks, key=lambda t: (not t.exposure.outdoor, t.category.met))
 
 
-def _new_arrival_minutes(
-    grid: HeatGrid, slots: Sequence[int], task: Task, days_in: int
+def new_arrival_minutes(
+    grid: HeatGrid, slots: Sequence[int], task: Task, days_in: int, begun: int | None = None
 ) -> list[int]:
     """Which slots new arrivals work in the heat, and for how long. ``days_in`` is 0 on their first day.
+
+    ``begun`` is the slot they started in, if they have: their hours then stay where they are.
 
     NIOSH limits a new worker to 20% of the usual time in the heat on day one, rising by
     20% a day. We spend that allowance on the lightest task, in the coolest unbroken
@@ -778,11 +792,14 @@ def _new_arrival_minutes(
                 0 if singapore.too_soon_for_midday_sun(days_in, grid.slots.starts[i]) else m
                 for i, m in zip(slots, allowed)
             ]
-    best = max(range(len(slots) - take + 1), key=lambda s: (sum(allowed[s:s + take]), -s))
+    best = (
+        slots.index(begun) if begun in slots
+        else max(range(len(slots) - take + 1), key=lambda s: (sum(allowed[s:s + take]), -s))
+    )
     return [m if best <= j < best + take else 0 for j, m in enumerate(allowed)]
 
 
-def _cool_enough_for_anyone(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> bool:
+def cool_enough_for_anyone(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> bool:
     """Whether people who aren't used to the heat could do the crew's own work without extra rest."""
     return bool(slots) and all(
         grid.load(task.exposure).wbgt_c[i] + CLEARLY_COOL_C
@@ -922,7 +939,7 @@ def _fill_day(
     """
     base = grid.day_start(day)
 
-    def fill(shape: Shape) -> tuple[list[int], list[Task], _Strain]:
+    def fill(shape: Shape) -> tuple[list[int], list[Task], Strain]:
         a, b, c, d = shape
         offsets = _slots_of(shape)
         every = base + offsets
@@ -937,7 +954,7 @@ def _fill_day(
             )
             index = [int(i) for i, k in zip(every, order) if k != _AWAY]
             assigned = [tasks[k] for k in order if k != _AWAY]
-            strain = _fit_to_strain(grid, index, assigned)
+            strain = fit_to_strain(grid, index, assigned)
             keep = _worth_keeping(index, strain.minutes, shortest)
             index, assigned = [index[j] for j in keep], [assigned[j] for j in keep]
             # Strain can leave too little work to justify a visit. Then nobody makes it, and
@@ -958,17 +975,16 @@ def _fill_day(
     unchanged = pattern == usual_shape and len(index) == len(_slots_of(usual_shape))
     worked, core, sweat = strain.minutes, strain.core_c, strain.sweat_l
     crew = request.crew
-    newcomer_task = _lightest(tasks) if crew.new_arrivals > 0 else None
-    as_crew = newcomer_task is not None and _cool_enough_for_anyone(grid, index, assigned)
+    newcomer_task = lightest(tasks) if crew.new_arrivals > 0 else None
+    as_crew = newcomer_task is not None and cool_enough_for_anyone(grid, index, assigned)
     newcomers = (
-        _new_arrival_minutes(grid, index, newcomer_task, crew.new_arrival_day + days_ahead)
+        new_arrival_minutes(grid, index, newcomer_task, crew.new_arrival_day + days_ahead)
         if newcomer_task and not as_crew else [0] * len(index)
     )
 
     slots = []
     for j, (i, task) in enumerate(zip(index, assigned)):
         limit = int(grid.lawful(task)[i])
-        floor = MIN_DRINK_IN_HEAT_L_PER_H if limit < 60 or worked[j] < 60 else 0.25
         slots.append(PlannedSlot(
             start=grid.slots.starts[i],
             task=task,
@@ -977,7 +993,7 @@ def _fill_day(
             limit_min_per_hour=limit,
             eased=strain.eased[j],
             core_c=core[j],
-            drink_l_per_h=min(MAX_DRINK_L_PER_H, max(floor, sweat[j] * SLOTS_PER_HOUR)),
+            drink_l_per_h=drink_l_per_h(min(limit, worked[j]), sweat[j]),
             new_arrival_min_per_hour=newcomers[j],
             dark=bool(grid.slots.cossza[i] < _CIVIL_TWILIGHT_COS),
         ))

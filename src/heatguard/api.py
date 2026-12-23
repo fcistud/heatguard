@@ -491,6 +491,16 @@ def _answer(run, question) -> dict:
         raise HTTPException(503, str(exc)) from exc
 
 
+@app.post("/live", summary="What a crew should be doing this minute, and for the rest of the shift")
+def live_board(question: planning.LiveQuestion) -> dict:
+    """Work, drink, rest and stop for today, from the best figure we have for conditions at the site now.
+
+    A reading from the site's own meter counts for more than anything we can work out.
+    Nothing sent here is stored.
+    """
+    return _answer(planning.live, question)
+
+
 @app.post("/plan", summary="Plan the coming shifts for a site")
 def plan_shifts(question: planning.PlanQuestion) -> dict:
     """The shift, breaks and task order that keep the most work inside heat limits.

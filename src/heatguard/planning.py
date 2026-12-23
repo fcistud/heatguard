@@ -1,26 +1,29 @@
-"""Planner service: a site's answers in, a plan, a crew card or a season check out.
+"""Planner service: a site's answers in, a live board, a plan, a crew notice or a season check out.
 
-Joins the pure engine (``planner``, ``season_check``, ``crew_card``, ``meter``) to weather and
-the site list. Nothing a customer types is stored or logged.
+Joins the pure engine (``planner``, ``board``, ``season_check``, ``crew_card``, ``meter``) to weather
+and the site list. Nothing a customer types is stored or logged.
 """
 from __future__ import annotations
 
 import math
 import threading
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import tzfpy
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from . import borders, calendar_ban, crew_card, meter, planner, season_check, singapore
+from . import board, borders, calendar_ban, crew_card, meter, planner, season_check, singapore
 from .sites import get_site
 from .slots import SLOT_MINUTES, build_slots
 from .types import Exposure, MetabolicCategory, Site
-from .weather.live import ATTRIBUTION, LIVE, WeatherFeed
+from .weather import nearby
+from .weather.live import ATTRIBUTION, LIVE, WeatherFeed, WeatherUnavailable, enabled
 
 PLAN_DAYS = 4
 MAX_TASKS = 4  # the task-order search grows with every extra task
@@ -164,6 +167,44 @@ class PlanQuestion(ShiftQuestion):
     )
     replay: bool = Field(False, description="plan the hottest days of last summer")
     emergency_contact: Line = Field("", max_length=40)
+
+
+class TodayInput(_Input):
+    """Hours for today only: a crew that starts early, late or at night. The start may be any minute."""
+
+    start_min: int = Field(..., ge=0, le=1439)
+    end_min: Minute = Field(..., ge=30, le=1800)
+    break_start_min: Minute | None = Field(None, ge=0, le=1800)
+    break_min: Minute = Field(0, ge=0, le=480)
+
+    @model_validator(mode="after")
+    def _makes_sense(self) -> "TodayInput":
+        if self.end_min <= self.start_min:
+            raise ValueError("the shift must end after it starts")
+        return self
+
+    def pattern(self) -> planner.ShiftPattern:
+        return planner.ShiftPattern(
+            self.start_min, self.end_min, self.break_start_min, self.break_min
+        )
+
+
+class ReadingInput(_Input):
+    """What the site's own meter shows."""
+
+    wbgt_c: float = Field(..., ge=5, le=50)
+    at: AwareDatetime
+    place: Literal["sun", "shade", "indoor"] = "sun"
+
+
+class LiveQuestion(ShiftQuestion):
+    today: TodayInput | None = Field(None, description="hours for today, when they are not the usual ones")
+    reading: ReadingInput | None = None
+    new_arrivals_from: Minute | None = Field(
+        None, ge=0, le=1800, description="when new arrivals began their hours today, once they have"
+    )
+    replay: bool = Field(False, description="run a day of last summer instead of today")
+    replay_on: date | None = Field(None, description="which day. Left out: one with the most to show")
 
 
 def resolve_site(spec: SiteInput) -> Site:
@@ -536,4 +577,218 @@ def _site_check(q: ShiftQuestion, site: Site, feed: WeatherFeed) -> dict:
             }
             for d in c.hot_days
         ],
+    }
+
+
+# --- live board -----------------------------------------------------------------
+
+# A reading this far below our figure is more likely to be the wrong number off the meter.
+_READING_TOO_LOW_C = 5.0
+
+
+def _airport_near(site: Site):
+    """The nearest airport's report, with what we had forecast for that airport."""
+    found = nearby.NEARBY.report(site)
+    if found is None:
+        return None
+    airport, report, km = found
+    there = Site("", airport.lat, airport.lon, airport.elevation_m, site.tz, site.country)
+    try:
+        return airport, report, km, LIVE.forecast(there).samples
+    except WeatherUnavailable:
+        return None
+
+
+def live(q: LiveQuestion) -> dict:
+    """What the crew should be doing this minute, and for the rest of the shift."""
+    site = resolve_site(q.site)
+    airport = heat = None
+    if q.replay:
+        feed = LIVE.last_summer(site)
+    elif not enabled():
+        feed = LIVE.forecast(site)
+    else:
+        with ThreadPoolExecutor(2) as pool:
+            asked = pool.submit(_airport_near, site), pool.submit(nearby.NEARBY.heat, site)
+            feed = LIVE.forecast(site)
+            airport, heat = (a.result() for a in asked)
+    with _TURN:
+        return _live(q, site, feed, airport, heat)
+
+
+def _live(q: LiveQuestion, site: Site, feed: WeatherFeed, airport, heat: nearby.Sensed | None) -> dict:
+    shift = (q.today or q.usual).pattern()
+    request = q.to_request()
+    now = near = reading = None
+    if q.replay:
+        grid = _grid(site, feed, q.meter_offset_c)
+        day = _day_to_replay(q, grid, shift, request.tasks)
+    else:
+        now = _local_now(site, feed)
+        # After midnight, a night shift still belongs to the day it began.
+        late = shift.end_min > 1440 and now.hour * 60 + now.minute < shift.end_min - 1440
+        day = now.date() - timedelta(days=1) if late else now.date()
+        grid, near, reading = _grid_now(q, site, feed, day, now, airport, heat)
+        if grid.day_start(day) is None:
+            raise WeatherUnavailable("No forecast covers this shift yet. Try again in a few minutes.")
+
+    crew = request.crew
+    lanes = board.lanes(
+        grid, day, shift, request.tasks,
+        new_arrival_day=(max(crew.new_arrival_day, 0) if q.replay else crew.new_arrival_day)
+        if crew.new_arrivals else None,
+        new_arrivals_from=q.new_arrivals_from,
+    )
+    days = grid.days(shift.end_min) if q.replay else []
+    window = calendar_ban.ban_window_today(site.country, day)
+    return {
+        "site": _site_payload(site, q.site),
+        "legal": _legal_payload(site.country, day.year),
+        "weather": _weather_payload(feed),
+        "tz": site.tz,
+        "date": day.isoformat(),
+        "now": now.isoformat(timespec="seconds") if now else None,
+        "replay_days": {"first": days[0].isoformat(), "last": days[-1].isoformat()} if days else None,
+        "nearby": near,
+        "reading": reading,
+        "shift": {
+            "start_min": shift.start_min, "end_min": min(shift.end_min, board.HORIZON_MIN),
+            "break_start_min": shift.break_start_min if shift.break_min else None,
+            "break_min": shift.break_min,
+        },
+        "ban": {"start_min": _minutes(window[0]), "end_min": _minutes(window[1])} if window else None,
+        "slots": _conditions(grid, day),
+        "lanes": [_lane_payload(grid, lane) for lane in lanes],
+        # Without a lane of their own, new arrivals work as the crew does.
+        "new_arrivals_as_crew": bool(crew.new_arrivals) and not lanes[-1].new_arrivals,
+        "drink_minutes": board.DRINK_MINUTES,
+        "words": crew_card.board_words(),
+    }
+
+
+def _local_now(site: Site, feed: WeatherFeed) -> datetime:
+    """The time at the site. Sample weather keeps its own date and borrows the time of day."""
+    if feed.source == "sample":
+        now = datetime.now(ZoneInfo(site.tz))
+        return datetime.combine(feed.today, now.time(), now.tzinfo)
+    return feed.asked_at.astimezone(ZoneInfo(site.tz))
+
+
+def _day_to_replay(
+    q: LiveQuestion, grid: planner.HeatGrid, shift: planner.ShiftPattern, tasks: tuple[planner.Task, ...]
+) -> date:
+    """The day asked for, or the one on which the hardest task has the most rests, with a stop in it."""
+    days = grid.days(shift.end_min)
+    if q.replay_on is not None:
+        if q.replay_on not in days:
+            raise PlanningError(f"Past weather for this site covers {days[0]} to {days[-1]}.")
+        return q.replay_on
+    allowed = grid.lawful(max(tasks, key=lambda t: t.category.met))
+    on = np.array(shift.slot_offsets())
+
+    def to_see(day: date) -> tuple[bool, int]:
+        minutes = allowed[grid.day_start(day) + on]
+        return bool((minutes == 0).any()), int(((minutes > 0) & (minutes < 60)).sum())
+
+    return max(days, key=to_see)
+
+
+def _grid_now(
+    q: LiveQuestion, site: Site, feed: WeatherFeed, day: date, now: datetime, airport,
+    heat: nearby.Sensed | None,
+) -> tuple[planner.HeatGrid, dict | None, dict | None]:
+    """Heat limits from midnight to 06:00 the next day, with what has been measured worked in."""
+    samples, near = feed.samples, None
+    if airport:
+        port, report, km, at_airport = airport
+        better = nearby.corrected(samples, report, at_airport, km)
+        if better:
+            samples, near = better, {
+                "kind": "airport", "name": port.name, "km": round(km),
+                "at": report.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
+                "count": 1, "tdb_c": report.tdb_c, "dew_point_c": report.dew_point_c, "wbgt_c": None,
+            }
+    until = day + timedelta(days=1)
+    slots = build_slots([
+        w for w in samples
+        if day <= (w.timestamp + timedelta(hours=1)).date() and w.timestamp.date() <= until
+        and (w.timestamp.date() == day or w.timestamp.hour <= 7)
+    ], site)
+    plain = planner.HeatGrid(slots, meter_offset_c=q.meter_offset_c)
+
+    reading = q.reading
+    if reading and now - reading.at < nearby.OLDEST_REPORT:
+        place, at = Exposure(reading.place), min(reading.at, now)
+        ours = planner.HeatGrid(slots).load(place).wbgt_c
+        offset = board.offsets(slots, place, ours, reading.wbgt_c, at, q.meter_offset_c)
+        if offset:
+            before = float(plain.load(place).wbgt_c[board.slot_at(slots, at)])
+            if reading.wbgt_c < before - _READING_TOO_LOW_C:
+                raise PlanningError(
+                    f"{reading.wbgt_c:.1f} °C is far below our figure of {before:.1f} °C. Check that the meter "
+                    "is showing WBGT and has had 15 minutes to settle."
+                )
+            return planner.HeatGrid(slots, meter_offset_c=offset), near, {
+                "wbgt_c": reading.wbgt_c, "at": at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
+                "place": reading.place, "ours_c": round(before, 1),
+            }
+    if heat:
+        ours = planner.HeatGrid(slots).load(Exposure.SUN).wbgt_c
+        measured = heat.wbgt_c
+        if q.meter_offset_c and (i := board.slot_at(slots, heat.at)) is not None:
+            # A site that always reads higher than we say is not cooler because its neighbours are.
+            measured = max(measured, float(ours[i]) + q.meter_offset_c)
+        offset = board.offsets(slots, Exposure.SUN, ours, measured, heat.at, q.meter_offset_c)
+        if offset:
+            return planner.HeatGrid(slots, meter_offset_c=offset), {
+                "kind": "sensors", "name": heat.nearest, "km": round(heat.nearest_km),
+                "at": heat.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
+                "count": heat.count, "tdb_c": None, "dew_point_c": None, "wbgt_c": round(heat.wbgt_c, 1),
+            }, None
+    return plain, near, None
+
+
+def _conditions(grid: planner.HeatGrid, day: date) -> list[dict]:
+    """The weather behind the board, in half hours from midnight."""
+    base = grid.day_start(day)
+    slots, wbgt = grid.slots, grid.load(Exposure.SUN).wbgt_c
+
+    def figure(column: np.ndarray, i: int, digits: int) -> float | None:
+        value = float(column[i])
+        return round(value, digits) + 0.0 if math.isfinite(value) else None
+
+    return [
+        {
+            "min": s * SLOT_MINUTES,
+            "wbgt_c": figure(wbgt, base + s, 1),
+            "tdb_c": figure(slots.tdb_c, base + s, 1),
+            "rh_pct": figure(slots.rh_pct, base + s, 0),
+            "wind_ms": figure(slots.wind_ms, base + s, 1),
+            "banned": bool(grid.banned[base + s]),
+        }
+        for s in range(min(planner.HORIZON_SLOTS, len(slots) - base))
+    ]
+
+
+def _lane_payload(grid: planner.HeatGrid, lane: board.Lane) -> dict:
+    task = lane.task
+    limits: list[dict] = []
+    for work in (60, *meter.STEPS):
+        up_to = meter.highest(grid, task, work, lane.new_arrivals)
+        if not limits or up_to > limits[-1]["up_to_c"]:
+            limits.append({"work_min": work, "up_to_c": up_to})
+    return {
+        "task": task.name,
+        "intensity": task.category.value,
+        "place": task.exposure.value,
+        "new_arrivals": lane.new_arrivals,
+        "stretches": [
+            {"start_min": x.start_min, "end_min": x.end_min, "signal": x.signal, "reason": x.reason}
+            for x in lane.stretches
+        ],
+        "drinks": list(lane.drinks),
+        "drink_ml": lane.drink_ml,
+        "work_min": list(lane.pace),
+        "wbgt_c": [None if x is None else round(x, 1) for x in lane.wbgt_c],
+        "limits": limits,
     }

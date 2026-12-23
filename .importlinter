@@ -16,7 +16,7 @@ containers =
 layers =
     api : cli : health : boundary : observability
     service : planning
-    golden : crew_card : season_check : meter
+    golden : crew_card : season_check : meter : board
     impact : scale : planner : borders : economics : compliance : risk_model : datasets : sites : cache_integrity : canonical : policy_retrieval
     legal_precedence
     slots

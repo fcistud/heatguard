@@ -37,6 +37,15 @@ def languages() -> list[dict]:
     ]
 
 
+def board_words() -> list[dict]:
+    """What the live board says to the crew, in every language."""
+    return [
+        language | {signal: phrases()[language["code"]][f"board_{signal}"]
+                    for signal in ("work", "rest", "drink", "stop")}
+        for language in languages()
+    ]
+
+
 def _span(start: datetime, end: datetime, rtl: bool) -> str:
     text = f"{start:%H:%M}-{end:%H:%M}"
     return f"{_LTR_START}{text}{_END}" if rtl else text
@@ -48,12 +57,16 @@ def _contact(typed: str, rtl: bool) -> str:
 
 
 def water_ml_per_20_min(slots: Sequence[PlannedSlot]) -> int:
-    """The shift's highest hourly need as one simple amount, rounded up to 50 ml.
+    """The shift's highest hourly need as one simple amount."""
+    return drink_ml(max((s.drink_l_per_h for s in slots), default=0.0))
+
+
+def drink_ml(l_per_h: float) -> int:
+    """An hour's need shared between a drink every 20 minutes, rounded up to 50 ml.
 
     Capped at 450 ml because more than about 1.4 L an hour is dangerous in itself.
     """
-    per_hour = max((s.drink_l_per_h for s in slots), default=0.0)
-    return max(150, min(450, math.ceil(per_hour * 1000 / 3 / 50) * 50))
+    return max(150, min(450, math.ceil(l_per_h * 1000 / 3 / 50) * 50))
 
 
 def notice(

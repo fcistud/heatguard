@@ -542,7 +542,7 @@ def test_new_arrivals_get_the_lightest_outdoor_task_and_no_hidden_extra(grids):
 def test_first_day_share_never_rounds_up_on_a_short_shift():
     slots = list(range(8))  # a four-hour shift: 20% is 48 minutes, so one half hour
     grid = _grid(tdb=20.0, sun=0.0)
-    minutes = P._new_arrival_minutes(grid, slots, TASKS[2], 0)
+    minutes = P.new_arrival_minutes(grid, slots, TASKS[2], 0)
     assert sum(m > 0 for m in minutes) == 1
 
 
