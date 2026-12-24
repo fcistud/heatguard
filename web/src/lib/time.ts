@@ -24,7 +24,7 @@ export function spans(blocks: TimeBlock[]): string {
 export function halfHours(from: number, to: number): { value: number; label: string }[] {
   const out = [];
   for (let m = from; m <= to; m += 30) {
-    out.push({ value: m, label: m > 1440 ? `${hhmm(m)} next day` : m === 1440 ? "24:00" : hhmm(m) });
+    out.push({ value: m, label: m > 1440 ? `${hhmm(m)} +1 day` : m === 1440 ? "24:00" : hhmm(m) });
   }
   return out;
 }

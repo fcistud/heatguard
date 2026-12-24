@@ -337,23 +337,24 @@
   outline-color: currentColor;
 }
 /*
- * Blinks like a warning light when the signal changes, and until somebody answers a stop. Once a second: only more
- * than three flashes a second can bring on a seizure. The writing stays readable all the while.
+ * Blinks like a warning light when the signal changes, and until somebody answers a stop. It swaps its two colours,
+ * so the signal's own colour never goes. Once a second: only more than three flashes a second can bring on a seizure.
  */
 .board[data-blink] {
   animation: blink 1s steps(1) infinite;
 }
-.board.signal-rest[data-blink] {
-  animation-name: blink-light;
+.board[data-blink] .board-btn-main {
+  animation: blink-main 1s steps(1) infinite;
 }
 @keyframes blink {
-  50% { background-color: #17181b; }
+  50% { background-color: var(--on); color: var(--field); }
 }
-@keyframes blink-light {
-  50% { background-color: #fff; }
+@keyframes blink-main {
+  50% { border-color: var(--field); background-color: var(--field); color: var(--on); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .board[data-blink] {
+  .board[data-blink],
+  .board[data-blink] .board-btn-main {
     animation: none;
   }
 }
