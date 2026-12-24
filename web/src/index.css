@@ -176,8 +176,13 @@
 .signal-stop { --field: #c4122f; --on: #fff; }
 
 .board {
+  /* What every size is counted in: a hundredth of the width, or less in a window too low for the four signals below. */
+  --u: min(1cqw, max(7px, (100vh - var(--around, 350px)) / 30));
   container-type: inline-size;
   position: relative;
+}
+.replay ~ * > .board {
+  --around: 480px;
 }
 .board > * {
   padding-inline: max(18px, 2.4cqw);
@@ -190,7 +195,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding-top: max(14px, 1.6cqw);
+  padding-top: max(14px, 1.6 * var(--u));
 }
 .board-task {
   display: flex;
@@ -202,7 +207,7 @@
 .board-name {
   position: relative;
   min-width: 0;
-  font-size: max(19px, 1.7cqw);
+  font-size: max(19px, 1.7 * var(--u));
   font-weight: 650;
 }
 .board-name svg {
@@ -224,10 +229,10 @@
   outline-offset: 3px;
 }
 .board-how {
-  font-size: max(15px, 1.25cqw);
+  font-size: max(15px, 1.25 * var(--u));
 }
 .board-clock {
-  font-size: max(22px, 2.2cqw);
+  font-size: max(22px, 2.2 * var(--u));
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -235,30 +240,30 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 2.6cqw;
-  padding-block: 2.2cqw 1.6cqw;
+  column-gap: calc(2.6 * var(--u));
+  padding-block: calc(2.2 * var(--u)) calc(1.6 * var(--u));
 }
 .board-sign {
-  width: 12.6cqw;
+  width: calc(12.6 * var(--u));
 }
 .board-word {
-  font-size: 17.4cqw;
+  font-size: calc(17.4 * var(--u));
   font-weight: 800;
   line-height: 0.86;
   letter-spacing: -0.035em;
   text-transform: uppercase;
 }
 .board-word[data-long] {
-  font-size: 10.5cqw;
+  font-size: calc(10.5 * var(--u));
   letter-spacing: -0.03em;
 }
 .board-left {
   text-align: right;
-  font-size: max(17px, 1.7cqw);
+  font-size: max(17px, 1.7 * var(--u));
   font-weight: 650;
 }
 .board-count {
-  font-size: 6cqw;
+  font-size: min(6cqw, 9 * var(--u));
   font-weight: 750;
   line-height: 1.02;
   letter-spacing: -0.03em;
@@ -266,18 +271,18 @@
   font-variant-numeric: tabular-nums;
 }
 .board-count[data-long] {
-  font-size: 4.5cqw;
+  font-size: min(4.5cqw, 7 * var(--u));
 }
 .board-words {
-  padding-bottom: 1.6cqw;
+  padding-bottom: calc(1.6 * var(--u));
   text-wrap: balance;
-  font-size: max(20px, 2cqw);
+  font-size: max(20px, 2 * var(--u));
   font-weight: 650;
   line-height: 1.5;
 }
 .board-words span {
   display: inline-block;
-  margin-right: max(20px, 2.6cqw); /* physical: some of them run right to left */
+  margin-right: max(20px, 2.6 * var(--u)); /* physical: some of them run right to left */
 }
 .board-foot {
   display: flex;
@@ -285,7 +290,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px 32px;
-  padding-block: 14px max(16px, 1.5cqw);
+  padding-block: 14px max(16px, 1.5 * var(--u));
 }
 .board-foot::before {
   content: "";
@@ -296,7 +301,7 @@
 }
 .board-why {
   flex: 1 1 320px;
-  font-size: max(16px, 1.25cqw);
+  font-size: max(16px, 1.25 * var(--u));
   line-height: 1.4;
 }
 .board-buttons {
@@ -402,6 +407,7 @@ button.tile:hover .tile-time {
   display: contents;
 }
 .board-full .board {
+  --u: 1cqw;
   display: grid;
   flex: 1;
   grid-template: auto minmax(0, 1fr) auto auto / auto minmax(0, 1fr);
@@ -688,6 +694,23 @@ button.tile:hover .tile-time {
   gap: 10px;
 }
 
+@media (min-width: 1100px) {
+  .replay {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: 24px;
+    padding-block: 8px;
+  }
+  .replay span {
+    display: block;
+  }
+  .replay > .link {
+    order: 1;
+  }
+  .replay ~ * > .board {
+    --around: 426px;
+  }
+}
+
 @media (max-width: 639px) {
   .board,
   .tiles,
@@ -719,6 +742,10 @@ button.tile:hover .tile-time {
   }
   .board-words {
     padding-bottom: 12px;
+    font-size: 17px;
+  }
+  .board-words span {
+    margin-right: 14px;
   }
   .board-buttons {
     width: 100%;
@@ -746,11 +773,20 @@ button.tile:hover .tile-time {
     flex: 0 0 100%;
   }
   .replay {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
+  .replay p {
+    display: contents;
+  }
+  .replay p b,
+  .replay-play,
+  .replay-set {
+    grid-column: 1 / -1;
+  }
+  .replay p span,
   .replay > .link {
-    justify-self: start;
-    grid-row: 4;
+    margin-top: -8px;
+    font-size: 14px;
   }
   .replay-set {
     grid-template-columns: 1fr 1fr;
@@ -777,6 +813,9 @@ button.tile:hover .tile-time {
   .board-full .board,
   .board-full .tiles {
     margin-inline: 0;
+  }
+  .board-full .board-words span {
+    margin-right: 20px;
   }
 }
 
