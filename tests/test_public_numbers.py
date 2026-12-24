@@ -54,6 +54,74 @@ def test_the_landing_page_lists_the_bans_the_planner_keeps_to():
     assert shown.count("<tr>") == len(calendar_ban.GCC_BANS) == 6
 
 
+# --- the board that opens the landing page -------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def board():
+    """What the page's board plays: the text of the page, and the day in it."""
+    page = public_numbers.LANDING.read_text(encoding="utf-8")
+    return page, json.loads(_between(page, public_numbers.DAY_START, public_numbers.DAY_END))
+
+
+def _signal(day: dict, minute: int) -> str:
+    if any(d <= minute < d + day["drink_minutes"] for d in day["drinks"]):
+        return "drink"
+    return next(signal for start, end, signal, _ in day["stretches"] if start <= minute < end)
+
+
+def test_the_board_on_the_landing_page_plays_the_day_the_engine_worked_out(board, monkeypatch):
+    monkeypatch.setenv("HEATGUARD_LIVE_WEATHER", "0")
+    assert board[1] == public_numbers.board_day()
+
+
+def test_the_words_around_that_board_are_true_of_that_day(board):
+    page, day = board
+    buttons = re.findall(r'class="signal signal-(\w+)" data-at="(\d+)">.*?<small>([\d:]+)</small>', page)
+    assert [name for name, _, _ in buttons] == ["work", "drink", "rest", "stop"]
+    for name, minute, shown in buttons:
+        assert _signal(day, int(minute)) == name
+        assert shown == public_numbers._clock(int(minute))
+
+    on, [stop] = date.fromisoformat(day["date"]), [s for s in day["stretches"] if s[2] == "stop"]
+    starts = date(on.year, *calendar_ban.GCC_BANS["AE"].season_start)
+    caption = _flat_text(_between(_between(page, 'id="demo">', "</figure>"), "<figcaption", "</figcaption>"))
+    assert f"Heavy work in Dubai on {on.day} {on:%B} {on.year}, from recorded weather." in caption
+    assert f"Published limits stopped it at {public_numbers._clock(stop[0])}" in caption and stop[3] == "heat"
+    assert (starts - on).days // 7 == 4 and "the midday ban was still four weeks away" in caption
+
+    # What the page says before its script runs is what the script then shows.
+    first = int(buttons[0][1])
+    half_hour = (first - day["shift"][0]) // 30
+    rest = next(start for start, _, signal, _ in day["stretches"] if signal == "rest" and start > first)
+    shown = _flat_text(_between(page, '<div class="board signal signal-work">', '<div class="day"'))
+    for text in (
+        day["task"], public_numbers._clock(first), f"{rest - first}:00", f"Rest at {public_numbers._clock(rest)}",
+        f"{day['work_min'][half_hour]} minutes of work, then {60 - day['work_min'][half_hour]} of rest, "
+        f"each hour at {day['wbgt_c'][half_hour]:.1f} °C WBGT.",
+    ):
+        assert text in shown, text
+
+
+def test_that_board_looks_and_sounds_like_the_real_one(board):
+    """The page has its own small copy of the board, so it can't fall behind web/src unnoticed."""
+    page, web = board[0], ROOT / "web" / "src"
+    colours = re.compile(r"\.signal-(work|drink|rest|stop) \{ --field: (#\w+); --on: (#\w+); \}")
+    assert len(colours.findall(page)) == 4
+    assert set(colours.findall(page)) <= set(colours.findall((web / "index.css").read_text(encoding="utf-8")))
+    signs = (web / "lib" / "sign.ts").read_text(encoding="utf-8")
+    for name, shape in re.findall(r'class="signal signal-(\w+)" data-at=.*?<path d="([^"]+)"', page):
+        assert f'{name}: "{shape}"' in signs
+    alarm = (web / "lib" / "alarm.ts").read_text(encoding="utf-8")
+    for tune in (
+        "twice([[660, 0, 0.18], [990, 0.2, 0.4]], 0.85)",
+        "twice([[1320, 0, 0.09], [1320, 0.16, 0.09], [1320, 0.32, 0.09], [1320, 0.48, 0.09]], 1)",
+        "twice([[880, 0, 0.45], [587, 0.5, 0.8]], 1.6)",
+        "[i % 2 ? 750 : 1000, i * 0.5, 0.48]",
+    ):
+        assert tune in alarm and tune in page, tune
+
+
 def test_moving_a_dubai_shift_fits_as_much_more_work_as_the_claims_page_says():
     """Two thirds more on our weather, half more on the airports' readings, a third more on forecasts."""
     assert PUBLISHED["dubai"]["fits_moved_h"] / PUBLISHED["dubai"]["fits_today_h"] == pytest.approx(5 / 3, abs=0.05)
@@ -113,6 +181,10 @@ def test_only_qatars_law_stops_an_ordinary_shift_and_the_claims_page_says_by_how
 
 def _flat(path: Path) -> str:
     return re.sub(r"\s+", " ", path.read_text(encoding="utf-8").replace("**", ""))
+
+
+def _flat_text(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.replace("&nbsp;", " "))).strip()
 
 
 @pytest.mark.parametrize("name", ["README.md", "docs/ROI_AND_CLAIMS.md"])
