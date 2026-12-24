@@ -37,6 +37,13 @@ describe("the signal at any minute", () => {
     expect(at(380)).toMatchObject({ signal: "work", start_min: 360 });
   });
 
+  it("lasts until the crew is told something else, whatever the reason", () => {
+    const l = lane("work:360:645 rest:645:660:cycle rest:660:720:break work:720:750 stop:750:900:ban stop:900:1080:heat off:1080:1800");
+    expect(at(650, l)).toMatchObject({ signal: "rest", stretch: { reason: "cycle" }, start_min: 645, end_min: 720 });
+    expect(at(760, l)).toMatchObject({ signal: "stop", stretch: { reason: "ban" }, start_min: 750, end_min: 1080 });
+    expect(at(910, l)).toMatchObject({ signal: "stop", stretch: { reason: "heat" }, start_min: 900, end_min: 1080 });
+  });
+
   it("has a signal for every minute, and nothing after the timetable runs out", () => {
     for (const l of day.lanes) {
       for (let m = 0; m < 1800; m++) expect(stretchAt(l, m).end_min).toBeGreaterThan(m);

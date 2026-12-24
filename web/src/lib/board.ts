@@ -28,9 +28,12 @@ export function stretchAt(lane: LiveLane, minute: number): Stretch {
 export function signalAt(lane: LiveLane, minute: number, drinkMinutes: number): Now {
   const stretch = stretchAt(lane, minute);
   const drink = lane.drinks.find((d) => d <= minute && minute < d + drinkMinutes);
-  return drink === undefined
-    ? { signal: stretch.signal, stretch, start_min: stretch.start_min, end_min: stretch.end_min }
-    : { signal: "drink", stretch, start_min: drink, end_min: drink + drinkMinutes };
+  if (drink !== undefined) return { signal: "drink", stretch, start_min: drink, end_min: drink + drinkMinutes };
+  // A stop for the midday ban can run straight into one for the heat: the signal lasts until both are over.
+  const end = lane.stretches.reduce(
+    (at, s) => (s.start_min === at && s.signal === stretch.signal ? s.end_min : at), stretch.end_min,
+  );
+  return { signal: stretch.signal, stretch, start_min: stretch.start_min, end_min: end };
 }
 
 export interface Coming {
