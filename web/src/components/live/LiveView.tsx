@@ -254,7 +254,7 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
     <>
       {alarm.calling && (
         <button
-          type="button" className="board-btn board-btn-main"
+          type="button" className="board-btn board-btn-answer"
           onClick={() => {
             alarm.answer();
             record.write("Everyone has stopped");

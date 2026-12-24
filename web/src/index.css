@@ -332,16 +332,25 @@
 .signal-rest .board-btn-main {
   color: #fff;
 }
+/* The answer to a stop: it holds still while the board blinks, and shows on red and on white. */
+.board-btn-answer,
+.board-btn-answer:hover {
+  border-color: #17181b;
+  background: #17181b;
+  color: #fff;
+}
 .board :focus-visible,
 .tiles :focus-visible {
   outline-color: currentColor;
 }
 /*
  * Blinks like a warning light when the signal changes, and until somebody answers a stop. It swaps its two colours,
- * so the signal's own colour never goes. Once a second: only more than three flashes a second can bring on a seizure.
+ * so the signal's own colour never goes, and the frame gives a white board its edge. Once a second: only more than
+ * three flashes a second can bring on a seizure.
  */
 .board[data-blink] {
   animation: blink 1s steps(1) infinite;
+  box-shadow: inset 0 0 0 max(8px, 0.6vw) var(--field);
 }
 .board[data-blink] .board-btn-main {
   animation: blink-main 1s steps(1) infinite;
