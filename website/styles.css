@@ -26,6 +26,9 @@ a:hover { text-decoration-thickness: 2px; }
 .lead { font-size: 20px; line-height: 1.5; color: var(--mid); }
 .lead a { color: var(--ink); }
 .note { margin: 24px 0; padding: 18px 22px; background: var(--wash); }
+figure { margin: 28px 0; }
+img { display: block; width: 100%; height: auto; }
+figcaption { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--mid); }
 
 code { font: 0.88em/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 

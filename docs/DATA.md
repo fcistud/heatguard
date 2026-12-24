@@ -38,6 +38,22 @@ The files below are **samples**. They make tests and demos repeatable, and nothi
 - Open-Meteo stamps radiation with the **end** of its hour and temperature, humidity and wind with
   the moment itself. `wbgt.py` and `slots.py` account for that; keep it in mind if you add a source.
 
+### Readings nearby, for the live board
+
+With `HEATGUARD_LIVE_WEATHER=1` the board also asks what is being measured near the site.
+
+| What | From | How it counts |
+|---|---|---|
+| Air temperature, dew point and wind at 44 Gulf airports, every half hour or hour | [US Aviation Weather Center](https://aviationweather.gov/data/api/). Free, no key, public domain | Corrects the forecast at a site within 60 km. The nearer the airport and the newer its report, the more it counts. Left out after three hours |
+| WBGT at Singapore's heat meters, every 15 minutes | [NEA, through data.gov.sg](https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view), [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) | The highest of the nearest three within 10 km takes the place of our figure. Left out after an hour |
+| A reading typed in on the board | The site's own meter | Overrides both, and fades out over three hours |
+
+- One request fetches every airport, and one every meter, so neither service learns where a site is. Each is
+  asked at most every five minutes.
+- If a service doesn't answer, the board goes on with the forecast. It always says where its figure comes from.
+- `weather/nearby.py` has the rules, and
+  [the claims page](ROI_AND_CLAIMS.md#how-close-the-boards-figure-for-right-now-is) how well they do.
+
 ### Licences for live weather
 
 - **The data** is CC BY 4.0, so a business may use it. Show the credit wherever the weather is used, as
@@ -100,6 +116,8 @@ python -c "from heatguard.cache_integrity import write_checksums_manifest; write
 | Gulf epidemiology constants | Published aggregates | `data/epidemiology/gulf_heat.json` | future risk model |
 | Gulf country borders | Real (Natural Earth 1:10m, public domain) | `data/gcc_borders.json` | `borders.py`: which country's law covers a pair of coordinates |
 | Crew card phrases | Written for this project | `data/crew_card_phrases.json` | `crew_card.py`. English is reviewed; Arabic, Hindi, Urdu, Bengali and Nepali are drafts until a fluent speaker checks them and `review` is set to `reviewed` |
+| Gulf airports | Real (NOAA station lists, public domain) | `data/airports.json` | `weather/nearby.py`: whose reports can correct a site's forecast |
+| Gulf weather stations, May to September 2025, with our weather for the same places | Real (NOAA, Open-Meteo) | `data/now_check.npz` | `scripts/now_check.py`, which writes `data/now_check.json` |
 | Past forecasts, weather stations and heat meters, 2026 | Real (Open-Meteo, NOAA, Singapore's NEA) | `data/instruments.npz` | `scripts/instrument_check.py`, which writes `data/instrument_check.json` |
 | ML personal risk model | PHS-labelled, real weather inputs | `data/models/risk_model.joblib` | `risk_model.assess()` on each `Advisory` |
 
@@ -164,12 +182,23 @@ Contains information from the National Environment Agency's
 23 December 2026 from data.gov.sg, which is made available under the terms of the
 [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
 
+## Weather stations, for the live board's figure
+
+`data/now_check.npz` holds what `scripts/now_check.py` compares the board with in the Gulf: hourly readings at 23
+weather stations and airports from May to September 2025, and our weather for the same places and hours. To
+collect it again, run `scripts/fetch_now_check.py`.
+
+| What | From | Licence |
+|---|---|---|
+| Air temperature, dew point and wind | [NOAA GHCNh](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly) | Public domain |
+| Our weather | [Open-Meteo's open data](https://github.com/open-meteo/open-data) | CC BY 4.0 |
+
 ## What we do not ship
 
 - Individual worker health records (not publicly available)
 - WBGT readings from a building site, because we have none. A site types its own difference into the plan,
   and `/decide` takes a reading as `measured_wbgt`
-- A whole summer of weather-station readings. `scripts/station_check.py` downloads them from
+- The station readings behind `data/station_check.json`. `scripts/station_check.py` downloads them from
   [NOAA's GHCNh archive](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly)
-  and keeps only the results, in `data/station_check.json`
+  and keeps only the results
 - UK/NHS datasets (see [hackathon data page](https://healthinclimate.ai/hackathons/london/data) — not used in this Gulf MVP)

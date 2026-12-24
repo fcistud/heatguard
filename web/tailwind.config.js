@@ -4,7 +4,7 @@ const grey = {
   500: "#5c5f66", 600: "#50535a", 700: "#3a3c42", 800: "#26282c", 900: "#17181b", 950: "#0e0f11",
 };
 
-/** Ink on white. The only colour is heat, so that heat is what stands out. */
+/** Ink on white, with colour kept for heat. The live board's four signal colours are in src/index.css. */
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {

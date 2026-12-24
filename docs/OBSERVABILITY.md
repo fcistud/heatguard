@@ -58,7 +58,7 @@ Unknown scanner paths use route label `unmatched`.
 | `heatguard_panel_cache_events_total` | counter | `panel`, `result` | `result` ∈ `hit`\|`miss`\|`stale` |
 | `heatguard_http_not_modified_total` | counter | `route` | 304 responses |
 | `heatguard_response_compression_ratio` | histogram | — | Uncompressed/compressed; 1.0 without gzip |
-| `heatguard_weather_fetch_total` | counter | `site_key`, `source`, `outcome` | `outcome` ∈ `cache_hit`\|`network_ok`\|`timeout`\|`http_error`\|`parse_error` |
+| `heatguard_weather_fetch_total` | counter | `site_key`, `source`, `outcome` | `outcome` ∈ `cache_hit`\|`network_ok`\|`timeout`\|`http_error`\|`parse_error`. The live board's `airports` and `sensors` sources are extras, and do not count towards the SLO |
 | `heatguard_weather_fetch_duration_seconds` | histogram | `source` | Archive/forecast wall time |
 | `heatguard_compliance_chain_verify_total` | counter | `site_key`, `result` | `ok`\|`failed` (empty log → `ok`) |
 | `heatguard_compliance_records_appended_total` | counter | `site_key`, `kind` | Per append |

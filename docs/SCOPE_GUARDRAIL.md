@@ -67,6 +67,9 @@ When `legal.banned = true`:
 3. **Analytics** (`ban_only_safe_hours`, “recovered hours”) are scenario/comparison metrics — not actionable shift plans.
 4. **Forecast shift recommendations** exclude legally prohibited hours as actionable work time.
 5. **Compliance logs** reflect legal constraint application; they do not imply unauthorized work.
+6. **The live board** (`POST /live`) shows STOP for outdoor tasks for as long as a ban is on, and says until when.
+   In Qatar it also does so above the legal WBGT limit. A half hour without weather is a STOP, never a WORK.
+   It never says that work is safe, and its record shows what it signalled, not what the crew did.
 
 ---
 

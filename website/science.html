@@ -53,6 +53,24 @@
     <p>Weather stations do not measure WBGT, so we also compared it with <span data-figure="meters.meters">31</span> outdoor heat meters that Singapore’s government runs. By day it was <span data-figure="meters.difference_c">0.9</span> °C too hot on average, and within 2 °C <span data-figure="meters.within_2c_pct">79</span>% of the time. When a meter read 32 °C or more, ours was 1.1 °C too cool. After a correction from three days of the meter’s own readings, it was within 2 °C <span data-figure="corrected.within_2c_pct">84</span>% of the time, but still too cool in the hottest hours. That is why a plan comes with the highest meter reading that each part of it can take.</p>
     <p>Our model also assumes a black globe 5 cm across. The standard one is 15 cm, and reads higher in strong sun.</p>
 
+    <h3 id="right-now">How close it is right now</h3>
+    <p>The live board does not leave the forecast alone. In the Gulf it takes the difference between what the nearest airport measures and what we had forecast for that airport, and adds up to 60% of it at the site: less with every kilometre, and nothing from 60 km. In Singapore, which publishes WBGT every 15 minutes, the highest of the three nearest government meters takes the place of our figure. A reading from the site’s own meter overrides both, and fades out over three hours.</p>
+    <p>We tried that at places that have an instrument of their own, as if each were a site:</p>
+    <table>
+      <caption>Share of working time in which our WBGT was close to the instrument’s</caption>
+      <thead><tr><th scope="col">Where the figure came from</th><th scope="col" class="n">Within 1 °C</th><th scope="col" class="n">Within 2 °C</th></tr></thead>
+      <tbody>
+        <tr class="group"><th scope="rowgroup" colspan="3"><span data-figure="gulf_now.places">21</span> weather stations in the Gulf, May to September 2025</th></tr>
+        <tr><th scope="row">The forecast alone</th><td class="n"><span data-figure="gulf_now.within_1c_pct">66</span>%</td><td class="n"><span data-figure="gulf_now.within_2c_pct">91</span>%</td></tr>
+        <tr><th scope="row">With the nearest airport’s report</th><td class="n"><span data-figure="airport_now.within_1c_pct">71</span>%</td><td class="n"><span data-figure="airport_now.within_2c_pct">92</span>%</td></tr>
+        <tr class="group"><th scope="rowgroup" colspan="3"><span data-figure="singapore_now.sensors">31</span> government heat meters in Singapore, <span data-figure="singapore_now.days">60</span> days of 2026</th></tr>
+        <tr><th scope="row">The forecast alone</th><td class="n"><span data-figure="singapore_now.within_1c_pct">51</span>%</td><td class="n"><span data-figure="singapore_now.within_2c_pct">79</span>%</td></tr>
+        <tr><th scope="row">The highest of the three nearest meters</th><td class="n"><span data-figure="sensors_now.within_1c_pct">64</span>%</td><td class="n"><span data-figure="sensors_now.within_2c_pct">90</span>%</td></tr>
+        <tr><th scope="row">In the hour after a reading on the spot</th><td class="n"><span data-figure="meter_now.within_1c_pct">74</span>%</td><td class="n"><span data-figure="meter_now.within_2c_pct">93</span>%</td></tr>
+      </tbody>
+    </table>
+    <p>It was still too cool when it was hottest, even after a reading on the spot. The claims page has <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#how-close-the-boards-figure-for-right-now-is">what this test cannot settle</a>.</p>
+
     <h2 id="work-rest">Work and rest in each hour</h2>
     <p>Published tables say how much of an hour a person can work, given the heat, the job, and whether they are used to it. The hotter it is or the harder the job, the more rest.</p>
     <table>
@@ -91,6 +109,15 @@
       <li>the longest that the ISO 7933 body model lets someone work without a break.</li>
     </ol>
     <p>Work stops when the WBGT is above the last row of the table, or when fewer than about five minutes would be left. The body model can only add rest. If it cannot solve, the published table still applies.</p>
+
+    <h2 id="signals">Minute by minute: the live board</h2>
+    <p>A limit such as “30 minutes of work an hour” is hard to follow on a site. The board turns it into one signal at a time.</p>
+    <ul>
+      <li><strong>Work</strong> comes first in each hour, and <strong>rest</strong> fills what is left of it. The hours count from the moment work starts.</li>
+      <li><strong>Drink</strong> comes every 20 minutes in the heat, for two minutes, and once an hour when it is cool.</li>
+      <li><strong>Stop</strong> means that a ban is on, that the limits allow no work at all, or that body heat would build up too far. A half hour that we have no weather for is a stop too.</li>
+    </ul>
+    <p>It uses the same limits and the same body model as the plan, so the two cannot disagree. Each task has its own timetable, and so do new arrivals. The board asks for fresh weather every five minutes. A new forecast can bring a stop forward, but it never calls a resting crew back early.</p>
 
     <h2 id="plan">A whole shift: how a plan is chosen</h2>
     <p>A crew needs one start, one break and one finish that hold for several days, and the hard jobs should get the cool hours. HeatGuard tries the possible shifts and keeps the one that fits the most work.</p>

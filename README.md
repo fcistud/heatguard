@@ -2,28 +2,56 @@
 
 [![CI](https://github.com/fcistud/heatguard/actions/workflows/ci.yml/badge.svg)](https://github.com/fcistud/heatguard/actions/workflows/ci.yml)
 
-Shift planning for work in extreme heat. HeatGuard turns a site's weather forecast into start times, job
-order and rest breaks for the next four days. Every plan keeps to published heat limits and to the midday
-work bans of the six Gulf states. Singapore's heat rules are on file too.
+A live board for crews who work in extreme heat. It works out the heat at the site now, checks it against
+published limits for the job and the local midday ban, and shows one signal: work, drink, rest or stop. An
+alarm sounds when the signal changes. A shift planner stands behind it, and moves the work to the hours when
+those limits allow more of it.
 
-![A shift plan for four August days in Dubai. Each day is a row on a 24-hour clock, coloured by its heat, with the planned shift on the cool early hours and the midday ban marked.](landing/img/planner.webp)
+![The live board on a tablet. It says REST in black on amber and in five more languages, with 24 minutes left. Below it are the times of the next work, drink, rest and stop.](landing/img/board-tablet.webp)
 
 [Demo](https://heatguard-5ysoalxi5q-uc.a.run.app/dashboard/) · [What we claim](docs/ROI_AND_CLAIMS.md) · [Scope guardrail](docs/SCOPE_GUARDRAIL.md)
 
-## What it produces
+## What it does
 
-- **Shift plan.** The hours to work, which job goes where, and the minutes of rest in each hour. New
-  arrivals get a shorter day that builds up over their first five.
+- **Live board.** What the crew should be doing this minute, in a colour, a shape and a word that can be read
+  across a site, with the time left. Each change has its own sound. A warning comes five minutes before a
+  stop, and the stop goes on sounding until someone confirms that everyone has stopped. It runs in a browser,
+  on a phone, a tablet or a screen at the gate.
+- **Record of the day.** Every signal, the heat behind it, and when everyone had stopped. It stays on the
+  device and downloads as a spreadsheet.
+- **Shift plan.** The hours to work on each of the next four days, which job goes where, and the minutes of
+  rest in each hour. New arrivals get a shorter day that builds up over their first five. One press puts the
+  hours on the board.
 - **Shift sheet.** For each part of the day, the highest heat-meter reading at which the plan still holds,
   and how much to cut back above it. It prints with a line to fill in for every hour.
-- **Crew notice.** The same plan on one page, for the site board or a phone. English is ready. Arabic,
-  Hindi, Urdu, Bengali and Nepali are drafts that a fluent speaker still has to check.
+- **Crew notice.** The plan on one page, for the site board or a phone.
 - **Season report.** A whole recorded summer at the site, against its usual shift: how much of it was past
   published heat limits, and how much more would have fitted with the shift moved.
 
-It needs no wearables, and no names or health records.
+It needs no wearables, and no names or health records. The alarm works only while the page is open and the
+screen is on. English is ready. Arabic, Hindi, Urdu, Bengali and Nepali are drafts that a fluent speaker
+still has to check.
 
-## What it finds
+![A shift plan for four August days in Dubai. Each day is a row on a 24-hour clock, coloured by its heat, with the planned shift on the cool early hours and the midday ban marked.](landing/img/planner.webp)
+
+## How close the board's heat figure is
+
+The board starts from the newest forecast and corrects it with whatever is measured nearby: the last report
+from the nearest airport or, in Singapore, government heat meters. A reading from the site's own meter
+overrides them all.
+
+We tried the same corrections at places that have an instrument of their own. This is how often the board's
+figure would have been within 1 °C of it, in working hours:
+
+| Where | From the forecast alone | With what is measured nearby | In the hour after a reading on the spot |
+|---|---:|---:|---:|
+| 21 Gulf weather stations, summer 2025 | 66% | 71% | not tested |
+| 31 government heat meters in Singapore, 60 days of 2026 | 51% | 64% | 74% |
+
+It was still too cool when it was hottest, so a site needs a heat meter.
+[How we tested it](docs/ROI_AND_CLAIMS.md#how-close-the-boards-figure-for-right-now-is).
+
+## How much work fits inside the limits
 
 Hours of work inside published heat limits, per person per day, from a shift of eight hours that already
 avoids the midday ban:
@@ -52,8 +80,8 @@ heat meter fitted 4.8 hours a day inside the limits. A meter at today's times fi
 
 HeatGuard is a prototype, and no site has used it yet. Its heat estimate was within 2 °C 88% of the time
 against 14 weather stations, and 79% of the time against 31 government heat meters in Singapore. It was
-too cool when it was hottest, so a plan needs a heat meter on site. Nobody has compared it with one on a
-building site. It gives advice. It is not certified safety equipment or legal advice.
+too cool when it was hottest, so the board and the plan both need a heat meter on site. Nobody has compared
+it with one on a building site. It gives advice. It is not certified safety equipment or legal advice.
 
 ## Run it
 
@@ -71,9 +99,10 @@ npm ci --prefix web
 uv run scripts/run_demo.sh
 ```
 
-Open <http://localhost:5173/dashboard/>. The weather is live, for any place in the world. Without a
-connection, last summer still works for seven Gulf cities, and `HEATGUARD_LIVE_WEATHER=0` gives four of
-them a sample forecast.
+Open <http://localhost:5173/dashboard/>. It opens on the live board, with live weather for any place in the
+world. **Replay a hot day** plays one from last summer, which is the quickest way to see every signal.
+Without a connection, last summer still works for seven Gulf cities, and `HEATGUARD_LIVE_WEATHER=0` gives
+four of them a sample forecast.
 
 ```bash
 uv run pytest -q
@@ -82,19 +111,22 @@ uv run pytest -q
 ## How it works
 
 1. **Weather.** Hourly temperature, humidity, wind and sun for any place, from
-   [Open-Meteo's open data](https://github.com/open-meteo/open-data) (ECMWF's 9 km model). Readings from
-   a meter on site can correct it.
-2. **Heat.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
-3. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
+   [Open-Meteo's open data](https://github.com/open-meteo/open-data) (ECMWF's 9 km model).
+2. **Right now.** For the board, the nearest airport's report or Singapore's heat meters correct the
+   forecast. A reading typed in from the site's own meter overrides them, and fades out over three hours.
+3. **Heat.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
+4. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
    the person is used to the heat. ISO 7933 checks body temperature and water loss over the shift.
-4. **Law.** Each country's midday ban is a hard limit. No plan uses banned hours. Singapore bans no hours,
-   and its rules on rest and new workers are the least that a plan there gives.
-5. **Plan.** A search over start times, breaks and job order for the pattern that fits the most work
+5. **Law.** Each country's midday ban is a hard limit. No plan or signal puts work in banned hours.
+   Singapore bans no hours, and its rules on rest and new workers are the least that a plan there gives.
+6. **Signals.** The limits and the law become a timetable for each task, to the minute. The board follows
+   it, and works it out again every five minutes from the newest weather.
+7. **Plan.** A search over start times, breaks and job order for the pattern that fits the most work
    inside those limits.
 
-The plan comes from rules and an exact search, not from an AI model. The engine is Python
-(`src/heatguard`), served by FastAPI, with a React planner (`web/`), a website (`landing/`) and a
-documentation site (`website/`).
+The signals and the plan come from rules and an exact search, not from an AI model. The engine is Python
+(`src/heatguard`), served by FastAPI, with a React app for the board and the planner (`web/`), a website
+(`landing/`) and a documentation site (`website/`).
 
 ## Documents
 
@@ -108,6 +140,9 @@ documentation site (`website/`).
 | [Testing](docs/TESTING.md) | Test suite, golden files and gates |
 | [Deploy](docs/DEPLOY_GCP.md), [runbooks](docs/RUNBOOKS.md), [observability](docs/OBSERVABILITY.md) | Running it on Google Cloud |
 
-Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). Our code is under the MIT licence.
+Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). Airport reports from the
+[US Aviation Weather Center](https://aviationweather.gov). Heat readings by Singapore's
+[National Environment Agency](https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view)
+([Open Data Licence](https://data.gov.sg/open-data-licence)). Our code is under the MIT licence.
 One package that the server uses is GPL-2.0, so read [this note](docs/DATA.md#licences-for-live-weather)
 before you hand the server to anyone else.

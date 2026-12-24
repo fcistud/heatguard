@@ -16,8 +16,9 @@ Neither holds up. Both are withdrawn, and the reasons are below.
 | Our heat estimate was **within 2 °C 88% of the time** against those stations. | The same check | That a building site can differ from an airport |
 | On **30 real forecasts** in autumn 2026, our shift times and a heat meter fitted **4.8 hours a day inside the limits**. A meter at today's times fitted **3.7**. | [The forecast test](#checked-against-heat-meters-and-past-forecasts) | "At 13 Gulf weather stations", and that it is a calculation |
 | Against **31 government heat meters** in Singapore, our heat estimate was **within 2 °C 79% of the time**. | The same test | That it read 1.1 °C too cool when it was hottest |
+| For right now, the live board's heat figure was **within 1 °C 71% of the time** at 21 Gulf weather stations, and 64% of the time at 31 government heat meters in Singapore. From the forecast alone it was 66% and 51%. | [The board's test](#how-close-the-boards-figure-for-right-now-is) | That it was still too cool when it was hottest, so a site needs its own meter |
 | In summer 2024, Qatar's own law would have stopped **214 of the 848 hours** of an ordinary Doha shift. | [Our engine and Qatar's rule](#what-qatars-own-rule-stops) | That it is a calculation, and that the rule has to be read off a meter on site |
-| HeatGuard never plans work in banned hours. | The code, and tests that fail if it does | Nothing |
+| HeatGuard never plans outdoor work in banned hours. The live board shows stop for as long as a ban is on. | The code, and tests that fail if it does not | Nothing |
 | New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
 | Rest, shade and water can protect kidneys. At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters fell from 21% to 1% over three harvests. | [Hansson et al. 2025](https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/) | One mill, the group at highest risk, and a programme that supervisors ran on site |
 | Heat slows people down: seed-cane cutters at the same mill cut about 3% less for each extra degree of WBGT. | [Hansson et al. 2024](https://academic.oup.com/annweh/article/68/4/366/7609938) | That it is sugarcane, not construction |
@@ -190,6 +191,42 @@ Only a meter on a building site can settle the first question, and a basic one c
 `scripts/instrument_check.py` repeats the tests without the network. `scripts/fetch_instruments.py`
 collects the data again.
 
+## How close the board's figure for right now is
+
+The live board starts from the newest forecast and corrects it with whatever is measured nearby. We ran the
+board's own code at places that have an instrument, as if each were a site, and compared the two in every half
+hour of the working day. In the Gulf that was 21 weather stations between 3 and 50 km from an airport, from
+May to September 2025. In Singapore it was the 31 government heat meters on 60 days of 2026, each worked out
+from the others.
+
+<!-- now:start -->
+| Place, and where the figure came from | Within 1 °C | Within 2 °C | Average error | Within 1 °C when it was 32 °C or more |
+|---|---:|---:|---:|---:|
+| Gulf: the forecast alone | 66% | 91% | 0.9 °C | 65% |
+| Gulf: with the nearest airport's last report | 71% | 92% | 0.8 °C | 68% |
+| Singapore: the forecast alone | 51% | 79% | 1.3 °C | 34% |
+| Singapore: the highest of the three nearest meters | 64% | 90% | 0.9 °C | 53% |
+| Singapore: in the hour after a reading on the spot | 74% | 93% | 0.8 °C | 59% |
+<!-- now:end -->
+
+- **An airport's report helps a little**, and more when the airport is close. A report up to three hours old
+  still did better than the forecast alone.
+- **Singapore's meters help more**, because they measure WBGT itself. The board takes the highest of the three
+  nearest, so that it errs towards the hotter reading.
+- **A reading on the spot helps most.** It is worth taking every hour, because it counts for less as time
+  passes.
+- **It was still too cool when it was hottest**: by 0.5 °C in the Gulf with the airport's report, and by 0.9 °C
+  in Singapore, even after a reading on the spot. A supervisor has to watch the crew as well as the board.
+
+What this can't settle:
+
+- At the Gulf stations, sunlight came from our weather on both sides, so an error of ours in sunlight, from
+  cloud or dust, doesn't show.
+- A station stands in the open. A building site has less wind, and walls and concrete that give off heat.
+- Weather models may already use airport readings, so a site far from any airport could do worse.
+
+`scripts/now_check.py` repeats it without the network. `scripts/fetch_now_check.py` collects the data again.
+
 ## What it costs an employer
 
 On the Gulf coast, published limits and a full summer shift don't both fit. In Dubai even the best plan
@@ -230,7 +267,7 @@ A pilot on a Gulf site that measures:
 
 1. Heat on site with a WBGT meter, against our estimate for the same hours.
 2. Hours worked and output per hour, before and after the shift moves.
-3. Whether the crew took the rest that was planned.
+3. Whether the crew could see and hear the board, and took the rest that it called.
 4. Sick calls, clinic visits and stopped work, with new arrivals counted separately.
 
 Until something has been measured, we don't claim it.
@@ -240,6 +277,7 @@ Until something has been measured, we don't claim it.
 ```bash
 python scripts/public_numbers.py     # the hours table
 python scripts/instrument_check.py   # heat meters and past forecasts
+python scripts/now_check.py          # the live board's figure for right now
 heatguard roi dubai                  # the withdrawn cost model, with the missing cost
 pytest tests/test_public_numbers.py  # the published figures still match the engine
 ```

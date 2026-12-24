@@ -50,7 +50,8 @@ policies:
       - heatguard_weather_fetch_duration_seconds
     condition_summary: >
       Non-success weather.fetch outcomes (timeout|http_error|parse_error)
-      exceed budget over 15m.
+      exceed budget over 15m. Leaves out source airports and sensors, which
+      the live board can do without.
 
   - id: forecast-cache-stale
     display_name: Forecast cache age exceeds 26 hours

@@ -9,7 +9,7 @@ government reads the WBGT itself at about 30 places, every 15 minutes.
   and nothing from 60 km. It fades over about three hours. ``scripts/now_check.py`` has the test behind
   these numbers: a whole summer at places with a weather station of their own.
 * **Singapore's sensors replace our figure**, because they measure WBGT. We take the highest of the nearest
-  three. Their average is a little closer over a whole day, but it hides more than half of the hottest hours.
+  three, so that a cooler spot can't hide a hotter one.
 * **Nobody learns which site is asking.** One request fetches every airport, and one every sensor.
 * **Nothing here is essential.** If a service does not answer, the forecast stands alone and the board says so.
 

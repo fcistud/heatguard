@@ -110,8 +110,8 @@ committed caches remain available. Compliance chain is unaffected.
 # Live plans log weather.live_failed, weather.archive_failed or weather.service_failed, with a reason.
 
 # Metric query
-sum(rate(heatguard_weather_fetch_total{outcome=~"timeout|http_error|parse_error"}[15m]))
-  / sum(rate(heatguard_weather_fetch_total[15m]))
+sum(rate(heatguard_weather_fetch_total{outcome=~"timeout|http_error|parse_error",source!~"airports|sensors"}[15m]))
+  / sum(rate(heatguard_weather_fetch_total{source!~"airports|sensors"}[15m]))
 
 # Cache age on the running container (forecast freshness)
 find "${HEATGUARD_CACHE_DIR:-data/cache}" -name '*_forecast_*.json' -printf '%T@ %p\n' | sort -n
@@ -123,6 +123,10 @@ find "${HEATGUARD_CACHE_DIR:-data/cache}" -name '*_forecast_*.json' -printf '%T@
 | `the open data has no recent forecast` | Open-Meteo has stopped updating it. Set the key if this lasts. |
 | `open data could not be read (ModuleNotFoundError)` | The server was built without the `api` extra, which brings `omfiles`. |
 | `hourly weather call limit reached` | Our own cap, `MAX_CALLS_PER_HOUR` in `weather/live.py`. Look for a script that plans many places. |
+
+**The live board's extra sources** (`source` is `airports` or `sensors`, and the log says
+`weather.nearby_failed`) are not part of this alert. Without them the board goes on with the forecast and says
+so. If one is down for days, look at its address and reply format in `weather/nearby.py`.
 
 ### Escalation
 
@@ -929,7 +933,7 @@ terraform force-unlock LOCK_ID
 ## Egress
 
 Only these destinations are expected from the Cloud Run service. Anything
-else is unexpected egress. Open-Meteo's data and the identity object remain the
+else is unexpected egress. Weather, readings and the identity object are the
 **public** outbound HTTPS dependencies; Memorystore is private-range only
 (`--vpc-egress=private-ranges-only`) so it does not widen public egress.
 
@@ -937,6 +941,8 @@ else is unexpected egress. Open-Meteo's data and the identity object remain the
 |---|---|---|
 | Open-Meteo's open data (`openmeteo.s3.amazonaws.com`) | Forecasts and past summers | egress HTTPS |
 | Open-Meteo's paid service (`customer-api.open-meteo.com`, `customer-archive-api.open-meteo.com`) | The same, only if a key is set | egress HTTPS |
+| US Aviation Weather Center (`aviationweather.gov`) | Airport reports, for the live board in the Gulf | egress HTTPS |
+| Singapore's open data (`api-open.data.gov.sg`) | Heat meters, for the live board in Singapore | egress HTTPS |
 | Cloud Storage identity object (`gs://…/identity/heatguard-identity.db`) | Read-only operator identity snapshot (ADR-1) | egress HTTPS (GCS) |
 | Memorystore Redis (private IP, `HEATGUARD_QUOTA_REDIS_URL`) | Shared quota counters (WO-008/WO-009) | private-range TCP via VPC connector |
 

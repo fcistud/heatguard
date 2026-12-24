@@ -160,7 +160,7 @@ Set `HEATGUARD_WARM_DEMOS=1` to do that for every city before the server says th
 | `NUMBA_CACHE_DIR` | `/tmp/numba_cache` | Where the compiled body-heat model is used from. The entrypoint copies it there. Needs a writable `/tmp` under a read-only root. |
 | `NUMBA_CPU_NAME` | `generic` | The model is compiled for any processor. Another value makes every new copy of the server compile it again. |
 | `HEATGUARD_WARM_DEMOS` | unset | `1` replays each city's summer before the server is ready. |
-| `HEATGUARD_LIVE_WEATHER` | `1` on Cloud Run, unset elsewhere | `1` fetches real forecasts and past summers for any site, from Open-Meteo's open data on Amazon S3. No key needed. Unset serves the committed samples, labelled as samples, so CI and offline demos repeat exactly. |
+| `HEATGUARD_LIVE_WEATHER` | `1` on Cloud Run, unset elsewhere | `1` fetches real forecasts and past summers for any site, from Open-Meteo's open data on Amazon S3, and what airports and Singapore's heat meters report now for the live board. No key needed. Unset serves the committed samples, labelled as samples, so CI and offline demos repeat exactly. |
 | `HEATGUARD_OPENMETEO_API_KEY` | unset | Optional. With a key, Open-Meteo's paid service is asked first and the open data is the fallback. Past summers need a plan that includes the historical API. Inject from Secret Manager. |
 | `HEATGUARD_OPENMETEO_FORECAST_URL`, `HEATGUARD_OPENMETEO_ARCHIVE_URL` | unset | Ask a self-hosted Open-Meteo first instead. It must hold the `ecmwf_ifs` model. |
 | `HEATGUARD_READINESS_TTL_SECONDS` | `5` | Memoisation window for `/health/ready` dependency checks |

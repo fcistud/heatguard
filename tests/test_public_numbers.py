@@ -21,6 +21,7 @@ STATIONS = json.loads((ROOT / "data" / "station_check.json").read_text(encoding=
 INSTRUMENTS = json.loads((ROOT / "data" / "instrument_check.json").read_text(encoding="utf-8"))
 METERS, FORECASTS = INSTRUMENTS["heat_figure"], INSTRUMENTS["plans"]["gulf"]
 AT = {p["place"]: p for p in FORECASTS["by_place"]}
+NOW = json.loads((ROOT / "data" / "now_check.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("key", sorted(PUBLISHED))
@@ -256,6 +257,37 @@ def test_the_claims_page_quotes_the_heat_meters_and_the_forecasts_as_they_came_o
         f"A shift split by a long break fits {split['inside_h']}",
     ):
         assert sentence in text, sentence
+
+
+def test_the_documentation_shows_the_same_picture_of_the_board_as_the_website():
+    first, second = (ROOT / site / "img" / "board-tablet.webp" for site in ("landing", "website"))
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_the_claims_page_and_the_readme_say_how_close_the_board_came():
+    path, gulf, city = ROOT / "docs" / "ROI_AND_CLAIMS.md", NOW["gulf"], NOW["singapore"]
+    shown = _between(path.read_text(encoding="utf-8"), public_numbers.NOW_START, public_numbers.NOW_END)
+    assert shown == public_numbers.now_table(NOW)
+    alone, airport = gulf["forecast"]["within_1c_pct"], gulf["airport"][0]["within_1c_pct"]
+    guess, others, own = (city[k]["within_1c_pct"] for k in ("forecast", "highest_of_three", "own_meter"))
+    claims, readme = _flat(path), _flat(ROOT / "README.md")
+    for sentence in (
+        f"heat figure was within 1 °C {airport}% of the time at {gulf['places']} Gulf weather stations, and "
+        f"{others}% of the time at {city['sensors']} government heat meters in Singapore. From the forecast "
+        f"alone it was {alone}% and {guess}%",
+        f"In the Gulf that was {gulf['places']} weather stations between 3 and 50 km from an airport, from May to "
+        f"September {gulf['summer']}",
+        f"the {city['sensors']} government heat meters on {city['days']} days of 2026",
+        f"by {-gulf['airport'][0]['hot']['difference_c']} °C in the Gulf with the airport's report, and by "
+        f"{-city['own_meter']['hot']['difference_c']} °C in Singapore, even after a reading on the spot",
+    ):
+        assert sentence in claims, sentence
+    for row in (
+        f"| {gulf['places']} Gulf weather stations, summer {gulf['summer']} | {alone}% | {airport}% | not tested |",
+        f"| {city['sensors']} government heat meters in Singapore, {city['days']} days of 2026 | {guess}% | {others}% "
+        f"| {own}% |",
+    ):
+        assert row in readme, row
 
 
 @pytest.mark.parametrize("name, sentences", [

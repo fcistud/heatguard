@@ -38,6 +38,7 @@ HTML_PAGES = (LANDING, *sorted((ROOT / "website").glob("*.html")))
 START, END = "<!-- public-numbers:start -->", "<!-- public-numbers:end -->"
 STATIONS_START, STATIONS_END = "<!-- stations:start -->", "<!-- stations:end -->"
 FORECASTS_START, FORECASTS_END = "<!-- forecasts:start -->", "<!-- forecasts:end -->"
+NOW_START, NOW_END = "<!-- now:start -->", "<!-- now:end -->"
 DATA_START, DATA_END = '<script type="application/json" id="cities">', "</script>"
 DAY_START, DAY_END = '<script type="application/json" id="day">', "</script>"
 ROWS_START, ROWS_END = '<tbody id="city-rows">', "</tbody>"
@@ -167,6 +168,28 @@ def forecast_table(places: list[dict]) -> str:
     return "\n".join(rows)
 
 
+def now_table(checked: dict) -> str:
+    """How close the live board's figure for right now came to an instrument on the spot."""
+    gulf, city = checked["gulf"], checked["singapore"]
+    rows = [
+        "| Place, and where the figure came from | Within 1 °C | Within 2 °C | Average error "
+        "| Within 1 °C when it was 32 °C or more |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    rows += [
+        f"| {name} | {c['within_1c_pct']}% | {c['within_2c_pct']}% | {c['typical_c']} °C "
+        f"| {c['hot']['within_1c_pct']}% |"
+        for name, c in (
+            ("Gulf: the forecast alone", gulf["forecast"]),
+            ("Gulf: with the nearest airport's last report", gulf["airport"][0]),
+            ("Singapore: the forecast alone", city["forecast"]),
+            ("Singapore: the highest of the three nearest meters", city["highest_of_three"]),
+            ("Singapore: in the hour after a reading on the spot", city["own_meter"]),
+        )
+    ]
+    return "\n".join(rows)
+
+
 def _signed(value: float) -> str:
     return f"{value:+.1f}".replace("-", "−") if value else "0.0"
 
@@ -209,12 +232,15 @@ def board_day() -> dict:
     return {
         "date": answer["date"], "task": lane["task"], "shift": [start, end],
         "stretches": [
-            [s["start_min"], s["end_min"], s["signal"], s["reason"]] for s in lane["stretches"] if s["signal"] != "off"
+            [s["start_min"], s["end_min"], s["signal"], s["reason"]]
+            for s in lane["stretches"] if s["signal"] != "off"
         ],
         "drinks": lane["drinks"], "drink_minutes": answer["drink_minutes"], "drink_ml": lane["drink_ml"],
         "wbgt_c": lane["wbgt_c"][during], "work_min": lane["work_min"][during],
         "limit_c": lane["limits"][-1]["up_to_c"],
-        "words": {w["code"]: [w["work"], w["drink"], w["rest"], w["stop"]] for w in answer["words"] if w["code"] != "en"},
+        "words": {
+            w["code"]: [w["work"], w["drink"], w["rest"], w["stop"]] for w in answer["words"] if w["code"] != "en"
+        },
     }
 
 
@@ -258,7 +284,7 @@ def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
         # The figure for right now: from the forecast alone, then with somebody nearby measuring.
         "gulf_now": gulf["forecast"] | {"places": gulf["places"]},
         "airport_now": gulf["airport"][0],
-        "singapore_now": city["forecast"] | {"sensors": city["sensors"]},
+        "singapore_now": city["forecast"] | {"sensors": city["sensors"], "days": city["days"]},
         "sensors_now": city["highest_of_three"],
         "meter_now": city["own_meter"],
     }
@@ -291,6 +317,7 @@ def main() -> None:
         *((page, START, END, f"\n{rows}\n") for page in TABLE_PAGES),
         (TABLE_PAGES[1], STATIONS_START, STATIONS_END, f"\n{station_table(stations)}\n"),
         (TABLE_PAGES[1], FORECASTS_START, FORECASTS_END, f"\n{forecast_table(places)}\n"),
+        (TABLE_PAGES[1], NOW_START, NOW_END, f"\n{now_table(json.loads(NOW_CHECK.read_text(encoding='utf-8')))}\n"),
         (LANDING, DATA_START, DATA_END, landing_data(cities)),
         (LANDING, DAY_START, DAY_END, json.dumps(board_day(), ensure_ascii=False, separators=(",", ":"))),
         (LANDING, ROWS_START, ROWS_END, landing_rows(cities)),

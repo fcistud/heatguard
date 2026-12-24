@@ -33,12 +33,29 @@
   </details>
   <main>
     <h1>What it does</h1>
-    <p class="lead">You give HeatGuard a place, the usual hours and the jobs. It gives back a shift that fits more of the work inside published heat limits.</p>
+    <p class="lead">You give HeatGuard a place, the usual hours and the jobs. It tells the crew what to do now, and plans the coming days so that more of the work fits inside published heat limits.</p>
 
-    <h2 id="what-you-get">What a site gets</h2>
+    <h2 id="board">The live board</h2>
+    <dl>
+      <dt>One signal</dt>
+      <dd>Work, drink, rest or stop, as a colour, a shape and a word that can be read across a site, with the time left. The words are in six languages. English is ready, and the others are drafts that a fluent speaker still has to check.</dd>
+      <dt>An alarm</dt>
+      <dd>Each change has its own sound. A warning comes five minutes before a stop, and the stop goes on sounding until someone confirms that everyone has stopped. It works while the page is open and the screen is on.</dd>
+      <dt>The heat now</dt>
+      <dd>The newest forecast for the site, corrected with the nearest airport’s last report or, in Singapore, with government heat meters. A reading from the site’s own meter overrides them. The board says which one it is using, and <a href="science.html#right-now">how far off it can be</a>.</dd>
+      <dt>The law</dt>
+      <dd>Outdoor work stops for the midday ban and, in Qatar, above the legal heat limit, whatever the plan says.</dd>
+      <dt>New arrivals</dt>
+      <dd>People new to the heat have a timetable of their own, which builds up over their first days.</dd>
+      <dt>The day’s record</dt>
+      <dd>Every signal, the heat behind it, and when everyone had stopped. It stays on the device and downloads as a spreadsheet.</dd>
+    </dl>
+    <p>It runs in a browser, on a phone, a tablet or a screen at the gate, and needs no app and no account. If the connection drops it goes on with its last timetable, and says since when.</p>
+
+    <h2 id="what-you-get">Planning the coming days</h2>
     <dl>
       <dt>Shift plan</dt>
-      <dd>The hours to work for each of the next four days, which job goes where, and the minutes of rest in each hour. New arrivals get a shorter day that builds up over their first five.</dd>
+      <dd>The hours to work on each of the next four days, which job goes where, and the minutes of rest in each hour. New arrivals get a shorter day that builds up over their first five. One press puts the hours on the board.</dd>
       <dt>Shift sheet</dt>
       <dd>For each part of the day, the highest heat-meter reading at which the plan still holds, and how much to cut back above it. It prints with a line to fill in for every hour.</dd>
       <dt>Crew notice</dt>
@@ -57,17 +74,17 @@
 
     <h2 id="why-the-site">Why it plans for the site</h2>
     <p>Wearable devices cost money, need charging and watch people all day. A site plan needs a location, the usual hours and the jobs. It asks for no names and no health data.</p>
-    <p>The site does need one heat meter. The forecast picks the hours, and it can be 2 °C out, so someone reads the meter where the crew works and cuts back if it is hotter than the plan allows. If the meter keeps reading two degrees above our figure, enter that, and the next plan uses the higher heat. A basic meter costs under £200.</p>
+    <p>The site does need one heat meter, because our figure can be 2 °C out. Someone reads it where the crew works, every hour, and types the reading in. The board changes at once. If the meter keeps reading two degrees above our figure, enter that too, and the next plan uses the higher heat. A basic meter costs under £200.</p>
 
     <h2 id="the-record">The record</h2>
-    <p>HeatGuard can keep a log of the advice it gave and the conditions behind it. Entries are chained, so a change to one shows up. It does not show what the crew did, and whoever holds the log could rebuild the whole chain. Do not offer it as evidence that anyone rested.</p>
+    <p>The board’s record is kept in the browser that ran it. A server can also log the advice it gave and the conditions behind it, with entries that are chained, so that a change to one shows up. Neither shows what the crew did, and whoever holds a file can change it. Do not offer one as evidence that anyone rested.</p>
 
     <h2 id="interfaces">Ways to use it</h2>
     <dl>
-      <dt>Planner</dt>
-      <dd>The shift plan and the season report, on a computer or a phone.</dd>
+      <dt>Board and planner</dt>
+      <dd>The live board, the shift plan and the season report, on a computer, a tablet or a phone.</dd>
       <dt>API</dt>
-      <dd><code>POST /plan</code> and <code>POST /site-check</code> answer the same questions for another system. Every route is listed at <code>/docs</code> on a running server.</dd>
+      <dd><code>POST /live</code>, <code>POST /plan</code> and <code>POST /site-check</code> answer the same questions for another system. Every route is listed at <code>/docs</code> on a running server.</dd>
       <dt>Command line</dt>
       <dd><code>heatguard decide</code> gives the advice for one set of conditions, and <code>heatguard demo dubai</code> walks through a day.</dd>
     </dl>
