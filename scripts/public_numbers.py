@@ -4,9 +4,10 @@
 One ordinary shift per city (the one the dashboard starts from) against a recorded summer.
 Writes ``data/public_numbers.json``, the tables in the README, the claims page, the landing page and
 the docs site, and every ``data-figure`` in those pages. The table of midday bans comes from
-``calendar_ban``. The figures that compare us with instruments come from ``scripts/station_check.py``
-and ``scripts/instrument_check.py``, so run those first. ``tests/test_public_numbers.py`` fails when
-any of them is stale.
+``calendar_ban``, and the day on the landing page's board from ``planning.live``. The figures that compare
+us with instruments come from ``scripts/station_check.py``, ``scripts/instrument_check.py`` and
+``scripts/now_check.py``, so run those first. ``tests/test_public_numbers.py`` fails when any of them is
+stale.
 
     uv run --extra api --extra ml python scripts/public_numbers.py
 """
@@ -29,6 +30,7 @@ from heatguard.worktables import WBGT_TLV  # noqa: E402
 OUT = ROOT / "data" / "public_numbers.json"
 STATION_CHECK = ROOT / "data" / "station_check.json"
 INSTRUMENT_CHECK = ROOT / "data" / "instrument_check.json"
+NOW_CHECK = ROOT / "data" / "now_check.json"
 TABLE_PAGES = (ROOT / "README.md", ROOT / "docs" / "ROI_AND_CLAIMS.md")
 LANDING = ROOT / "landing" / "index.html"
 SITE_CLAIMS = ROOT / "website" / "roi.html"
@@ -37,6 +39,7 @@ START, END = "<!-- public-numbers:start -->", "<!-- public-numbers:end -->"
 STATIONS_START, STATIONS_END = "<!-- stations:start -->", "<!-- stations:end -->"
 FORECASTS_START, FORECASTS_END = "<!-- forecasts:start -->", "<!-- forecasts:end -->"
 DATA_START, DATA_END = '<script type="application/json" id="cities">', "</script>"
+DAY_START, DAY_END = '<script type="application/json" id="day">', "</script>"
 ROWS_START, ROWS_END = '<tbody id="city-rows">', "</tbody>"
 RULES_START, RULES_END = '<tbody id="rule-rows">', "</tbody>"
 FIGURE = re.compile(r'(data-figure="(\w+)\.(\w+)">)([^<]*)(?=<)')
@@ -56,6 +59,10 @@ USUAL = {
     "muscat": (360, 660, 930, 1110),
     "manama": (360, 660, 960, 1140),
 }
+
+# The day on the landing page's board: four weeks before the midday ban began, with every signal in it.
+BOARD_DAY = "2025-05-17"
+BOARD_TASK = {"name": "Rebar and formwork", "intensity": "heavy", "place": "sun", "hours": 8}
 
 
 def _clock(minute: int) -> str:
@@ -189,6 +196,28 @@ def landing_rows(cities: dict[str, dict]) -> str:
     ) + "\n      "
 
 
+def board_day() -> dict:
+    """A recorded day in Dubai as the live board shows it, from the start of the shift to its end."""
+    answer = planning.live(planning.LiveQuestion.model_validate(
+        question("dubai").model_dump(mode="json") | {
+            "tasks": [BOARD_TASK], "replay": True, "replay_on": BOARD_DAY,
+        }
+    ))
+    [lane], shift = answer["lanes"], answer["shift"]
+    start, end = shift["start_min"], shift["end_min"]
+    during = slice(start // 30, end // 30)
+    return {
+        "date": answer["date"], "task": lane["task"], "shift": [start, end],
+        "stretches": [
+            [s["start_min"], s["end_min"], s["signal"], s["reason"]] for s in lane["stretches"] if s["signal"] != "off"
+        ],
+        "drinks": lane["drinks"], "drink_minutes": answer["drink_minutes"], "drink_ml": lane["drink_ml"],
+        "wbgt_c": lane["wbgt_c"][during], "work_min": lane["work_min"][during],
+        "limit_c": lane["limits"][-1]["up_to_c"],
+        "words": {w["code"]: [w["work"], w["drink"], w["rest"], w["stop"]] for w in answer["words"] if w["code"] != "en"},
+    }
+
+
 def rule_rows() -> str:
     """The midday bans that the planner keeps to."""
     def day(month_day: tuple[int, int]) -> str:
@@ -217,8 +246,8 @@ def html_rows(cities: dict[str, dict]) -> str:
 
 def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
     """Everything that a ``data-figure`` on the web can name."""
-    checked = json.loads(INSTRUMENT_CHECK.read_text(encoding="utf-8"))
-    hot = checked["heat_figure"]["hot"]
+    checked, now = (json.loads(path.read_text(encoding="utf-8")) for path in (INSTRUMENT_CHECK, NOW_CHECK))
+    hot, gulf, city = checked["heat_figure"]["hot"], now["gulf"], now["singapore"]
     return cities | {
         "stations": json.loads(STATION_CHECK.read_text(encoding="utf-8"))["summary"],
         "meters": checked["heat_figure"],
@@ -226,6 +255,12 @@ def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
         "corrected": checked["heat_figure"]["corrected"],
         "limits": {"no_heavy_work_above_c": WBGT_TLV[MetabolicCategory.HEAVY]["25"]},
         "forecasts": checked["plans"]["gulf"] | {"count": checked["plans"]["forecasts"]},
+        # The figure for right now: from the forecast alone, then with somebody nearby measuring.
+        "gulf_now": gulf["forecast"] | {"places": gulf["places"]},
+        "airport_now": gulf["airport"][0],
+        "singapore_now": city["forecast"] | {"sensors": city["sensors"]},
+        "sensors_now": city["highest_of_three"],
+        "meter_now": city["own_meter"],
     }
 
 
@@ -257,6 +292,7 @@ def main() -> None:
         (TABLE_PAGES[1], STATIONS_START, STATIONS_END, f"\n{station_table(stations)}\n"),
         (TABLE_PAGES[1], FORECASTS_START, FORECASTS_END, f"\n{forecast_table(places)}\n"),
         (LANDING, DATA_START, DATA_END, landing_data(cities)),
+        (LANDING, DAY_START, DAY_END, json.dumps(board_day(), ensure_ascii=False, separators=(",", ":"))),
         (LANDING, ROWS_START, ROWS_END, landing_rows(cities)),
         (LANDING, RULES_START, RULES_END, rule_rows()),
         (SITE_CLAIMS, ROWS_START, ROWS_END, html_rows(cities)),

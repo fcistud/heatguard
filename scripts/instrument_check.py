@@ -94,7 +94,7 @@ def half_hours(quarters: np.ndarray) -> np.ndarray:
 
 def closeness(gap: np.ndarray) -> dict:
     return {
-        "difference_c": round(float(gap.mean()), 1),
+        "difference_c": round(float(gap.mean()), 1) + 0.0,  # and never -0.0
         "within_1c_pct": round(float((abs(gap) <= 1).mean() * 100)),
         "within_2c_pct": round(float((abs(gap) <= 2).mean() * 100)),
     }

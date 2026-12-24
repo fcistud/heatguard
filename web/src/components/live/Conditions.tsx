@@ -30,8 +30,9 @@ function Source({ answer }: { answer: LiveResponse }) {
   if (nearby?.kind === "sensors") {
     return (
       <>
-        Measured at {time(nearby.at)} by the {nearby.count === 1 ? "nearest government heat sensor" : `${nearby.count} nearest government heat sensors`},
-        the closest at {nearby.name}, {nearby.km < 1 ? "under 1" : nearby.km}&nbsp;km away. Usually within 1&nbsp;°C.
+        Measured at {time(nearby.at)} at {nearby.name}, {nearby.km < 1 ? "under 1" : nearby.km}&nbsp;km away:{" "}
+        {nearby.count === 1 ? "the nearest government heat sensor" : `the highest of the ${nearby.count} nearest government heat sensors`}.
+        Usually within 2&nbsp;°C.
       </>
     );
   }

@@ -8,7 +8,8 @@ government reads the WBGT itself at about 30 places, every 15 minutes.
   forecast for the airport itself. Up to 60% of that difference counts next door, less with every kilometre,
   and nothing from 60 km. It fades over about three hours. ``scripts/now_check.py`` has the test behind
   these numbers: a whole summer at places with a weather station of their own.
-* **Singapore's sensors replace our figure**, because they measure WBGT. We take the nearest three.
+* **Singapore's sensors replace our figure**, because they measure WBGT. We take the highest of the nearest
+  three. Their average is a little closer over a whole day, but it hides more than half of the hottest hours.
 * **Nobody learns which site is asking.** One request fetches every airport, and one every sensor.
 * **Nothing here is essential.** If a service does not answer, the forecast stands alone and the board says so.
 
@@ -89,12 +90,12 @@ class Sensor:
 
 @dataclass(frozen=True, slots=True)
 class Sensed:
-    """WBGT at a place, from the sensors around it."""
+    """WBGT at a place, from the sensors around it: which one we took, how far away, and out of how many."""
 
     wbgt_c: float
     at: datetime
-    nearest: str
-    nearest_km: float
+    name: str
+    km: float
     count: int
 
 
@@ -254,7 +255,7 @@ def _sensors(now: datetime) -> tuple[Sensor, ...]:
 
 
 def sensed(site: Site, sensors: Iterable[Sensor], now: datetime) -> Sensed | None:
-    """WBGT at a site from the nearest fresh sensors, the closest counting most."""
+    """WBGT at a site: the highest of the nearest fresh sensors."""
     near = sorted(
         ((km, s) for s in sensors
          if 10 <= s.wbgt_c <= 45 and timedelta(minutes=-30) <= now - s.at <= OLDEST_READING
@@ -263,9 +264,8 @@ def sensed(site: Site, sensors: Iterable[Sensor], now: datetime) -> Sensed | Non
     )[:SENSORS_USED]
     if not near:
         return None
-    shares = [1 / max(km, 0.5) for km, _ in near]
-    wbgt = sum(k * s.wbgt_c for k, (_, s) in zip(shares, near)) / sum(shares)
-    return Sensed(wbgt, near[0][1].at, near[0][1].name, near[0][0], len(near))
+    km, hottest = max(near, key=lambda x: x[1].wbgt_c)
+    return Sensed(hottest.wbgt_c, hottest.at, hottest.name, km, len(near))
 
 
 # --- keeping the last answer ------------------------------------------------------------------------

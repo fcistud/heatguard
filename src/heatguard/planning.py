@@ -748,7 +748,7 @@ def _grid_now(
         offset = board.offsets(slots, Exposure.SUN, ours, measured, heat.at, q.meter_offset_c)
         if offset:
             return planner.HeatGrid(slots, meter_offset_c=offset), {
-                "kind": "sensors", "name": heat.nearest, "km": round(heat.nearest_km),
+                "kind": "sensors", "name": heat.name, "km": round(heat.km),
                 "at": heat.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
                 "count": heat.count, "tdb_c": None, "dew_point_c": None, "wbgt_c": round(heat.wbgt_c, 1),
                 "attribution": nearby.SENSOR_ATTRIBUTION,

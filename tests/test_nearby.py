@@ -134,10 +134,9 @@ def _sensor(km_north: float, wbgt: float, minutes_old: float = 10) -> Sensor:
                   NOW - timedelta(minutes=minutes_old), wbgt)
 
 
-def test_the_three_nearest_sensors_count_and_the_closest_counts_most():
-    got = nearby.sensed(JURONG, [_sensor(1, 30.0), _sensor(2, 33.0), _sensor(4, 33.0), _sensor(6, 20.0)], NOW)
-    assert (got.count, got.nearest, round(got.nearest_km, 1)) == (3, "1 km", 1.0)
-    assert got.wbgt_c == pytest.approx((30 * 1 + 33 * 0.5 + 33 * 0.25) / 1.75, abs=0.01)
+def test_the_hottest_of_the_three_nearest_sensors_is_the_figure():
+    got = nearby.sensed(JURONG, [_sensor(1, 30.0), _sensor(2, 33.0), _sensor(4, 32.0), _sensor(6, 36.0)], NOW)
+    assert (got.wbgt_c, got.count, got.name, round(got.km, 1)) == (33.0, 3, "2 km", 2.0)
 
 
 def test_old_far_or_impossible_readings_are_left_out():

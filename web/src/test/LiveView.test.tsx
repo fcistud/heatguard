@@ -126,7 +126,7 @@ describe("LiveView", () => {
     [{ kind: "airport" as const, name: "Dubai International Airport", km: 11, count: 1 },
       /corrected with the 09:30 report from Dubai International Airport, 11 km away\. Usually within 2 °C/],
     [{ kind: "sensors" as const, name: "Bishan Street", km: 2, count: 3 },
-      /Measured at 09:30 by the 3 nearest government heat sensors, the closest at Bishan Street, 2 km away\. Usually within 1 °C/],
+      /Measured at 09:30 at Bishan Street, 2 km away: the highest of the 3 nearest government heat sensors\. Usually within 2 °C/],
   ])("says who measured the heat nearby: %j", async (near, says) => {
     await show("09:40:00", (a) => {
       a.nearby = { ...near, at: "2025-05-17T09:30+04:00", tdb_c: null, dew_point_c: null, wbgt_c: null, attribution: "Theirs" };

@@ -129,11 +129,13 @@ def test_without_a_report_the_forecast_stands_alone(world, monkeypatch):
 
 def test_in_singapore_the_sensors_are_the_figure(world):
     at = world.now - timedelta(minutes=10)
-    world.sensors = tuple(Sensor(n, 1.33 + d, 103.72, at, 31.2) for n, d in (("A", 0.01), ("B", 0.02), ("C", 0.03)))
+    world.sensors = tuple(
+        Sensor(n, 1.33 + d, 103.72, at, wbgt) for n, d, wbgt in (("A", 0.01, 30.1), ("B", 0.02, 31.2), ("C", 0.03, 29.0))
+    )
     answer = ask(site=SINGAPORE)
     assert heat_at(answer, 14 * 60) == 31.2
     near = answer["nearby"]
-    assert (near["kind"], near["name"], near["count"]) == ("sensors", "A", 3)
+    assert (near["kind"], near["name"], near["count"]) == ("sensors", "B", 3)
     assert "National Environment Agency" in near["attribution"]
 
 
