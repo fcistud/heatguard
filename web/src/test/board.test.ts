@@ -60,6 +60,13 @@ describe("the signal at any minute", () => {
     expect(coming(rebar, 1000).stop).toEqual({ at_min: 1080, reason: "end" });
     expect(coming(rebar, 1200)).toEqual({ work: null, drink: null, rest: null, stop: null });
   });
+
+  it("goes back to the same work or rest after a drink", () => {
+    expect(coming(rebar, 379, at(379)).work).toEqual({ at_min: 380, reason: "" });
+    const l = lane("work:360:400 rest:400:420:cycle work:420:480 rest:480:510:cycle off:510:1800", [405, 418]);
+    expect(coming(l, 406, at(406, l))).toMatchObject({ work: { at_min: 420 }, rest: { at_min: 407 } });
+    expect(coming(l, 419, at(419, l))).toMatchObject({ work: { at_min: 420 }, rest: { at_min: 480 } });
+  });
 });
 
 describe("the countdown", () => {
@@ -159,6 +166,7 @@ describe("hours for today", () => {
     expect(over.stretches.at(-1)).toEqual({ signal: "off", reason: "", start_min: 500, end_min: 1800 });
     expect(over.drinks.every((d) => d < 500)).toBe(true);
     expect(endAt(rebar, 200).stretches).toHaveLength(1);
+    expect(at(379, endAt(rebar, 379)).signal).toBe("off"); // in the middle of a drink
   });
 
   it("counts what the heat takes, without the break and the ban", () => {

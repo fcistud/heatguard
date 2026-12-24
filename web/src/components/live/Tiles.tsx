@@ -15,7 +15,8 @@ interface Props {
 
 /** The four signals, always in the same place and colour, each with the next time it comes. */
 export function Tiles({ lane, now, minute, onJump }: Props) {
-  const next = coming(lane, minute);
+  const next = coming(lane, minute, now);
+  const name = { ...SIGNAL_NAME, work: now.stretch.signal === "work" ? "Back to work" : "Start work" };
   return (
     <ul className="tiles">
       {SIGNALS.map((signal) => {
@@ -24,7 +25,7 @@ export function Tiles({ lane, now, minute, onJump }: Props) {
         const inside = (
           <>
             <span className="tile-name">
-              {signal === "work" && !on ? "Start work" : SIGNAL_NAME[signal]}
+              {on ? SIGNAL_NAME[signal] : name[signal]}
               <Sign signal={signal} />
             </span>
             <span className="tile-time">{on ? "Now" : c ? hhmm(c.at_min) : "–"}</span>

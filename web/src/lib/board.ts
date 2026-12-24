@@ -28,7 +28,9 @@ export function stretchAt(lane: LiveLane, minute: number): Stretch {
 export function signalAt(lane: LiveLane, minute: number, drinkMinutes: number): Now {
   const stretch = stretchAt(lane, minute);
   const drink = lane.drinks.find((d) => d <= minute && minute < d + drinkMinutes);
-  if (drink !== undefined) return { signal: "drink", stretch, start_min: drink, end_min: drink + drinkMinutes };
+  if (drink !== undefined && stretch.signal !== "off") {
+    return { signal: "drink", stretch, start_min: drink, end_min: drink + drinkMinutes };
+  }
   // A stop for the midday ban can run straight into one for the heat: the signal lasts until both are over.
   const end = lane.stretches.reduce(
     (at, s) => (s.start_min === at && s.signal === stretch.signal ? s.end_min : at), stretch.end_min,
@@ -43,9 +45,13 @@ export interface Coming {
 }
 
 /** When each signal comes next, after this minute. */
-export function coming(lane: LiveLane, minute: number): Record<(typeof SIGNALS)[number], Coming | null> {
+export function coming(lane: LiveLane, minute: number, now?: Now): Record<(typeof SIGNALS)[number], Coming | null> {
   const later = lane.stretches.filter((s) => s.start_min > minute);
   const next = (signal: string): Coming | null => {
+    // After a drink, the crew goes back to what it was doing.
+    if (now?.signal === "drink" && now.stretch.signal === signal && now.end_min < now.stretch.end_min) {
+      return { at_min: now.end_min, reason: now.stretch.reason };
+    }
     const s = later.find((x) => x.signal === signal);
     return s ? { at_min: s.start_min, reason: s.reason } : null;
   };

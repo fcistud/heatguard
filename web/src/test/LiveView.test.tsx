@@ -99,6 +99,7 @@ describe("LiveView", () => {
     expect(word()).toBe("Work");
     await minutes(1);
     expect(word()).toBe("Drink");
+    expect(tile("Back to work")).toHaveTextContent("06:20in 2 min");
     await minutes(2);
     expect(word()).toBe("Work");
     await minutes(25);
