@@ -84,6 +84,7 @@ web/src/
   lib/heat.ts              # the heat scale
   lib/board.ts             # what the board says at any minute, from the day's timetable
   lib/useLive.ts           # asks for the board again every five minutes, and goes on without an answer
+  lib/ticking.ts           # the board's clock, on time in a background tab too
   lib/alarm.ts, useAlarm.ts, sign.ts   # the sounds, when they play, and the four shapes
   lib/boardMemory.ts, record.ts        # what this browser keeps: readings, today's hours, the record
   lib/plan.ts, time.ts, view.ts, useAnswer.ts, useWidth.ts, print.ts

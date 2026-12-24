@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent, Ref } from "react";
 import type { LiveLane, LiveResponse, MeterReading, Place } from "../../types";
-import { heatAt } from "../../lib/board";
+import { heatAt, localTime } from "../../lib/board";
 import { laneName, WHERE } from "../../lib/lane";
 import { hhmm, longDate } from "../../lib/time";
 import { BUTTON, CONTROL } from "../ui/Field";
@@ -48,7 +48,8 @@ function Source({ answer }: { answer: LiveResponse }) {
   if (weather.source === "sample") {
     return <>Sample weather from {longDate(answer.date)}, for trying the board. Do not run a shift on it.</>;
   }
-  return <>Forecast for the site, brought up to date every hour. Usually within 2&nbsp;°C.</>;
+  const from = hhmm(localTime(answer.tz, Date.parse(weather.as_of)).minute);
+  return <>Forecast for the site from {from}, renewed every hour. Usually within 2&nbsp;°C.</>;
 }
 
 /** The heat where the crew works, and where that figure comes from. */

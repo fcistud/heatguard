@@ -15,8 +15,12 @@ const live = vi.mocked(api.live);
 
 /** Enough of the browser's sound to count what is played. */
 const tones: { type: string; pitch: number }[] = [];
+/** What the browser says about sound: a page that was just loaded has to wait for a tap. */
+let sound: "running" | "suspended" = "running";
 class FakeAudio {
-  state = "running";
+  get state() {
+    return sound;
+  }
   currentTime = 0;
   destination = {};
   resume = () => Promise.resolve();
@@ -28,7 +32,7 @@ class FakeAudio {
   });
   createOscillator = () => {
     const tone = { type: "", frequency: { value: 0 }, connect: (next: unknown) => next, stop: () => undefined,
-      start: () => { tones.push({ type: tone.type, pitch: tone.frequency.value }); } };
+      start: () => { if (sound === "running") tones.push({ type: tone.type, pitch: tone.frequency.value }); } };
     return tone;
   };
 }
@@ -75,6 +79,7 @@ describe("LiveView", () => {
     localStorage.clear();
     live.mockReset();
     tones.length = 0;
+    sound = "running";
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -90,7 +95,7 @@ describe("LiveView", () => {
     expect(tile("Rest")).toHaveTextContent("06:45in 35 min");
     expect(tile("Stop")).toHaveTextContent("10:00Too hot, in 3 h 50 min");
     expect(heat()).toContain("Heat in the sun now25.6 °C WBGT");
-    expect(heat()).toContain("Forecast for the site, brought up to date every hour. Usually within 2 °C.");
+    expect(heat()).toContain("Forecast for the site from 05:55, renewed every hour. Usually within 2 °C.");
     expect(document.title).toBe("Work until 06:45 | HeatGuard");
   });
 
@@ -261,6 +266,90 @@ describe("LiveView", () => {
       `08:54Work (Rebar and formwork)${early?.toFixed(1)} °C`,
     ]);
     expect(JSON.parse(localStorage.getItem("heatguard-record") ?? "[]")).toHaveLength(3);
+  });
+
+  it("blinks when the signal changes, and until somebody answers a stop", async () => {
+    const blinks = () => document.querySelector(".board")!.hasAttribute("data-blink");
+    await show("08:54:00", ({ lanes }) => {
+      lanes[0].stretches = [
+        { signal: "work", reason: "", start_min: 360, end_min: 535 }, { signal: "rest", reason: "cycle", start_min: 535, end_min: 537 },
+        { signal: "work", reason: "", start_min: 537, end_min: 540 }, { signal: "stop", reason: "heat", start_min: 540, end_min: 600 },
+        { signal: "off", reason: "", start_min: 600, end_min: 1800 },
+      ];
+      lanes[0].drinks = [];
+    });
+    expect(blinks()).toBe(false);
+    await minutes(0.5);
+    await act(() => vi.advanceTimersByTimeAsync(30_500));
+    expect(word()).toBe("Rest");
+    expect(blinks()).toBe(true); // with the alarm off too
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(blinks()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Turn on the alarm" }));
+    await minutes(5.5);
+    expect(word()).toBe("Stop");
+    expect(blinks()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Everyone has stopped" }));
+    expect(blinks()).toBe(false);
+  });
+
+  it("remembers that the alarm was on, and gets it back with the first touch after a reload", async () => {
+    const strip = () => screen.queryByRole("button", { name: /^The alarm is silent/ });
+    const first = await show("06:43:00");
+    expect(strip()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Turn on the alarm" }));
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    first.unmount();
+    played();
+    sound = "suspended";
+    await show("06:44:00");
+    expect(strip()).toHaveTextContent("Tap anywhere to bring it back.");
+    await minutes(1.5);
+    expect(word()).toBe("Rest");
+    expect(played()).toHaveLength(0);
+    sound = "running";
+    fireEvent.click(document.body);
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    expect(played()).toHaveLength(4); // the rest signal, so that they know it works
+    expect(strip()).not.toBeInTheDocument();
+
+    sound = "suspended"; // a phone call
+    await settle();
+    expect(strip()).toBeInTheDocument();
+    sound = "running";
+    await settle();
+    expect(strip()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Alarm on" }));
+    expect(localStorage.getItem("heatguard-alarm")).toBeNull();
+  });
+
+  it("wakes a screen that may sound the alarm without a touch", async () => {
+    localStorage.setItem("heatguard-alarm", "on");
+    await show("06:44:00");
+    expect(screen.getByRole("button", { name: "Alarm on" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^The alarm is silent/ })).not.toBeInTheDocument();
+    expect(played()).toHaveLength(0);
+    await minutes(1.5);
+    expect(played()).toHaveLength(4);
+  });
+
+  it("puts the signal over other windows when nobody can see the board", async () => {
+    const notices: [string, NotificationOptions][] = [];
+    vi.stubGlobal("Notification", class {
+      static permission = "granted";
+      constructor(title: string, options: NotificationOptions) { notices.push([title, options]); }
+    });
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    await show("06:43:00");
+    fireEvent.click(screen.getByRole("button", { name: "Turn on the alarm" }));
+    await minutes(2.5);
+    expect(word()).toBe("Rest");
+    expect(notices).toHaveLength(0);
+    hidden.mockReturnValue(true);
+    await minutes(15);
+    expect(notices.map(([title]) => title)).toEqual(["Drink", "Work"]);
+    expect(notices[1][1]).toMatchObject({ body: "Rebar and formwork, Dubai", requireInteraction: false });
+    hidden.mockRestore();
   });
 
   it("keeps quiet when the ban begins during the break", async () => {

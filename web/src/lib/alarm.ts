@@ -53,8 +53,12 @@ export class Alarm {
       limiter.connect(this.context.destination);
       this.out = limiter;
     }
-    if (this.context.state !== "running") await this.context.resume().catch(() => undefined);
-    return this.context.state === "running";
+    if (this.context.state !== "running") {
+      // Without a tap, or during a phone call, a browser may never answer.
+      const resumed = this.context.resume().catch(() => undefined);
+      await Promise.race([resumed, new Promise((done) => window.setTimeout(done, 1000))]);
+    }
+    return this.awake;
   }
 
   /** Cuts off whatever was sounding. */
@@ -104,5 +108,25 @@ export class Alarm {
     void this.context?.close().catch(() => undefined);
     this.context = null;
     this.out = null;
+  }
+}
+
+/** Must be called from a tap. Only a computer lets a page show notices over other windows. */
+export function askForNotices(): void {
+  if (typeof Notification === "undefined" || Notification.permission !== "default") return;
+  if (window.matchMedia("(pointer: fine)").matches) void Notification.requestPermission().catch(() => undefined);
+}
+
+/** Puts a signal over whatever else is on a computer's screen, while the board itself is out of sight. */
+export function notice(title: string, about: string, stays: boolean): void {
+  if (!document.hidden || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  try {
+    const shown = new Notification(title, { body: about, tag: "heatguard", requireInteraction: stays });
+    shown.onclick = () => {
+      window.focus();
+      shown.close();
+    };
+  } catch {
+    /* a phone may say yes and still not show one */
   }
 }

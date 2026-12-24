@@ -29,7 +29,7 @@ export function ReplayBar(p: Props) {
         <b className="font-semibold">Replay of {longDay(p.date)} {p.date.slice(0, 4)}.</b>{" "}
         <span>Recorded weather, not today’s.</span>
       </p>
-      <button type="button" className="link justify-self-end" onClick={p.onLeave}>
+      <button type="button" className="btn justify-self-end" onClick={p.onLeave}>
         Back to today
       </button>
       <div className="replay-play">

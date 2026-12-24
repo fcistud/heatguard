@@ -15,17 +15,19 @@ interface Props {
   minute: number;
   /** When tomorrow's usual shift starts, for a board whose shift is over. Null in a replay. */
   tomorrow: number | null;
+  /** The signal has just changed, or nobody has answered a stop yet. */
+  blink: boolean;
   children?: ReactNode;
 }
 
 /** The signal, readable from across a site. */
-export function Panel({ answer, lane, index, onPick, now, minute, tomorrow, children }: Props) {
+export function Panel({ answer, lane, index, onPick, now, minute, tomorrow, blink, children }: Props) {
   const turn = turnAt(lane, now, answer.drink_minutes)
     ?? (tomorrow === null ? null : { at_min: tomorrow + DAY, what: "Next shift" });
   const over = now.signal === "off" && turn?.what !== "Shift starts";
   const others = answer.words.filter((w) => w.code !== "en");
   return (
-    <div className={`signal signal-${now.signal} board`}>
+    <div className={`signal signal-${now.signal} board`} data-blink={blink || undefined}>
       <div className="board-top">
         <label className="board-task">
           <span className="sr-only">Task on the board</span>

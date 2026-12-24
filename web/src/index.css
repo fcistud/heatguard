@@ -176,13 +176,13 @@
 .signal-stop { --field: #c4122f; --on: #fff; }
 
 .board {
-  /* What every size is counted in: a hundredth of the width, or less in a window too low for the four signals below. */
-  --u: min(1cqw, max(7px, (100vh - var(--around, 350px)) / 30));
+  /* What every size is counted in: a hundredth of the width, or less if that would push the heat below the first view. */
+  --u: min(1cqw, max(7px, (100vh - var(--around, 440px)) / 30));
   container-type: inline-size;
   position: relative;
 }
 .replay ~ * > .board {
-  --around: 480px;
+  --around: 560px;
 }
 .board > * {
   padding-inline: max(18px, 2.4cqw);
@@ -336,6 +336,27 @@
 .tiles :focus-visible {
   outline-color: currentColor;
 }
+/*
+ * Blinks like a warning light when the signal changes, and until somebody answers a stop. Once a second: only more
+ * than three flashes a second can bring on a seizure. The writing stays readable all the while.
+ */
+.board[data-blink] {
+  animation: blink 1s steps(1) infinite;
+}
+.board.signal-rest[data-blink] {
+  animation-name: blink-light;
+}
+@keyframes blink {
+  50% { background-color: #17181b; }
+}
+@keyframes blink-light {
+  50% { background-color: #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board[data-blink] {
+    animation: none;
+  }
+}
 /* Barrier tape: a stop shows even without its colour. */
 .board.signal-stop::after {
   content: "";
@@ -349,6 +370,12 @@
   color: #fff;
   font-size: 19px;
   font-weight: 650;
+}
+.board-silent {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
 }
 
 /* The four signals, each with its next time. */
@@ -504,7 +531,7 @@ button.tile:hover .tile-time {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 12px 48px;
   align-items: center;
-  padding-block: 18px 16px;
+  padding-block: 14px;
   border-bottom: 1px solid #d9dadd;
 }
 .heatbar dl {
@@ -703,11 +730,11 @@ button.tile:hover .tile-time {
   .replay span {
     display: block;
   }
-  .replay > .link {
+  .replay > .btn {
     order: 1;
   }
   .replay ~ * > .board {
-    --around: 426px;
+    --around: 505px;
   }
 }
 
@@ -716,6 +743,9 @@ button.tile:hover .tile-time {
   .tiles,
   .board-soon {
     margin-inline: -16px;
+  }
+  .board-silent {
+    width: calc(100% + 32px);
   }
   .board-main {
     grid-template-columns: auto minmax(0, 1fr);
@@ -778,15 +808,19 @@ button.tile:hover .tile-time {
   .replay p {
     display: contents;
   }
-  .replay p b,
+  .replay p > * {
+    grid-column: 1;
+  }
+  .replay p span {
+    margin-top: -8px;
+    font-size: 14px;
+  }
+  .replay > .btn {
+    grid-area: 1 / 2 / span 2;
+  }
   .replay-play,
   .replay-set {
     grid-column: 1 / -1;
-  }
-  .replay p span,
-  .replay > .link {
-    margin-top: -8px;
-    font-size: 14px;
   }
   .replay-set {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

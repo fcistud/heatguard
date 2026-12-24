@@ -14,9 +14,9 @@ those limits allow more of it.
 ## What it does
 
 - **Live board.** What the crew should be doing this minute, in a colour, a shape and a word that can be read
-  across a site, with the time left. Each change has its own sound. A warning comes five minutes before a
-  stop, and the stop goes on sounding until someone confirms that everyone has stopped. It runs in a browser,
-  on a phone, a tablet or a screen at the gate.
+  across a site, with the time left. Each change has its own sound and makes the board blink. A warning comes
+  five minutes before a stop, and the stop goes on until someone confirms that everyone has stopped. It runs
+  in a browser, on a phone, a tablet or a screen at the gate.
 - **Record of the day.** Every signal, the heat behind it, and when everyone had stopped. It stays on the
   device and downloads as a spreadsheet.
 - **Shift plan.** The hours to work on each of the next four days, which job goes where, and the minutes of
@@ -29,8 +29,8 @@ those limits allow more of it.
   published heat limits, and how much more would have fitted with the shift moved.
 
 It needs no wearables, and no names or health records. The alarm works only while the page is open and the
-screen is on. English is ready. Arabic, Hindi, Urdu, Bengali and Nepali are drafts that a fluent speaker
-still has to check.
+screen is on. After a reload, it needs one tap on the page. English is ready. Arabic, Hindi, Urdu, Bengali
+and Nepali are drafts that a fluent speaker still has to check.
 
 ![A shift plan for four August days in Dubai. Each day is a row on a 24-hour clock, coloured by its heat, with the planned shift on the cool early hours and the midday ban marked.](landing/img/planner.webp)
 

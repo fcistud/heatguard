@@ -18,13 +18,15 @@ or late there, choose **Replay a hot day**, which plays one from last summer.
   need to see it, and from where.
 - **The four signs below** give the time of the next work, drink, rest and stop. In a replay, press one or
   drag along the day to go there.
-- **A stop** keeps sounding until somebody presses **Everyone has stopped**. Ask who that would be.
+- **A stop** keeps sounding and blinking until somebody presses **Everyone has stopped**. Ask who that would
+  be.
 - **The heat line** says where the figure comes from and how far off it can be. Type a reading into **Enter
   a meter reading** to show the board change at once.
 - **New arrivals** have a timetable of their own. Pick them from the list on the board.
 - **The record** at the bottom downloads as a spreadsheet.
 
-The alarm needs a page that stays open on a screen that stays on. Only the English words are checked.
+The alarm needs a page that stays open on a screen that stays on. After a reload, it needs one tap on the page.
+Only the English words are checked.
 
 ## 2. Season report (four minutes)
 

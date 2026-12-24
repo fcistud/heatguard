@@ -215,6 +215,10 @@ from the others.
   nearest, so that it errs towards the hotter reading.
 - **A reading on the spot helps most.** It is worth taking every hour, because it counts for less as time
   passes.
+- **Averaging several weather models helps only a little.** We tried it once, on 24 December 2026: ECMWF with
+  the German, French and Canadian models. In the Gulf, with the airport's report, the typical error went from
+  0.83 to 0.78 °C. In Singapore, after a reading on the spot, it went from 0.77 to 0.68 °C. The board stays
+  with ECMWF, which the plans were tested on.
 - **It was still too cool when it was hottest**: by 0.5 °C in the Gulf with the airport's report, and by 0.9 °C
   in Singapore, even after a reading on the spot. A supervisor has to watch the crew as well as the board.
 

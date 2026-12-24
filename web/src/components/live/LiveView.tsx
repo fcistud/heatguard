@@ -10,7 +10,8 @@ import { hoursNow, placeOf, readingNow, recall, remember } from "../../lib/board
 import type { BoardMemory } from "../../lib/boardMemory";
 import type { SiteForm } from "../../lib/question";
 import { CITIES, formProblem, liveQuestion, usualBlocks } from "../../lib/question";
-import { laneKey, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
+import { laneKey, laneName, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
+import { ticking } from "../../lib/ticking";
 import { hhmm, spans } from "../../lib/time";
 import { useAlarm } from "../../lib/useAlarm";
 import { useFullScreen } from "../../lib/useFullScreen";
@@ -30,6 +31,7 @@ import { ReplayBar } from "./ReplayBar";
 import { Tiles } from "./Tiles";
 
 const SOON_MIN = 5;
+const BLINK_MS = 4000;
 
 /** A replay's own clock. */
 interface Tape {
@@ -42,11 +44,17 @@ interface Tape {
 
 function useNow(everyMs: number): number {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), everyMs);
-    return () => window.clearInterval(timer);
-  }, [everyMs]);
+  useEffect(() => ticking(everyMs, () => setNow(Date.now())), [everyMs]);
   return now;
+}
+
+/** True for a few seconds after the signal of the same crew changes, for those who can't hear the alarm. */
+function useJustChanged(signal: string | null, crew: string | null, clock: number): boolean {
+  const [seen, setSeen] = useState({ signal, crew, at: 0 });
+  if (signal !== seen.signal || crew !== seen.crew) {
+    setSeen({ signal, crew, at: crew !== null && crew === seen.crew ? clock : 0 });
+  }
+  return clock - seen.at < BLINK_MS;
 }
 
 /** The signal on the browser's own tab, for a supervisor with other windows open. */
@@ -191,7 +199,8 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
   const index = found < 0 ? hardest(lanes) : found;
   const lane = lanes[index];
   const board: LiveResponse | null = answer && { ...answer, lanes };
-  const signal = board && lane ? signalAt(lane, minute, board.drink_minutes) : null;
+  const started = !playing || tape !== null; // a replay's clock starts one redraw later
+  const signal = board && lane && started ? signalAt(lane, minute, board.drink_minutes) : null;
 
   // New arrivals have so many hours a day: a fresh forecast must not hand them out twice.
   const arrivals = playing ? undefined : lanes.find((l) => l.new_arrivals);
@@ -209,10 +218,13 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
   const stop = lane && coming(lane, minute).stop;
   const soon = stop && stop.reason !== "end" && stop.at_min - minute <= SOON_MIN ? stop.at_min : null;
   const working = lane ? stretchAt(lane, minute).signal === "work" : false;
-  const alarm = useAlarm(signal, working && soon !== null ? String(soon) : null);
-
   const city = CITIES.find((c) => c.key === form.key)?.name;
   const where = [form.name.trim(), city].filter(Boolean).join(", ") || answer?.site.name || "Your site";
+  const alarm = useAlarm(
+    signal, working && soon !== null ? String(soon) : null, now, lane ? `${laneName(lane)}, ${where}` : where,
+  );
+  const crew = lane && signal ? `${place} ${replay} ${laneKey(lane)}` : null;
+  const changed = useJustChanged(signal?.signal ?? null, crew, now);
   const record = useRecord(where, !playing && board && lane && signal ? { board, lane, now: signal, minute } : null);
 
   const meter = useRef<HTMLInputElement>(null);
@@ -252,10 +264,10 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
         </button>
       )}
       <button
-        type="button" className={`board-btn ${alarm.on ? "" : "board-btn-main"}`} aria-pressed={alarm.on}
+        type="button" className={`board-btn ${alarm.on && !alarm.asleep ? "" : "board-btn-main"}`} aria-pressed={alarm.on}
         onClick={alarm.on && !alarm.asleep ? alarm.turnOff : alarm.turnOn}
       >
-        {alarm.on ? (alarm.asleep ? "Tap to wake the alarm" : "Alarm on") : "Turn on the alarm"}
+        {alarm.on ? (alarm.asleep ? "Alarm silent" : "Alarm on") : "Turn on the alarm"}
       </button>
       {!playing && signal.signal === "off" && (ended !== null && ended < end && minute < end ? (
         <button type="button" className="board-btn" onClick={() => save({ ended: null })}>
@@ -298,7 +310,7 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
           </button>
         )}
         {!playing && signal?.signal !== "off" && (
-          <button type="button" className="link sm:ml-auto" onClick={() => onReplay("")}>
+          <button type="button" className="btn sm:ml-auto" onClick={() => onReplay("")}>
             Replay a hot day
           </button>
         )}
@@ -345,15 +357,28 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
               answer={board} lane={lane} index={index}
               onPick={pick}
               now={signal} minute={minute} tomorrow={playing ? null : form.start}
+              blink={changed || alarm.calling}
             >
               {buttons}
             </Panel>
+            {alarm.asleep && (
+              <button type="button" className="board-soon board-silent" onClick={alarm.turnOn}>
+                The alarm is silent. Tap anywhere to bring it back.
+              </button>
+            )}
             {working && soon !== null && (
               <p role="status" className="board-soon">
                 Stop at {hhmm(soon)}. Make the work safe now.
               </p>
             )}
-            <Tiles lane={lane} now={signal} minute={minute} onJump={playing ? jump : undefined} />
+            <Tiles
+              lane={lane} now={signal} minute={minute}
+              onJump={playing ? (to) => {
+                jump(to);
+                // On a phone the sign itself may have been scrolled out of sight.
+                document.querySelector(".board")?.scrollIntoView?.({ block: "nearest" });
+              } : undefined}
+            />
           </div>
 
           <HeatBar
@@ -401,9 +426,10 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
               <section>
                 <h2 className="text-2xl">Alarm</h2>
                 <p className="mt-2 max-w-[60ch]">
-                  Every change of signal has its own sound. A stop repeats until someone taps “Everyone has stopped”, and
-                  there is a warning five minutes before it. Keep this page open, the screen on and the volume up. On a
-                  noisy site, connect a loudspeaker.
+                  Every change of signal has its own sound, and the board blinks. A stop repeats until someone taps
+                  “Everyone has stopped”, and there is a warning five minutes before it. Keep this page open, the screen
+                  on and the volume up. After a reload, the first tap brings the alarm back. On a noisy site, connect a
+                  loudspeaker.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-3">
                   {SIGNALS.map((s) => (

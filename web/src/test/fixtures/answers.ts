@@ -17,7 +17,7 @@ export const replayAnswer = () => structuredClone(live.answer) as unknown as Liv
 /** The same day, as if it were on now. */
 export const liveAnswer = (time: string): LiveResponse => ({
   ...replayAnswer(),
-  weather: { ...replayAnswer().weather, source: "live" },
+  weather: { ...replayAnswer().weather, source: "live", as_of: "2025-05-17T01:55:00+00:00" },
   now: `2025-05-17T${time}+04:00`,
   replay_days: null,
 });
