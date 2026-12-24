@@ -29,6 +29,12 @@ export function halfHours(from: number, to: number): { value: number; label: str
   return out;
 }
 
+/** This device's date: "2026-06-21". */
+export function dateToday(): string {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+}
+
 const asDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`);
 
 /** "Sun 21 Jun" */

@@ -73,6 +73,7 @@ export function turnAt(lane: LiveLane, now: Now, drinkMinutes: number): Turn | n
   if (now.signal === "drink") {
     const after = signalAt(lane, now.end_min, drinkMinutes).stretch.signal;
     if (after === "work") return { at_min: now.end_min, what: "Back to work" };
+    if (after === "stop") return { at_min: now.end_min, what: "Stop" };
   }
   const rest = lane.stretches.filter((s) => s.start_min >= stretch.end_min);
   const next = stretch.signal === "work" ? rest[0] : rest.find((s) => s.signal === "work" || s.signal === "off");
@@ -201,12 +202,16 @@ export function countdown(minutes: number): string {
   return `${Math.floor(whole / 60)} h ${pad(whole % 60)} min`;
 }
 
-/** "in 21 min", "in 2 h 05 min" */
-export function inWords(minutes: number): string {
+/** "21 min", "2 h", "2 h 05 min" */
+export function lasting(minutes: number): string {
   const m = Math.max(1, Math.ceil(minutes));
-  if (m < 60) return `in ${m} min`;
-  return m % 60 ? `in ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `in ${m / 60} h`;
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m / 60} h`;
 }
+
+/** Minutes of the shift that are too hot for a task. The break and the midday ban are not the weather's doing. */
+export const lostToHeat = (lane: LiveLane) =>
+  lane.stretches.reduce((sum, s) => sum + (s.reason === "heat" || s.reason === "strain" ? s.end_min - s.start_min : 0), 0);
 
 /** "10:17:46" */
 export function clock(minute: number): string {

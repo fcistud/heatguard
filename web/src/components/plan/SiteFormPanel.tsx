@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Country, Intensity, Place, TaskInput } from "../../types";
-import { halfHours } from "../../lib/time";
+import { dateToday, halfHours } from "../../lib/time";
 import {
-  CITIES, COUNTRIES, countryOf, defaultShift, formProblem, hasMiddayBan,
+  arrivalDay, CITIES, COUNTRIES, countryOf, defaultShift, formProblem, hasMiddayBan,
 } from "../../lib/question";
 import type { SiteForm } from "../../lib/question";
 import { BUTTON, Check, CONTROL, Field, NumberInput, TimeSelect } from "../ui/Field";
@@ -20,6 +20,9 @@ const PLACES: { value: Place; label: string }[] = [
 ];
 const MAX_TASKS = 4;
 const FIRST_DAYS = ["Tomorrow", "Today", "Yesterday", ...Array.from({ length: 12 }, (_, i) => `${i + 2} days ago`)];
+
+/** Their day in the heat goes with the date it was given on: it moves on by itself from there. */
+const arrivedOn = (newArrivalDay: number) => ({ newArrivalDay, newArrivalAsOf: dateToday() });
 
 const STARTS = halfHours(0, 1410);
 const ENDS = halfHours(60, 1800);
@@ -302,7 +305,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
               value={form.newArrivals}
               min={0}
               max={100000}
-              onChange={(newArrivals) => set({ newArrivals })}
+              onChange={(newArrivals) => set({ newArrivals, ...arrivedOn(arrivalDay(form)) })}
             />
           </Field>
         </Pair>
@@ -313,8 +316,8 @@ export function SiteFormPanel({ form, onChange }: Props) {
           >
             <select
               className={CONTROL}
-              value={form.newArrivalDay}
-              onChange={(e) => set({ newArrivalDay: Number(e.target.value) })}
+              value={arrivalDay(form)}
+              onChange={(e) => set(arrivedOn(Number(e.target.value)))}
             >
               {FIRST_DAYS.map((day, i) => (
                 <option key={day} value={i - 1}>

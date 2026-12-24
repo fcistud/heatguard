@@ -1,6 +1,7 @@
 import type {
   Country, LiveQuestion, MeterReading, PlanQuestion, ShiftQuestion, TaskInput, TimeBlock, TodayHours,
 } from "../types";
+import { dateToday } from "./time";
 
 /** What the form holds. One question drives both the plan and the season check. */
 export interface SiteForm {
@@ -21,8 +22,10 @@ export interface SiteForm {
   tasks: TaskInput[];
   crewSize: number;
   newArrivals: number;
-  /** Days since their first in the heat. -1: they start tomorrow. */
+  /** Days since their first in the heat, on the date below. -1: they start tomorrow. */
   newArrivalDay: number;
+  /** When that was given, as "2026-06-21", or "" in a form from before we asked. */
+  newArrivalAsOf: string;
   meterOffset: number;
   contact: string;
   /** What one worker-hour costs the site, in local money. 0 = not given. */
@@ -89,6 +92,7 @@ export const DEFAULT_FORM: SiteForm = {
   crewSize: 50,
   newArrivals: 0,
   newArrivalDay: -1,
+  newArrivalAsOf: "",
   meterOffset: 0,
   contact: "",
   hourCost: 0,
@@ -96,6 +100,21 @@ export const DEFAULT_FORM: SiteForm = {
 
 export function countryOf(form: SiteForm): Country {
   return CITIES.find((c) => c.key === form.key)?.country ?? form.country;
+}
+
+/** The usual weekly day off, 0 for Sunday. Nobody gets used to the heat on it. */
+const DAY_OFF: Record<Country, number> = { AE: 0, SA: 5, QA: 5, KW: 5, OM: 5, BH: 5, SG: 0, ZZ: 0 };
+const LAST_NEW_DAY = 13;
+
+/** The new arrivals' day today: the one that was given, and one more for every working day since. */
+export function arrivalDay(form: SiteForm, today = dateToday()): number {
+  let day = form.newArrivalDay;
+  const off = DAY_OFF[countryOf(form)];
+  const until = Date.parse(today);
+  for (let at = Date.parse(form.newArrivalAsOf) + 864e5; at <= until && day < LAST_NEW_DAY; at += 864e5) {
+    if (day < 0 || new Date(at).getUTCDay() !== off) day++; // "tomorrow" has come, day off or not
+  }
+  return day;
 }
 
 /** Blocks of the usual shift, with the break taken out. */
@@ -168,7 +187,7 @@ export function shiftQuestion(form: SiteForm): ShiftQuestion {
     crew: {
       size: form.crewSize,
       new_arrivals: form.newArrivals,
-      new_arrival_day: form.newArrivalDay,
+      new_arrival_day: arrivalDay(form),
     },
     meter_offset_c: form.meterOffset,
   };

@@ -2,13 +2,15 @@ import { useState } from "react";
 import type { FormEvent, Ref } from "react";
 import type { LiveLane, LiveResponse, MeterReading, Place } from "../../types";
 import { heatAt } from "../../lib/board";
-import { laneName } from "../../lib/lane";
+import { laneName, WHERE } from "../../lib/lane";
 import { hhmm, longDate } from "../../lib/time";
 import { BUTTON, CONTROL } from "../ui/Field";
 import { Table } from "../ui/Table";
 
 const time = (iso: string) => iso.slice(11, 16);
-const WHERE: Record<Place, string> = { sun: "in the sun", shade: "in the shade", indoor: "indoors" };
+
+/** Air temperature typed in by mistake is about this much above the WBGT, or more. */
+const FAR_ABOVE_C = 5;
 
 /** Where the figure comes from and how far off it can be: a crew acts on it. */
 function Source({ answer }: { answer: LiveResponse }) {
@@ -21,6 +23,7 @@ function Source({ answer }: { answer: LiveResponse }) {
         Your meter read {reading.wbgt_c.toFixed(1)}&nbsp;°C {WHERE[reading.place]} at {time(reading.at)}
         {Math.abs(gap) >= 0.1 && `, ${Math.abs(gap).toFixed(1)}\u00a0°C ${gap > 0 ? "above" : "below"} our figure`}. It
         counts for less as time passes, so take the next one by {hhmm(h * 60 + m + 60)}.
+        {gap > FAR_ABOVE_C && " That is a long way above our figure: check that the meter shows WBGT, not air temperature."}
       </>
     );
   }

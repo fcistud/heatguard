@@ -1,5 +1,5 @@
 import type { LiveLane } from "../../types";
-import { coming, inWords, SIGNALS } from "../../lib/board";
+import { coming, lasting, SIGNALS } from "../../lib/board";
 import type { Now } from "../../lib/board";
 import { REASON, SIGNAL_NAME } from "../../lib/lane";
 import { hhmm } from "../../lib/time";
@@ -31,7 +31,7 @@ export function Tiles({ lane, now, minute, onJump }: Props) {
             <span className="tile-note first-letter:uppercase">
               {on
                 ? `Until ${hhmm(now.end_min)}`
-                : c ? [REASON[c.reason], inWords(c.at_min - minute)].filter(Boolean).join(", ") : "Not again today"}
+                : c ? [REASON[c.reason], `in ${lasting(c.at_min - minute)}`].filter(Boolean).join(", ") : "Not again today"}
             </span>
           </>
         );

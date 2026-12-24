@@ -3,18 +3,20 @@ import type { ReactNode } from "react";
 import type { LiveLane, LiveResponse, MeterReading } from "../../types";
 import { api, ApiError } from "../../api";
 import {
-  boardMinute, coming, endAt, hardest, localTime, signalAt, SIGNALS, startNow, stretchAt,
+  boardMinute, coming, endAt, hardest, lasting, localTime, lostToHeat, signalAt, SIGNALS, startNow, stretchAt,
 } from "../../lib/board";
 import type { Now } from "../../lib/board";
 import { hoursNow, placeOf, readingNow, recall, remember } from "../../lib/boardMemory";
 import type { BoardMemory } from "../../lib/boardMemory";
 import type { SiteForm } from "../../lib/question";
 import { CITIES, formProblem, liveQuestion, usualBlocks } from "../../lib/question";
-import { laneKey, REASON, SIGNAL_NAME } from "../../lib/lane";
+import { laneKey, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
 import { hhmm, spans } from "../../lib/time";
 import { useAlarm } from "../../lib/useAlarm";
 import { useFullScreen } from "../../lib/useFullScreen";
 import { useLive } from "../../lib/useLive";
+import { download, toCsv } from "../../lib/record";
+import { useRecord } from "../../lib/useRecord";
 import { shareLink } from "../../lib/view";
 import { SiteFormPanel } from "../plan/SiteFormPanel";
 import { Notice } from "../ui/Notice";
@@ -23,6 +25,7 @@ import { HeatBar, Limits, Meter } from "./Conditions";
 import { signIcon } from "../../lib/sign";
 import { DayLanes } from "./DayLanes";
 import { Panel } from "./Panel";
+import { Record } from "./Record";
 import { ReplayBar } from "./ReplayBar";
 import { Tiles } from "./Tiles";
 
@@ -208,6 +211,10 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
   const working = lane ? stretchAt(lane, minute).signal === "work" : false;
   const alarm = useAlarm(signal, working && soon !== null ? String(soon) : null);
 
+  const city = CITIES.find((c) => c.key === form.key)?.name;
+  const where = [form.name.trim(), city].filter(Boolean).join(", ") || answer?.site.name || "Your site";
+  const record = useRecord(where, !playing && board && lane && signal ? { board, lane, now: signal, minute } : null);
+
   const meter = useRef<HTMLInputElement>(null);
   const pick = (i: number) => setTask(laneKey(lanes[i]));
   const measure = async (reading: MeterReading) => {
@@ -217,6 +224,7 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
       // Asked for first, so that a slip of the finger never takes the board down.
       await api.live(liveQuestion(form, { ...extras, reading }));
       save({ reading });
+      record.write(`Meter reading ${reading.wbgt_c.toFixed(1)} °C ${WHERE[reading.place]}`);
     } catch (e) {
       setMeterProblem(e instanceof Error ? e.message : "That reading could not be used.");
     } finally {
@@ -224,8 +232,6 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
     }
   };
 
-  const city = CITIES.find((c) => c.key === form.key)?.name;
-  const where = [form.name.trim(), city].filter(Boolean).join(", ") || answer?.site.name || "Your site";
   const startToday = () => {
     if (!answer) return;
     const t = localTime(answer.tz, now);
@@ -235,7 +241,13 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
   const buttons = board && signal && (
     <>
       {alarm.calling && (
-        <button type="button" className="board-btn board-btn-main" onClick={alarm.answer}>
+        <button
+          type="button" className="board-btn board-btn-main"
+          onClick={() => {
+            alarm.answer();
+            record.write("Everyone has stopped");
+          }}
+        >
           Everyone has stopped
         </button>
       )}
@@ -359,22 +371,24 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
           {board.new_arrivals_as_crew && (
             <p className="mt-3 text-sm">It is cool enough for new arrivals to work as the crew does.</p>
           )}
+          {lostToHeat(lane) >= 60 && (
+            <p className="mt-4">
+              It is too hot for this task for {lasting(lostToHeat(lane))} of the shift.{" "}
+              <a className="link font-semibold" href="#plan">
+                Find better hours in the shift plan
+              </a>
+            </p>
+          )}
           <Timetable lane={lane} />
 
           <div className="mt-12 grid gap-x-16 gap-y-12 lg:grid-cols-2">
             <div className="space-y-12 max-lg:order-last">
               <Limits lane={lane} minute={minute} />
               {!playing && (
-                <section>
-                  <h2 className="text-2xl">On other phones and screens</h2>
-                  <p className="mt-2 max-w-[60ch]">
-                    Send the link to each foreman, or open it on a tablet or a television on site. It carries this site, its
-                    hours and its tasks. Enter a meter reading on each.
-                  </p>
-                  <div className="mt-4">
-                    <CopyLink form={form} />
-                  </div>
-                </section>
+                <Record
+                  entries={record.today}
+                  onDownload={() => download(`heatguard-record-${board.date}.csv`, toCsv(record.all))}
+                />
               )}
             </div>
             <div className="space-y-12">
@@ -399,6 +413,18 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
                   ))}
                 </div>
               </section>
+              {!playing && (
+                <section>
+                  <h2 className="text-2xl">On other phones and screens</h2>
+                  <p className="mt-2 max-w-[60ch]">
+                    Send the link to each foreman, or open it on a tablet or a television on site. It carries this site,
+                    its hours and its tasks. Enter a meter reading on each.
+                  </p>
+                  <div className="mt-4">
+                    <CopyLink form={form} />
+                  </div>
+                </section>
+              )}
             </div>
           </div>
 

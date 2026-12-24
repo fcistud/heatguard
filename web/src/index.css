@@ -265,14 +265,19 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.board-count[data-long] {
+  font-size: 4.5cqw;
+}
 .board-words {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px max(20px, 2.6cqw);
   padding-bottom: 1.6cqw;
+  text-wrap: balance;
   font-size: max(20px, 2cqw);
   font-weight: 650;
   line-height: 1.5;
+}
+.board-words span {
+  display: inline-block;
+  margin-right: max(20px, 2.6cqw); /* physical: some of them run right to left */
 }
 .board-foot {
   display: flex;
@@ -430,6 +435,23 @@ button.tile:hover .tile-time {
 .board-full .board-count {
   font-size: min(9cqw, 16vh);
 }
+.board-full .board-count[data-long] {
+  font-size: min(6cqw, 12vh);
+}
+/* On a television, everything grows with the screen. */
+.board-full .tile-name {
+  font-size: clamp(19px, 1.5vw, 40px);
+}
+.board-full .tile-name svg {
+  width: clamp(26px, 2vw, 52px);
+}
+.board-full .tile-time {
+  font-size: clamp(36px, 3.7vw, 100px);
+}
+.board-full .tile-note,
+.board-full .board-btn {
+  font-size: clamp(15px, 1.1vw, 28px);
+}
 .board-full .board-words {
   grid-area: 3 / 1 / auto / -1;
   max-width: 68cqw;
@@ -452,6 +474,9 @@ button.tile:hover .tile-time {
   }
   .board-full .board-count {
     font-size: 14cqw;
+  }
+  .board-full .board-count[data-long] {
+    font-size: 12cqw;
   }
   .board-full .board-word {
     grid-area: 3 / 1 / auto / -1;
@@ -529,17 +554,29 @@ button.tile:hover .tile-time {
 }
 .lanes-row {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
   gap: 4px 20px;
   align-items: center;
   padding-block: 7px;
 }
+/* The signal each task is on now, beside its name. */
 .lanes-name {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 12px;
   text-align: left;
 }
-.lanes-name:hover > :first-child {
+.lanes-name i {
+  display: grid;
+  grid-row: span 2;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+}
+.lanes-name svg {
+  width: 16px;
+}
+.lanes-name:hover .lanes-task {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -591,8 +628,15 @@ button.tile:hover .tile-time {
 .lanes-axis > span {
   position: absolute;
   bottom: 0;
-  padding-left: 5px;
+}
+/* Inside the label, so that a label with no room takes its tick with it. */
+.lanes-axis > span::before {
+  content: "";
+  display: inline-block;
+  height: 18px;
+  margin-right: 5px;
   border-left: 1px solid #8d9097;
+  vertical-align: bottom;
 }
 .lanes-foot {
   height: 24px;
@@ -662,7 +706,8 @@ button.tile:hover .tile-time {
     grid-area: 1 / 2;
     font-size: 17px;
   }
-  .board-count {
+  .board-count,
+  .board-count[data-long] {
     font-size: 12.5cqw;
   }
   .board-word {
@@ -716,10 +761,18 @@ button.tile:hover .tile-time {
     padding-block: 9px;
   }
   .lanes-name {
-    flex-direction: row;
-    flex-wrap: wrap;
+    grid-template-columns: 22px auto minmax(0, 1fr);
     align-items: baseline;
     column-gap: 10px;
+  }
+  .lanes-name i {
+    grid-row: auto;
+    align-self: center;
+    width: 22px;
+    height: 22px;
+  }
+  .lanes-name svg {
+    width: 11px;
   }
   .board-full .board,
   .board-full .tiles {

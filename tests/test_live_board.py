@@ -101,6 +101,7 @@ def test_the_board_runs_on_the_sites_own_clock(world):
     assert len(answer["slots"]) == 60 and [s["min"] for s in answer["slots"][:2]] == [0, 30]
     assert [lane["task"] for lane in answer["lanes"]] == ["Rebar", "Snagging", "Snagging"]
     assert [lane["new_arrivals"] for lane in answer["lanes"]] == [False, False, True]
+    assert [lane["new_arrival_day"] for lane in answer["lanes"]] == [None, None, 1]
 
 
 def test_the_nearest_airports_report_corrects_the_forecast(world):
@@ -211,6 +212,7 @@ def test_after_midnight_a_night_shift_belongs_to_the_day_it_began(world):
     answer = ask(usual=night)
     assert answer["date"] == "2026-05-20" and answer["now"].startswith("2026-05-21T02:30")
     assert signal_at(answer["lanes"][0], 26 * 60 + 30)[0] in ("work", "rest")
+    assert answer["lanes"][-1]["new_arrival_day"] == 0  # their second day by the calendar, their first night at work
     world.now += timedelta(hours=3)  # 05:30: that shift is over, the next begins tonight
     assert ask(usual=night)["date"] == "2026-05-21"
 

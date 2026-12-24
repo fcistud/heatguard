@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  because, boardMinute, clock, coming, countdown, endAt, hardest, hoursOf, inWords, keepPromise, localTime, signalAt,
+  because, boardMinute, clock, coming, countdown, endAt, hardest, hoursOf, keepPromise, lasting, localTime, lostToHeat, signalAt,
   startNow, stretchAt, turnAt,
 } from "../lib/board";
 import { hoursNow, readingNow, recall, remember } from "../lib/boardMemory";
+import { added, toCsv } from "../lib/record";
+import type { Entry } from "../lib/record";
 import { DEFAULT_FORM } from "../lib/question";
 import type { LiveLane, Stretch } from "../types";
 import { replayAnswer } from "./fixtures/answers";
@@ -75,6 +77,12 @@ describe("the countdown", () => {
     expect(turn(800, l)).toEqual({ at_min: 840, what: "Shift ends" });
   });
 
+  it("runs to a stop that follows a drink, not to the work after it", () => {
+    const l = lane("off:0:360 rest:360:420:cycle stop:420:900:heat work:900:960 off:960:1800", [418]);
+    expect(turn(419, l)).toEqual({ at_min: 420, what: "Stop" });
+    expect(turn(400, l)).toEqual({ at_min: 900, what: "Work again" });
+  });
+
   it("runs to the start before the shift, and stops after it", () => {
     expect(turn(100)).toEqual({ at_min: 360, what: "Shift starts" });
     expect(turn(1100)).toBeNull();
@@ -82,7 +90,7 @@ describe("the countdown", () => {
 
   it("is written so that it reads at a glance", () => {
     expect([0.5, 27.25, 59.9, 60, 125].map(countdown)).toEqual(["0:30", "27:15", "59:54", "1 h 00 min", "2 h 05 min"]);
-    expect([0.2, 21, 60, 160].map(inWords)).toEqual(["in 1 min", "in 21 min", "in 1 h", "in 2 h 40 min"]);
+    expect([0.2, 21, 60, 160].map(lasting)).toEqual(["1 min", "21 min", "1 h", "2 h 40 min"]);
     expect([617.77, 1500].map(clock)).toEqual(["10:17:46", "01:00:00"]);
   });
 });
@@ -146,6 +154,11 @@ describe("hours for today", () => {
     expect(endAt(rebar, 200).stretches).toHaveLength(1);
   });
 
+  it("counts what the heat takes, without the break and the ban", () => {
+    expect(lostToHeat(rebar)).toBe(60); // 10:00 to the break
+    expect(lostToHeat(lane("work:0:60 stop:60:120:strain rest:120:180:break stop:180:300:ban stop:300:330:heat"))).toBe(90);
+  });
+
   it("shows the hardest task first, whoever else is on site", () => {
     expect(hardest(day.lanes)).toBe(0);
     expect(hardest([{ ...rebar, intensity: "light" }, { ...rebar, new_arrivals: true }, { ...rebar, intensity: "moderate" }])).toBe(2);
@@ -184,5 +197,37 @@ describe("what the board remembers", () => {
     expect(recall({ ...DEFAULT_FORM, key: "doha" }).hours).toBeNull();
     localStorage.setItem("heatguard-board", "not json");
     expect(recall(DEFAULT_FORM).hours).toBeNull();
+  });
+});
+
+describe("the day's record", () => {
+  const entry = (time: string, what: string, change: Partial<Entry> = {}): Entry => ({
+    date: "2026-05-20", time, site: "Tower 4, Dubai", task: "Rebar", what, wbgt_c: 30.9, source: "forecast", ...change,
+  });
+  const from = (time: string) => ({ date: "2026-05-20", time });
+
+  it("has each signal once, however often the page is opened", () => {
+    let all = added([], entry("06:00", "Work"), from("06:00"));
+    all = added(all, entry("06:18", "Drink"), from("06:18"));
+    all = added(all, entry("06:20", "Work"), from("06:00")); // the same work, after the drink
+    all = added(all, entry("06:31", "Work"), from("06:00")); // the page was reloaded
+    expect(all.map((e) => e.time)).toEqual(["06:00", "06:18"]);
+    all = added(all, entry("07:04", "Work"), from("07:00")); // the next hour's work, on a page opened late
+    all = added(all, entry("07:04", "Work", { task: "Snagging" }), from("07:00"));
+    expect(all.map((e) => `${e.time} ${e.task}`).slice(2)).toEqual(["07:04 Rebar", "07:04 Snagging"]);
+  });
+
+  it("opens in a spreadsheet, whatever a task is called", () => {
+    const file = toCsv([
+      entry("10:00", "Stop, too hot"),
+      entry("10:02", "Everyone has stopped", { task: '=HYPERLINK("x")', wbgt_c: null, source: "" }),
+      entry("10:05", "Meter reading", { site: "برج ٤", task: "-1", wbgt_c: -0.5 }),
+    ]);
+    expect(file.split("\r\n")).toEqual([
+      "Date,Time,Site,Task,Entry,WBGT °C,Heat figure from",
+      '2026-05-20,10:00,"Tower 4, Dubai",Rebar,"Stop, too hot",30.9,forecast',
+      `2026-05-20,10:02,"Tower 4, Dubai","'=HYPERLINK(""x"")",Everyone has stopped,,`,
+      "2026-05-20,10:05,برج ٤,'-1,Meter reading,-0.5,forecast",
+    ]);
   });
 });

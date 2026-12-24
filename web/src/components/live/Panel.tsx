@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LiveLane, LiveResponse } from "../../types";
 import { because, clock, countdown, DAY, turnAt } from "../../lib/board";
 import type { Now } from "../../lib/board";
-import { howHard, laneName, SIGNAL_NAME } from "../../lib/lane";
+import { arrivals, howHard, laneName, SIGNAL_NAME } from "../../lib/lane";
 import { hhmm } from "../../lib/time";
 import { Sign } from "./Sign";
 
@@ -44,7 +44,7 @@ export function Panel({ answer, lane, index, onPick, now, minute, tomorrow, chil
               ))}
             </select>
           </span>
-          <span className="board-how">{howHard(lane)}</span>
+          <span className="board-how">{[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}</span>
         </label>
         <p className="board-clock">
           <span className="sr-only">Time at the site </span>
@@ -59,7 +59,7 @@ export function Panel({ answer, lane, index, onPick, now, minute, tomorrow, chil
         </p>
         {turn && (
           <div className="board-left">
-            <p className="board-count" role="timer">
+            <p className="board-count" role="timer" data-long={turn.at_min - minute >= 60 || undefined}>
               {countdown(turn.at_min - minute)}
             </p>
             <p>

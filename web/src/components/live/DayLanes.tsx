@@ -1,7 +1,7 @@
 import type { CSSProperties, PointerEvent } from "react";
 import type { LiveLane, LiveResponse } from "../../types";
 import { signalAt, SIGNALS } from "../../lib/board";
-import { howHard, laneKey, laneName, REASON, SIGNAL_NAME } from "../../lib/lane";
+import { arrivals, howHard, laneKey, laneName, REASON, SIGNAL_NAME } from "../../lib/lane";
 import { hhmm } from "../../lib/time";
 import { Sign } from "./Sign";
 
@@ -79,9 +79,12 @@ export function DayLanes({ title, answer, picked, onPick, minute, onJump }: Prop
         return (
           <div key={laneKey(lane) + i} className="lanes-row">
             <button type="button" aria-pressed={i === picked} onClick={() => onPick(i)} className="lanes-name">
-              <span className={i === picked ? "font-semibold" : ""}>{laneName(lane)}</span>
+              <i className={`signal signal-${now.signal}`} aria-hidden="true">
+                <Sign signal={now.signal} />
+              </i>
+              <span className={`lanes-task ${i === picked ? "font-semibold" : ""}`}>{laneName(lane)}</span>
               <span className="text-xs text-mid">
-                {howHard(lane)}
+                {[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}
                 <span className="sr-only">
                   . Now: {SIGNAL_NAME[now.signal]}
                   {Number.isFinite(now.end_min) && `, until ${hhmm(now.end_min)}`}

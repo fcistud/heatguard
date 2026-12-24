@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  breaksTooLittle, CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, liveQuestion,
+  arrivalDay, breaksTooLittle, CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, liveQuestion,
   loadForm, planQuestion, saveForm, shiftQuestion, usualBlocks,
 } from "../lib/question";
 import { readHash, shareLink } from "../lib/view";
@@ -70,6 +70,31 @@ describe("a form that cannot be sent", () => {
 
   it("is not reported when there is nothing to fix", () => {
     expect(formProblem(DEFAULT_FORM)).toBeNull();
+  });
+});
+
+describe("new arrivals", () => {
+  // 17 June 2026 is a Wednesday, and Sunday is the usual day off in the UAE.
+  const given = { ...DEFAULT_FORM, newArrivals: 6, newArrivalDay: 0, newArrivalAsOf: "2026-06-17" };
+
+  it.each([
+    ["2026-06-17", 0], ["2026-06-18", 1], ["2026-06-20", 3], ["2026-06-21", 3], ["2026-06-22", 4], ["2027-01-01", 13],
+  ])("get used to the heat by one working day at a time: %s", (today, day) => {
+    expect(arrivalDay(given, today)).toBe(day);
+  });
+
+  it("have the day off that is usual in their country", () => {
+    expect(arrivalDay({ ...given, key: "riyadh" }, "2026-06-19")).toBe(1); // a Friday
+    expect(arrivalDay({ ...given, key: "riyadh" }, "2026-06-20")).toBe(2);
+  });
+
+  it("who start tomorrow have started the day after, day off or not", () => {
+    const soon = { ...given, newArrivalDay: -1, newArrivalAsOf: "2026-06-20" };
+    expect([20, 21, 22].map((d) => arrivalDay(soon, `2026-06-${d}`))).toEqual([-1, 0, 1]);
+  });
+
+  it("stay on the day that was given when nobody knows when that was", () => {
+    expect(arrivalDay({ ...given, newArrivalAsOf: "" }, "2026-06-30")).toBe(0);
   });
 });
 

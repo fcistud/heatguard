@@ -634,11 +634,13 @@ def _live(q: LiveQuestion, site: Site, feed: WeatherFeed, airport, heat: nearby.
             raise WeatherUnavailable("No forecast covers this shift yet. Try again in a few minutes.")
 
     crew = request.crew
+    arrival_day = None
+    if crew.new_arrivals:
+        # Asked for today. A night shift that began yesterday still counts as yesterday.
+        arrival_day = max(crew.new_arrival_day, 0) if q.replay else crew.new_arrival_day - (day < now.date())
     lanes = board.lanes(
         grid, day, shift, request.tasks,
-        new_arrival_day=(max(crew.new_arrival_day, 0) if q.replay else crew.new_arrival_day)
-        if crew.new_arrivals else None,
-        new_arrivals_from=q.new_arrivals_from,
+        new_arrival_day=arrival_day, new_arrivals_from=q.new_arrivals_from,
     )
     days = grid.days(shift.end_min) if q.replay else []
     window = calendar_ban.ban_window_today(site.country, day)
@@ -659,7 +661,10 @@ def _live(q: LiveQuestion, site: Site, feed: WeatherFeed, airport, heat: nearby.
         },
         "ban": {"start_min": _minutes(window[0]), "end_min": _minutes(window[1])} if window else None,
         "slots": _conditions(grid, day),
-        "lanes": [_lane_payload(grid, lane) for lane in lanes],
+        "lanes": [
+            _lane_payload(grid, lane) | {"new_arrival_day": arrival_day if lane.new_arrivals else None}
+            for lane in lanes
+        ],
         # Without a lane of their own, new arrivals work as the crew does.
         "new_arrivals_as_crew": bool(crew.new_arrivals) and not lanes[-1].new_arrivals,
         "drink_minutes": board.DRINK_MINUTES,

@@ -557,6 +557,8 @@ export interface LiveLane {
   intensity: Intensity;
   place: Place;
   new_arrivals: boolean;
+  /** Their day in the heat, 0 on the first. Null for the crew. */
+  new_arrival_day: number | null;
   /** From midnight to 06:00 the next morning, without gaps. */
   stretches: Stretch[];
   /** When to drink, in minutes after midnight. */

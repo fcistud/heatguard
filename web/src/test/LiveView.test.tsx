@@ -183,9 +183,17 @@ describe("LiveView", () => {
     expect(heat()).toMatch(
       /Your meter read 33\.5 °C in the sun at 09:40, 3\.4 °C above our figure.*next one by 10:40/,
     );
+    expect(heat()).not.toMatch(/not air temperature/);
     fireEvent.click(screen.getByRole("button", { name: "Remove the last reading" }));
     await settle();
     expect(live.mock.lastCall?.[0].reading).toBeNull();
+  });
+
+  it("asks whether a very high reading is the air temperature", async () => {
+    await show("09:40:00", (a) => {
+      a.reading = { wbgt_c: 38, at: "2025-05-17T09:30+04:00", place: "sun", ours_c: 30.1 };
+    });
+    expect(heat()).toMatch(/7\.9 °C above our figure.*check that the meter shows WBGT, not air temperature/);
   });
 
   it("questions a slip of the finger without taking the board down", async () => {
@@ -242,6 +250,16 @@ describe("LiveView", () => {
     await minutes(3);
     expect(played()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+
+    // All of it is on record, the latest first.
+    const rows = within(screen.getByRole("table", { name: /Signals and answers today/ })).getAllByRole("row");
+    const [early, late] = replayAnswer().lanes[0].wbgt_c.slice(17, 19); // the half hours before and after 09:00
+    expect(rows.slice(1).map((r) => r.textContent?.replaceAll("\u00a0", " "))).toEqual([
+      "09:11Everyone has stopped (Rebar and formwork)",
+      `09:00Stop, too hot (Rebar and formwork)${late?.toFixed(1)} °C`,
+      `08:54Work (Rebar and formwork)${early?.toFixed(1)} °C`,
+    ]);
+    expect(JSON.parse(localStorage.getItem("heatguard-record") ?? "[]")).toHaveLength(3);
   });
 
   it("keeps quiet when the ban begins during the break", async () => {
@@ -290,6 +308,7 @@ describe("LiveView", () => {
     await act(() => vi.advanceTimersByTimeAsync(5000)); // five minutes of the day
     expect(document.querySelector(".board-clock")).toHaveTextContent(/10:0[45]:/);
     expect(screen.queryByLabelText("WBGT, °C")).not.toBeInTheDocument();
+    expect(localStorage.getItem("heatguard-record")).toBeNull(); // nobody's working day
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     fireEvent.change(screen.getByLabelText("Time of day"), { target: { value: "730" } });
     expect(word()).toBe("Rest");
