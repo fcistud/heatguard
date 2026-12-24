@@ -75,7 +75,7 @@ export default function App() {
             >
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{place}</span>
-                <span className="block truncate text-mid">
+                <span className="block text-mid">
                   {spans(usualBlocks(form))}, {form.crewSize} people
                 </span>
               </span>

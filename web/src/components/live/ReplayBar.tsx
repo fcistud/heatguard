@@ -1,8 +1,8 @@
 import { hhmm, longDay } from "../../lib/time";
 
 const SPEEDS = [
-  { value: 60, label: "1 minute a second" },
-  { value: 300, label: "5 minutes a second" },
+  { value: 60, label: "1 min a second" },
+  { value: 300, label: "5 min a second" },
   { value: 1, label: "Real time" },
 ];
 

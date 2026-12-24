@@ -690,7 +690,7 @@ button.tile:hover .tile-time {
 }
 .replay-set {
   display: grid;
-  grid-template-columns: 172px 150px;
+  grid-template-columns: 150px 150px;
   gap: 10px;
 }
 
@@ -789,7 +789,7 @@ button.tile:hover .tile-time {
     font-size: 14px;
   }
   .replay-set {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
   .lanes-row {
     grid-template-columns: minmax(0, 1fr);
