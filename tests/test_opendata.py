@@ -38,7 +38,8 @@ class Bucket:
             {"last_run_initialisation_time": int((NOW - timedelta(hours=8)).timestamp())}
         ).encode())
         self.heights([5.0] * 9)
-        for number, name in enumerate((FIRST_FILE, FIRST_FILE + 1)):
+        for number in (-1, 0, 1):  # today in Singapore can begin in the file before
+            name = FIRST_FILE + number
             hour = np.arange(opendata.FILE_HOURS) + number * opendata.FILE_HOURS
             for variable, value in ORDINARY.items():
                 series = np.full(opendata.FILE_HOURS, value)
