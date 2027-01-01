@@ -534,13 +534,19 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
             Replay a hot day
           </button>
         )}
+        {playing && !board && (
+          <button type="button" className="btn sm:ml-auto" onClick={() => onReplay(null)}>
+            Back to today
+          </button>
+        )}
       </div>
 
       {problem && <Notice tone="warn" action={{ label: "Change", onClick: () => setEditing(typed) }}>{problem}</Notice>}
       {live.error && !problem && (
         <Notice tone="warn" action={{ label: "Try again", onClick: live.retry }}>
           {live.error.message}{" "}
-          {answer ? "The board goes on as it was." : "Until the board is back, go by the site’s own meter and local law."}
+          {answer ? "The board goes on as it was."
+            : !playing && "Until the board is back, go by the site’s own meter and local law."}
         </Notice>
       )}
       {!answer && !live.error && whole && <p className="py-24 text-center text-mid">Working out the signal…</p>}

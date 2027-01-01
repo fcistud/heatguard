@@ -1433,6 +1433,15 @@ describe("LiveView", () => {
     expect(onReplay).toHaveBeenCalledWith(null);
   });
 
+  it("leads back to today when a past day cannot be fetched", async () => {
+    offline();
+    const { onReplay } = await open("2025-05-17T09:00:00", DEFAULT_FORM, "2025-05-17");
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not be reached/);
+    expect(text()).not.toContain("Until the board is back"); // today's board is not gone
+    press("Back to today");
+    expect(onReplay).toHaveBeenCalledWith(null);
+  });
+
   it("leaves nothing of a replay on the live board or its papers", async () => {
     const both = (a: LiveResponse) => {
       a.lanes = a.lanes.slice(0, 2);

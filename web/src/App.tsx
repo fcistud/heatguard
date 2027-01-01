@@ -101,7 +101,10 @@ export default function App() {
       )}
 
       {(!behind || watched) && (
-        <div role={behind ? undefined : "main"} className={behind ? "sticky top-0 z-40 print:hidden" : `${PAGE} pb-16`}>
+        <div
+          role={behind ? "region" : "main"} aria-label={behind ? "Live board" : undefined}
+          className={behind ? "sticky top-0 z-40 print:hidden" : `${PAGE} pb-16`}
+        >
           <LiveView
             form={behind && watched ? watched : form} onChange={change} sites={picker} replay={replay} onReplay={replayDay}
             behind={behind} onOpen={toBoard} onWatch={setWatched}
