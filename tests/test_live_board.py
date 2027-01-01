@@ -251,6 +251,12 @@ def test_a_replay_can_be_of_a_chosen_day():
     assert "covers 2025-" in refused(replay=True, replay_on="2019-07-20")
 
 
+def test_a_break_as_long_as_the_shift_leaves_a_board_at_rest():
+    hours = {"start_min": 480, "end_min": 600, "break_start_min": 480, "break_min": 120}
+    lane = ask(replay=True, today=hours)["lanes"][0]
+    assert {(x["signal"], x["reason"]) for x in lane["stretches"]} == {("off", ""), ("rest", "break")}
+
+
 def test_new_arrivals_who_start_tomorrow_still_show_in_a_replay():
     crew = {"size": 40, "new_arrivals": 6, "new_arrival_day": -1}
     assert any(ask(replay=True, crew=crew)["lanes"][-1]["work_min"])

@@ -880,7 +880,7 @@ def _day_to_replay(
             raise PlanningError(f"Past weather for this site covers {days[0]} to {days[-1]}.")
         return q.replay_on
     allowed = grid.lawful(max(tasks, key=lambda t: t.category.met))
-    on = np.array(shift.slot_offsets())
+    on = np.array(shift.slot_offsets(), dtype=int)  # none at all when the break covers the whole shift
 
     def to_see(day: date) -> tuple[bool, int]:
         minutes = allowed[grid.day_start(day) + on]

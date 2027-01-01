@@ -819,7 +819,7 @@ def new_arrival_minutes(
 def cool_enough_for_anyone(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> bool:
     """Whether people who aren't used to the heat could do the crew's own work without extra rest."""
     return bool(slots) and all(
-        grid.load(task.exposure).wbgt_c[i] + CLEARLY_COOL_C
+        grid.load(task.exposure).wbgt_c[i] + grid.clothing_c + CLEARLY_COOL_C
         <= worktables.highest_wbgt(60, task.category, acclimatized=False)
         for i, task in zip(slots, tasks)
     )

@@ -531,6 +531,14 @@ def test_a_cool_day_needs_no_limits_for_new_arrivals():
         assert bool(plan.new_arrival_blocks()) is not cool
 
 
+def test_a_cool_day_in_coveralls_is_not_cool():
+    """Two layers add 3 degC to what the body has to deal with, for people who are new to the heat as well."""
+    slots = _grid(tdb=24.0, rh=50.0, sun=100.0).slots
+    for clothing_c, cool in ((0.0, True), (3.0, False)):
+        plan = P.plan_day(P.HeatGrid(slots, clothing_c=clothing_c), date(2024, 7, 16), REQUEST)
+        assert plan.new_arrivals_as_crew is cool
+
+
 def test_new_arrivals_get_the_lightest_outdoor_task_and_no_hidden_extra(grids):
     plan = P.plan_day(grids["dubai"], date(2025, 5, 20), REQUEST)
     assert plan.new_arrival_task.name == "Snagging"
