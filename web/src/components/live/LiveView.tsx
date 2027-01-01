@@ -9,7 +9,7 @@ import type { Group } from "../../lib/board";
 import { hoursNow, placeOf, readingNow, scopeOf, useMemory, usePicked } from "../../lib/boardMemory";
 import { real } from "../../lib/clock";
 import { exampleDay } from "../../lib/heatSheet";
-import { carryOn } from "../../lib/hour";
+import { carryOn, SOME_MIN } from "../../lib/hour";
 import type { SiteForm } from "../../lib/question";
 import { formProblem, liveQuestion, siteName, usualBlocks } from "../../lib/question";
 import { laneKey, laneName, laneNames, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
@@ -47,8 +47,6 @@ import { Tiles } from "./Tiles";
 /** The last work before a stop is announced this long before it ends, and sounded this long before. */
 const LAST_MIN = 15;
 const SOON_MIN = 5;
-/** Nobody is called back from a rest for less work than this. */
-const SOME_MIN = 10;
 const BLINK_MS = 4000;
 /** An answer older than this no longer counts as the weather now. */
 const OLD_MS = 10 * 60_000;
@@ -349,6 +347,8 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
     const t = localTime(answer.tz, real(clock));
     save({ hours: { date: t.date, tz: answer.tz, today: startNow(form, t.minute) }, ended: null });
   };
+  // Opening another site in the form changes nothing about either of them.
+  if (editing && editing.id !== typed.id) setEditing(typed);
   const leaveForm = () => {
     if (editing !== typed && !off) record.write("Site, hours or tasks changed");
     setEditing(null);
@@ -365,8 +365,19 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
       Someone is ill
     </button>
   );
+  const turnOn = (
+    <button
+      type="button" className="board-btn board-btn-main"
+      onClick={() => {
+        void alarm.turnOn();
+        if (!off) record.write("Alarm turned on");
+      }}
+    >
+      Turn on the alarm
+    </button>
+  );
   // While a stop waits for its answer, nothing else is in the way.
-  const buttons = calling.length ? ill : (
+  const buttons = calling.length ? <>{ill}{!alarm.on && turnOn}</> : (
     <>
       {ill}
       {alarm.on && !alarm.asleep ? (
@@ -377,17 +388,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
             if (!off) record.write("Alarm turned off");
           }}
         />
-      ) : (
-        <button
-          type="button" className="board-btn board-btn-main"
-          onClick={() => {
-            void alarm.turnOn();
-            if (!off) record.write("Alarm turned on");
-          }}
-        >
-          Turn on the alarm
-        </button>
-      )}
+      ) : turnOn}
       {!playing && off && (ended !== null && ended < end && minute < end ? (
         <button
           type="button" className="board-btn"

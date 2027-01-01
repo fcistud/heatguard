@@ -12,6 +12,8 @@ const HOUR = 60;
 const SLOT = 30;
 const DRINK_MINUTES = 2;
 const DRINK_AT = [18, 38, 58];
+/** Nobody is called back from a rest or a stop for less work than this. */
+export const SOME_MIN = 10;
 
 const slotOf = (minute: number) => Math.floor(minute / SLOT);
 
@@ -86,6 +88,31 @@ function drinksIn(lane: LiveLane, hours: Hours, now: number, given: number[], gi
   return [...new Set([...due, ...same].filter(fits))].sort((a, b) => a - b);
 }
 
+/**
+ * The lane without work from `now` on that would be over again in a few minutes. Where a crew did not begin on the half
+ * hour, every break and every stop can have such minutes before it.
+ */
+function worthIt(lane: LiveLane, now: number): LiveLane {
+  const { stretches } = lane;
+  const change = (s: Stretch, i: number): Partial<Stretch> | null => {
+    const [before, next] = [stretches[i - 1], stretches[i + 1]];
+    if (s.signal !== "work" || s.start_min < now || s.end_min - s.start_min >= SOME_MIN || !next) return null;
+    if (before?.signal === "rest") return { signal: "rest", reason: "cycle" };
+    return before?.signal === "stop" && !isRun(next) ? { signal: "stop", reason: before.reason } : null;
+  };
+  const changes = stretches.map(change);
+  if (!changes.some(Boolean)) return lane;
+  const gone = (d: number) => stretches.some((s, i) => changes[i] && s.start_min <= d && d < s.end_min);
+  return {
+    ...lane, drinks: lane.drinks.filter((d) => !gone(d)),
+    stretches: joined(stretches.map((s, i) => ({ ...s, ...changes[i] }))),
+  };
+}
+
+/** A timetable that no other came before. */
+export const begun = (answer: LiveResponse, minute: number): LiveResponse =>
+  ({ ...answer, lanes: answer.lanes.map((l) => worthIt(l, Math.floor(minute))) });
+
 const crewOf = ({ lanes }: LiveResponse, { task }: LiveLane) => lanes.find((l) => l.task === task && !l.new_arrivals);
 
 interface How {
@@ -120,6 +147,7 @@ export function carryOn(before: LiveResponse, after: LiveResponse, minute: numbe
       hours = hoursOf(crew ?? kept);
       next = laidOut(kept, now, hours, had);
     }
+    next = worthIt(next, now);
     const past = (was ?? lane).drinks.filter((d) => d < now);
     return { ...next, drinks: [...past, ...drinksIn(next, hours, now, lane.drinks, server, !!how.lowered)] };
   };

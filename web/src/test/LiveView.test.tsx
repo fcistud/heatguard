@@ -439,6 +439,24 @@ describe("LiveView", () => {
     });
   });
 
+  it("records a change of hours or tasks, and not the opening of another site", async () => {
+    const changes = () => recorded().filter((e) => e.what === "Site, hours or tasks changed").map((e) => e.scope);
+    const page = await show("09:20:00");
+    const other = { ...DEFAULT_FORM, id: "b2" };
+    const to = async (form: typeof DEFAULT_FORM) => {
+      page.rerender(<LiveView form={form} onChange={vi.fn()} replay={null} onReplay={vi.fn()} />);
+      await settle();
+    };
+    press("Change site, hours or tasks");
+    await to(other);
+    press("Done");
+    expect(changes()).toEqual([]);
+    press("Change site, hours or tasks");
+    await to({ ...other, end: 1020 });
+    press("Done");
+    expect(changes()).toEqual(["b2 dubai"]);
+  });
+
   it("drops a late answer once another site is open", async () => {
     const page = await show("07:30:00");
     let late: ((answer: LiveResponse) => void) | null = null;
@@ -1015,6 +1033,33 @@ describe("LiveView", () => {
         expect(recorded().at(-1)).toMatchObject({ what: "Everyone has stopped", task: "Rebar and formwork" });
       });
 
+      it("waits for an answer when the hours are changed and changed back", async () => {
+        const { other } = await stopped();
+        const later = liveAnswer("09:03:00");
+        day("off:0:600 work:600:1080 off:1080:1800")(later);
+        later.shift = { ...later.shift, start_min: 600 };
+        serve(later);
+        other({ ...DEFAULT_FORM, start: 600 });
+        await settle();
+        expect(word()).toBe("Off shift");
+        expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+        const back = liveAnswer("09:05:00");
+        threeHours(back);
+        serve(back);
+        other(DEFAULT_FORM);
+        await stillCalls();
+        // Once everyone has stopped, the same brings up no new question.
+        press("Everyone has stopped");
+        serve(later);
+        other({ ...DEFAULT_FORM, start: 600 });
+        await settle();
+        serve(back);
+        other(DEFAULT_FORM);
+        await settle();
+        expect(word()).toBe("Stop");
+        expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+      });
+
       it("is over once somebody answers it in another window on the same site", async () => {
         await stopped();
         const [seen] = JSON.parse(localStorage.getItem("heatguard-stops")!);
@@ -1117,6 +1162,18 @@ describe("LiveView", () => {
         await show("09:03:00", threeHours);
         await minutes(1);
         expect(asks()).toBe(true);
+        expect(played().some((t) => t.type === "square")).toBe(true);
+      });
+
+      it("leaves the alarm in reach", async () => {
+        await show("09:03:00", threeHours);
+        expect(asks()).toBe(true);
+        expect(screen.queryByRole("button", { name: "Full screen" })).not.toBeInTheDocument();
+        await soundOn();
+        expect(screen.queryByRole("button", { name: "Turn on the alarm" })).not.toBeInTheDocument();
+        expect(asks()).toBe(true);
+        played();
+        await minutes(1);
         expect(played().some((t) => t.type === "square")).toBe(true);
       });
 

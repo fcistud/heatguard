@@ -3,7 +3,7 @@ import { api, ApiError } from "../api";
 import type { LiveQuestion, LiveResponse } from "../types";
 import { boardMinute } from "./board";
 import { real, setRight } from "./clock";
-import { carryOn } from "./hour";
+import { begun, carryOn } from "./hour";
 import { boardOf, covers, keep, keptAfter, keptFor, sameHours } from "./kept";
 import type { Kept } from "./kept";
 import { laneKey } from "./lane";
@@ -62,7 +62,7 @@ const onlyFresher = (before: LiveQuestion, after: LiveQuestion) =>
 function takeOver(told: Told | null, asked: LiveQuestion, after: LiveResponse): Pick<State, "answer" | "eased"> {
   const { now, date, shift } = after;
   if (!told || now === null || told.answer.date !== date || told.answer.shift.start_min !== shift.start_min) {
-    return { answer: after, eased: null };
+    return { answer: begun(after, now === null ? 0 : boardMinute(date, now)), eased: null };
   }
   const minute = boardMinute(date, now);
   const answer = carryOn(told.answer, after, minute, { promised: onlyFresher(told.question, asked) });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { joined, stretchAt } from "../lib/board";
-import { carryOn } from "../lib/hour";
+import { begun, carryOn, SOME_MIN } from "../lib/hour";
 import type { LiveLane, LiveResponse, Stretch } from "../types";
 import { liveAnswer } from "./fixtures/answers";
 
@@ -66,6 +66,29 @@ describe("a crew's hours, when a new answer comes in", () => {
     expect(next.lanes[0].drinks.slice(0, 5)).toEqual([378, 398, 438, 458, 498]);
   });
 
+  it("call nobody back for a few minutes before a break, a stop or the end of the shift", () => {
+    // Work began at 06:57, so every hour is over at three minutes to the hour.
+    const day = (crew: string) => {
+      const l = structuredClone(lane(pace(() => 15)));
+      const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+      l.stretches = crew.split(" ").map((part, i, all): Stretch => {
+        const [time, signal, reason = ""] = part.split("/");
+        const end_min = i + 1 < all.length ? at(all[i + 1].split("/")[0]) : 1800;
+        return { signal: signal as Stretch["signal"], reason: reason as Stretch["reason"], start_min: at(time), end_min };
+      });
+      l.drinks = [];
+      return answer(l);
+    };
+    const raw = day("00:00/off 06:57/work 07:12/rest/cycle 07:57/work 08:00/stop/heat 11:00/rest/break 15:00/work 15:15/rest/cycle 16:00/off");
+    const shown = ["417 work", "432 rest", "480 stop", "660 rest", "900 work"];
+    expect(signals(begun(raw, 420).lanes[0], 417, 905)).toEqual(shown);
+    expect(signals(carryOn(begun(raw, 420), raw, 450, { promised: true }).lanes[0], 417, 905)).toEqual(shown);
+    expect(signals(carryOn(begun(raw, 420), raw, 478).lanes[0], 417, 905)).toEqual(shown); // in those very minutes
+    // Somebody who is at work already goes on until the stop.
+    const working = day("00:00/off 06:57/work 07:12/rest/cycle 07:57/work 09:00/off");
+    expect(signals(carryOn(working, raw, 478).lanes[0], 417, 485)).toEqual(["417 work", "432 rest", "477 work", "480 stop"]);
+  });
+
   it("go by a new limit from the next minute on", () => {
     const before = answer(lane(pace(() => 45)));
     const next = (most: number) => carryOn(before, answer(lane(pace(() => most))), 380).lanes[0];
@@ -106,6 +129,7 @@ describe("a crew's hours, when a new answer comes in", () => {
   it("never let anybody work more in an hour than the limits on the board, however often it changes", () => {
     const over: string[] = [];
     const dry: string[] = [];
+    const brief: string[] = [];
     let changes = 0;
     for (let n = 0; n < 60; n++) {
       const roll = dice(n);
@@ -123,6 +147,13 @@ describe("a crew's hours, when a new answer comes in", () => {
         if (m > START && roll() < 0.05) {
           board = carryOn(board, served(), m + roll(), { promised: roll() < 0.7 });
           changes++;
+          for (const { stretches } of board.lanes) {
+            stretches.forEach((s, i) => {
+              if (s.signal === "work" && s.start_min >= m && s.end_min - s.start_min < SOME_MIN && stretches[i - 1].signal === "rest") {
+                brief.push(`${n}: called back at ${s.start_min} until ${s.end_min}`);
+              }
+            });
+          }
         }
         board.lanes.forEach((l, i) => lived[i].push({
           works: stretchAt(l, m).signal === "work", most: l.work_min[Math.floor(m / 30)] ?? 0, drinks: l.drinks.includes(m),
@@ -145,5 +176,6 @@ describe("a crew's hours, when a new answer comes in", () => {
     expect(changes).toBeGreaterThan(1500);
     expect(over).toEqual([]);
     expect(dry).toEqual([]);
+    expect(brief).toEqual([]);
   });
 });

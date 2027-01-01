@@ -78,10 +78,14 @@ function begins(crew: Crew, seen: Seen, minute: number): boolean {
   return was ? !was.idle || (was.back !== null && minute >= was.back) : crew.worked;
 }
 
-/** How a crew is now. At the end of a break it goes back to work, unless it is told otherwise. */
+/**
+ * How a crew is now. At the end of a break it goes back to work, unless it is told otherwise. Changing the hours can take
+ * it off shift for a moment, and then nobody has stopped because of that.
+ */
 function lastly({ key, doing, back }: Crew, seen: Seen, called: boolean): Last {
   if (doing === "work" || doing === "break") return { idle: false, back };
-  return { idle: doing === "rest" ? lastOf(seen, key)?.idle ?? false : !called, back };
+  if (doing === "stop") return { idle: !called, back };
+  return { idle: lastOf(seen, key)?.idle ?? doing === "off", back };
 }
 
 /** Everyone in these crews has stopped. */
