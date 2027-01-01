@@ -29,13 +29,13 @@ describe("PlanView", () => {
     plan.mockResolvedValue(planAnswer());
     show();
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "Work 04:00–08:00 and 16:00–18:00",
+      "Work 04:00–08:30",
     );
     expect(screen.getByText(/The UAE bans outdoor work from 12:30 to 15:00/)).toBeInTheDocument();
-    expect(screen.getByText(/4.4 hours of a person’s day stay inside heat limits, against 2.5 at your usual times/)).toBeInTheDocument();
+    expect(screen.getByText(/3.6 hours of a person’s day stay inside heat limits, against 2 at your usual times/)).toBeInTheDocument();
     const choices = screen.getByRole("table", { name: "Hours inside heat limits under each choice" });
-    expect(within(choices).getByText(/^This plan, 04:00–08:00/).closest("tr")).toHaveTextContent("4.4 h");
-    expect(within(choices).getByText(/^Usual shift, 06:00–11:00/).closest("tr")).toHaveTextContent("2.5 h");
+    expect(within(choices).getByText(/^This plan, 04:00–08:30/).closest("tr")).toHaveTextContent("3.6 h");
+    expect(within(choices).getByText(/^Usual shift, 06:00–11:00/).closest("tr")).toHaveTextContent("2.0 h");
   });
 
   it("puts every day on one clock, and opens the one that is picked", async () => {
@@ -43,8 +43,8 @@ describe("PlanView", () => {
     show();
     const days = within(await screen.findByRole("group", { name: "Day" })).getAllByRole("button");
     expect(days).toHaveLength(planAnswer().days.length);
-    expect(days[1]).toHaveTextContent(/Mon 22 Jun.*04:00–08:00 and 16:00–18:00/);
-    expect(days[1]).toHaveTextContent("4.4 h");
+    expect(days[1]).toHaveTextContent(/Mon 22 Jun.*04:00–08:30/);
+    expect(days[1]).toHaveTextContent("3.4 h");
     await userEvent.click(days[1]);
     expect(days[1]).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("heading", { name: /^Monday 22 June/ })).toBeInTheDocument();
@@ -93,9 +93,9 @@ describe("PlanView", () => {
     show();
     const table = await screen.findByRole("table", { name: "Shift sheet" });
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows[0]).toHaveTextContent("04:00–05:30");
+    expect(rows[0]).toHaveTextContent("04:00–05:00");
     expect(rows[0]).toHaveTextContent("45 min work, 15 min rest");
-    expect(rows[rows.length - 1]).toHaveTextContent("18:00");
+    expect(rows[rows.length - 1]).toHaveTextContent("08:30");
   });
 
   it("says which meter reading each stretch can take, and what to do above it", async () => {
@@ -156,8 +156,8 @@ describe("PlanView", () => {
     expect(printed).toBe("meter");
     expect(document.body.dataset.print).toBeUndefined();
     const lines = [...document.querySelectorAll(".print-meter tbody tr")].map((tr) => tr.textContent);
-    // 04:00–05:30, 05:30–06:30, 06:30–08:00, 16:00–17:00 and 17:00–18:00
-    expect(lines.map((x) => x?.slice(0, 5))).toEqual(["04:00", "05:00", "05:30", "06:30", "07:30", "16:00", "17:00"]);
+    // 04:00–05:00, 05:00–06:00, 06:00–06:30 and 06:30–08:30
+    expect(lines.map((x) => x?.slice(0, 5))).toEqual(["04:00", "05:00", "06:00", "06:30", "07:30"]);
   });
 
   it("says so when the usual shift runs into the midday ban", async () => {
@@ -205,7 +205,36 @@ describe("PlanView", () => {
     await screen.findByText("Notice for the crew");
     const bare = (s: string | null | undefined) => (s ?? "").replace(/[\s·:,–\-\u2066\u2069]/g, "").toLowerCase();
     const { text } = answer.days[0].notices.en;
-    expect(bare(document.querySelector(".notice")!.textContent)).toBe(bare(text));
+    const notice = document.querySelector(".notice")!.cloneNode(true) as HTMLElement;
+    notice.querySelector(".notice-mark")!.remove();
+    expect(bare(notice.textContent)).toBe(bare(text));
+  });
+
+  it("says on every sheet and message when it is not ready for a crew", async () => {
+    const marks = () => [...document.querySelectorAll(".notice-mark")].map((e) => e.textContent);
+    const message = () => decodeURIComponent(screen.getByRole("link", { name: "Send by WhatsApp" }).getAttribute("href")!);
+    const sample = "Sample forecast, for trying the planner. Not for use on site.";
+    const draft = "Draft translation. A fluent speaker has not checked it yet.";
+    plan.mockResolvedValue(planAnswer());
+    const view = show();
+    await screen.findByText("Notice for the crew");
+    expect(marks()).toEqual([sample, sample]);
+    expect(document.querySelector(".print-meter")).toHaveTextContent(sample);
+    expect(message()).toContain(`[${sample}]`);
+    await userEvent.selectOptions(screen.getByLabelText("Notice language"), "ur");
+    expect(marks()).toEqual([`${sample} ${draft}`, `${sample} ${draft}`]);
+    view.unmount();
+
+    const live = planAnswer();
+    live.weather.source = "live";
+    plan.mockResolvedValue(live);
+    show();
+    await screen.findByText("Notice for the crew");
+    expect(marks()).toEqual([draft, draft]);
+    await userEvent.selectOptions(screen.getByLabelText("Notice language"), "en");
+    expect(marks()).toEqual([]);
+    expect(document.querySelector(".print-meter")).not.toHaveTextContent("Not for use");
+    expect(message()).not.toContain("[");
   });
 
   it("tells the crew plainly when nobody should be out", async () => {

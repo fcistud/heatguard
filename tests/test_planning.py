@@ -78,7 +78,7 @@ def test_the_page_gets_numbers_that_agree_with_each_other():
         assert sum(s["work_min"] for s in day["slots"]) / 120 == pytest.approx(day["inside_h"], abs=0.06)
         assert sum(t["plan_h"] for t in day["tasks"]) == pytest.approx(day["inside_h"], abs=0.16)
         assert day["recovered_h"] == pytest.approx(day["inside_h"] - day["usual"]["inside_h"], abs=0.11)
-        assert set(day["notices"]) == {"en", "ar", "hi", "ur", "bn", "ne"}
+        assert set(day["notices"]) == {"en", "ar", "hi", "ur", "bn", "ne", "ta", "zh"}
         assert "Al Quoz 4" in day["notices"]["en"]["text"]
 
 

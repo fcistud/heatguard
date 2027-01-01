@@ -182,7 +182,7 @@ export function endAt(lane: LiveLane, minute: number): LiveLane {
 function joined(stretches: Stretch[]): Stretch[] {
   const out: Stretch[] = [];
   for (const s of stretches) {
-    const last = out.at(-1);
+    const last = out[out.length - 1];
     if (last && last.signal === s.signal && last.reason === s.reason && last.held === s.held) last.end_min = s.end_min;
     else out.push({ ...s });
   }
@@ -295,7 +295,7 @@ export function because(answer: LiveResponse, lane: LiveLane, now: Now, minute: 
     case "ban": return `${answer.legal.description} ${DRINK}`;
     case "ban_heat": return `The law stops outdoor work above this heat. It is ${degrees(heat)} WBGT. ${DRINK}${again}`;
     case "heat": {
-      const limit = lane.limits.at(-1)?.up_to_c ?? null;
+      const limit = lane.limits[lane.limits.length - 1]?.up_to_c ?? null;
       const over = limit === null || heat === null || heat > limit;
       return (over
         ? `Too hot for this task, at ${degrees(heat)} WBGT.${limit === null ? "" : ` The limit is ${degrees(limit)}.`}`

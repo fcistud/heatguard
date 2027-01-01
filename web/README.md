@@ -5,7 +5,7 @@ Vite, React, TypeScript and Tailwind. Three views share one site form:
 | View | For | What it shows |
 |---|---|---|
 | **Live board** (`#live`, where it opens) | The crew, and whoever runs the shift | One signal at a time, work, drink, rest or stop, with a countdown and an alarm, from the heat at the site now. It takes meter readings and keeps a record of the day. `#live?day=hot` replays a hot day from last summer |
-| **Shift plan** (`#plan`) | Site managers | When to work in the coming days, on which task, with how much rest. It prints a sheet for the meter readings and a notice for the crew in six languages |
+| **Shift plan** (`#plan`) | Site managers | When to work in the coming days, on which task, with how much rest. It prints a sheet for the meter readings and a notice for the crew in eight languages |
 | **Season report** (`#season`) | Discovery calls and safety leads | A two-page report on one real shift over last summer: hours past heat limits, what moving it would keep, and questions to check it against what happened. Prints to PDF, or share it as a link |
 
 A fourth, `#engine`, is for us and for technical reviewers. It shows the hour-by-hour engine for the sample

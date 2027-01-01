@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  because, boardMinute, clock, coming, countdown, endAt, hardest, hoursOf, keepPromise, lasting, localTime, lostToHeat, signalAt,
-  startNow, stretchAt, turnAt,
+  because, boardMinute, clock, coming, countdown, endAt, grouped, hoursOf, keepPromise, lasting, lastWork, localTime, lostToHeat,
+  signalAt, startNow, stretchAt, turnAt,
 } from "../lib/board";
-import { hoursNow, readingNow, recall, remember } from "../lib/boardMemory";
+import { hoursNow, readingNow, recall, remember, scopeOf } from "../lib/boardMemory";
+import { forgetReadings, learnFrom, pastReadings } from "../lib/readings";
 import { added, toCsv } from "../lib/record";
 import type { Entry } from "../lib/record";
 import { DEFAULT_FORM } from "../lib/question";
@@ -103,9 +104,9 @@ describe("the countdown", () => {
   });
 
   it("is written so that it reads at a glance", () => {
-    expect([0.5, 27.25, 59.9, 60, 125].map(countdown)).toEqual(["0:30", "27:15", "59:54", "1 h 00 min", "2 h 05 min"]);
+    expect([0.5, 1, 27.25, 59.9, 60, 125].map(countdown)).toEqual(["30 s", "1 min", "28 min", "1 h", "1 h", "2 h 05 min"]);
     expect([0.2, 21, 60, 160].map(lasting)).toEqual(["1 min", "21 min", "1 h", "2 h 40 min"]);
-    expect([617.77, 1500].map(clock)).toEqual(["10:17:46", "01:00:00"]);
+    expect([617.77, 1500].map(clock)).toEqual(["10:17", "01:00"]);
   });
 });
 
@@ -115,11 +116,21 @@ describe("the reason", () => {
   it("says what to do and at what heat", () => {
     expect(why(361)).toBe("45 minutes of work, then 15 of rest, each hour at 25.6 °C WBGT.");
     expect(why(379)).toBe("About 250 ml, a full cup, whether thirsty or not.");
-    expect(why(610)).toBe("Too hot for this task, at 30.9 °C WBGT. The limit is 30.5 °C.");
+    expect(why(610)).toBe(
+      "Too hot for this task, at 30.9 °C WBGT. The limit is 30.5 °C. Keep drinking, a cup every 20 minutes.",
+    );
+  });
+
+  it("says when an estimate is too close to a limit, and when a crew is held to the time it was given", () => {
+    const close = { ...rebar, wbgt_c: rebar.wbgt_c.map(() => 30.3) };
+    expect(why(610, close)).toMatch(/^30\.3 °C WBGT is an estimate, and too close to the limit of 30\.5 °C/);
+    const held = { ...lane("work:360:600 work:900:1080 off:1080:1800") };
+    held.stretches.splice(1, 0, { signal: "stop", reason: "heat", start_min: 600, end_min: 900, held: true });
+    expect(why(610, held)).toMatch(/Nobody is called back before the time they were given/);
   });
 
   it("gives the law in words, and says when the work is over for the day", () => {
-    expect(why(700, lane("work:360:660 stop:660:780:ban work:780:840 off:840:1800"))).toBe(day.legal.description);
+    expect(why(700, lane("work:360:660 stop:660:780:ban work:780:840 off:840:1800"))).toMatch(day.legal.description);
     expect(why(700, lane("work:360:660 stop:660:840:strain off:840:1800"))).toMatch(/No more work for this task today/);
     expect(why(700, lane("stop:0:1800:no_weather"))).toMatch(/no signal to work on/);
   });
@@ -130,16 +141,27 @@ describe("a new forecast", () => {
 
   it("does not call a resting crew back early", () => {
     const after = lane("off:0:360 work:360:480 off:480:1800");
-    expect(keepPromise(before, after, 408).stretches).toEqual(
+    const { stretches } = keepPromise(before, after, 408, 2);
+    expect(stretches.map((s) => ({ ...s, held: undefined }))).toEqual(
       cut("off:0:360 work:360:405 rest:405:420:cycle work:420:480 off:480:1800"),
     );
+    expect(stretches.filter((s) => s.held)).toHaveLength(1);
+  });
+
+  it("keeps the whole time that was given, through the break and the stop that follow", () => {
+    const told = lane("off:0:360 work:360:570 rest:570:600:cycle stop:600:660:heat rest:660:900:break work:900:1080 off:1080:1800");
+    const after = lane("off:0:360 work:360:660 rest:660:900:break work:900:1080 off:1080:1800", [590, 618, 958]);
+    const kept = keepPromise(told, after, 580, 2);
+    expect([585, 610, 655].map((m) => at(m, kept).signal)).toEqual(["rest", "rest", "rest"]);
+    expect(turnAt(kept, at(585, kept), 2)).toEqual({ at_min: 900, what: "Work again" });
+    expect(kept.drinks).toEqual([958]); // no drink signal for people who rest
   });
 
   it("counts at once when it is stricter, or when the crew is at work", () => {
     const stop = lane("off:0:360 stop:360:480:heat off:480:1800");
-    expect(keepPromise(before, stop, 408).stretches).toEqual(stop.stretches);
+    expect(keepPromise(before, stop, 408, 2).stretches).toEqual(stop.stretches);
     const easier = lane("off:0:360 work:360:480 off:480:1800");
-    expect(keepPromise(before, easier, 390)).toBe(easier);
+    expect(keepPromise(before, easier, 390, 2)).toBe(easier);
   });
 });
 
@@ -173,10 +195,34 @@ describe("hours for today", () => {
     expect(lostToHeat(rebar)).toBe(60); // 10:00 to the break
     expect(lostToHeat(lane("work:0:60 stop:60:120:strain rest:120:180:break stop:180:300:ban stop:300:330:heat"))).toBe(90);
   });
+});
 
-  it("shows the hardest task first, whoever else is on site", () => {
-    expect(hardest(day.lanes)).toBe(0);
-    expect(hardest([{ ...rebar, intensity: "light" }, { ...rebar, new_arrivals: true }, { ...rebar, intensity: "moderate" }])).toBe(2);
+describe("several crews on one board", () => {
+  const names = (minute: number, lanes = day.lanes) =>
+    grouped(lanes, minute, day.drink_minutes).map((g) => `${g.now.signal} ${g.lanes.map((l) => l.task).join("+")}`);
+
+  it("puts the strictest signal first, and the hardest task first within it", () => {
+    expect(names(410)).toEqual(["rest Rebar and formwork", "work Blockwork", "work Snagging"]);
+    expect(names(700)).toEqual(["rest Rebar and formwork+Blockwork+Snagging"]);
+    expect(names(700, [...day.lanes].reverse())).toEqual(["rest Rebar and formwork+Blockwork+Snagging"]);
+  });
+
+  it("keeps crews apart that change at different times", () => {
+    const sooner = { ...lane("work:360:400 off:400:1800"), task: "Digging" };
+    expect(names(380, [lane("work:360:500 off:500:1800"), sooner])).toHaveLength(2);
+  });
+
+  it("gives new arrivals who are done no time to work again", () => {
+    const done = { ...lane("work:360:420 stop:420:660:new rest:660:900:break work:900:1080 off:1080:1800"), new_arrivals: true };
+    expect(grouped([done], 500, 2)[0].turn).toBeNull();
+  });
+
+  it("knows the last work before a stop, with the rest that belongs to it", () => {
+    const l = lane("work:360:405 rest:405:420:cycle work:420:465 rest:465:480:cycle stop:480:900:heat off:900:1800");
+    expect(lastWork(l, 370)).toBeNull();
+    expect(lastWork(l, 430)).toEqual({ finish_min: 465, stop_min: 480 });
+    expect(lastWork(l, 470)).toBeNull(); // they rest already
+    expect(lastWork(lane("work:360:600 rest:600:660:break work:660:720 off:720:1800"), 590)).toBeNull();
   });
 });
 
@@ -190,7 +236,7 @@ describe("the clock at the site", () => {
 
 describe("what the board remembers", () => {
   const night = { start_min: 1200, end_min: 1740, break_start_min: null, break_min: 0 };
-  const memory = { ...recall(DEFAULT_FORM), hours: { date: "2026-05-20", tz: "Asia/Dubai", today: night } };
+  const memory = { ...recall(scopeOf(DEFAULT_FORM)), hours: { date: "2026-05-20", tz: "Asia/Dubai", today: night } };
   const dubai = (d: number, h: number) => Date.UTC(2026, 4, d, h - 4);
 
   it("keeps changed hours for their own day, and through the night that follows", () => {
@@ -200,18 +246,37 @@ describe("what the board remembers", () => {
     expect(hoursNow(memory, dubai(19, 9))).toBeNull();
   });
 
-  it("drops a reading after three hours", () => {
+  it("drops a reading after six hours", () => {
     const reading = { wbgt_c: 31, at: "2026-05-20T06:00:00Z", place: "sun" as const };
-    expect(readingNow({ ...memory, reading }, Date.UTC(2026, 4, 20, 8, 59))).toBe(reading);
-    expect(readingNow({ ...memory, reading }, Date.UTC(2026, 4, 20, 9, 1))).toBeNull();
+    expect(readingNow({ ...memory, reading }, Date.UTC(2026, 4, 20, 11, 59))).toBe(reading);
+    expect(readingNow({ ...memory, reading }, Date.UTC(2026, 4, 20, 12, 1))).toBeNull();
   });
 
-  it("starts afresh at another site", () => {
-    remember(memory);
-    expect(recall(DEFAULT_FORM).hours).toEqual(memory.hours);
-    expect(recall({ ...DEFAULT_FORM, key: "doha" }).hours).toBeNull();
-    localStorage.setItem("heatguard-board", "not json");
-    expect(recall(DEFAULT_FORM).hours).toBeNull();
+  it("keeps every site apart, also two in the same city", () => {
+    const [tower, yard] = ["a1", "b2"].map((id) => scopeOf({ ...DEFAULT_FORM, id }));
+    remember(tower, { hours: memory.hours });
+    remember(yard, { task: "Snagging false" });
+    remember(tower, { ended: { date: "2026-05-20", at_min: 900 } });
+    expect(recall(tower)).toMatchObject({ hours: memory.hours, ended: { at_min: 900 }, task: null });
+    expect(recall(yard)).toMatchObject({ hours: null, ended: null, task: "Snagging false" });
+    expect(recall(scopeOf({ ...DEFAULT_FORM, id: "a1", key: "doha" })).hours).toBeNull();
+    localStorage.setItem("heatguard-boards", "not json");
+    expect(recall(tower).hours).toBeNull();
+  });
+
+  it("keeps the last month's readings of a site's own meter, each of them once", () => {
+    const taken = (at: string, above_c: number) =>
+      ({ ...day, reading: { at, above_c, place: "sun" as const, wbgt_c: 31, ours_c: 30 } });
+    const now = Date.now();
+    const [old, late] = [40, 2].map((d) => new Date(now - d * 864e5).toISOString());
+    learnFrom("a1 dubai", taken(old, 2));
+    learnFrom("a1 dubai", taken(late, 1));
+    learnFrom("a1 dubai", taken(late, 1));
+    learnFrom("a1 dubai", day); // no reading in it
+    expect(pastReadings("a1 dubai")).toEqual([{ at: late, above_c: 1, place: "sun" }]);
+    expect(pastReadings("b2 dubai")).toEqual([]);
+    forgetReadings("a1 dubai");
+    expect(pastReadings("a1 dubai")).toEqual([]);
   });
 });
 

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  arrivalDay, breaksTooLittle, CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, formProblem, liveQuestion,
-  loadForm, planQuestion, saveForm, shiftQuestion, usualBlocks,
+  arrivalDay, breaksTooLittle, CITIES, COUNTRIES, DEFAULT_FORM, decodeForm, defaultShift, encodeForm, forgetSite, formProblem, fromLink,
+  liveQuestion, loadForm, newSite, planQuestion, savedSites, saveForm, shiftQuestion, siteName, usualBlocks,
 } from "../lib/question";
 import { readHash, shareLink } from "../lib/view";
 import { liveAsked, planAsked, siteCheckAsked } from "./fixtures/answers";
@@ -126,19 +126,45 @@ describe("a form in a link", () => {
   });
 });
 
-describe("a form saved in this browser", () => {
+describe("the sites kept in this browser", () => {
   beforeEach(() => localStorage.clear());
+  const site = (id: string, change = {}) => ({ ...DEFAULT_FORM, id, ...change });
 
-  it("comes back, and an unreadable one falls back to the defaults", () => {
-    saveForm({ ...DEFAULT_FORM, crewSize: 9 });
+  it("come back, and an unreadable list falls back to the defaults", () => {
+    saveForm(site("a", { crewSize: 9 }));
     expect(loadForm().crewSize).toBe(9);
-    localStorage.setItem("heatguard-site", "{oops");
-    expect(loadForm()).toEqual(DEFAULT_FORM);
+    localStorage.setItem("heatguard-sites", "{oops");
+    expect(loadForm()).toEqual({ ...DEFAULT_FORM, id: expect.any(String) });
   });
 
-  it("still opens when it was saved before tasks could be put first", () => {
+  it("have a name of their own from the first time the page opens", () => {
+    const { id } = loadForm();
+    expect(id).not.toBe("");
+    expect(loadForm().id).toBe(id);
+  });
+
+  it("stand in a list, the open one first, without those nobody has filled in", () => {
+    loadForm();
+    saveForm(site("a", { name: "Tower 4" }));
+    saveForm(site("b", { name: "Yard 9" }));
+    saveForm(site("a", { name: "Tower 4", crewSize: 9 }));
+    expect(savedSites().map((s) => `${siteName(s)} ${s.crewSize}`)).toEqual(["Tower 4, Dubai 9", "Yard 9, Dubai 50"]);
+    saveForm(newSite());
+    saveForm(site("b", { name: "Yard 9" }));
+    expect(savedSites().map(siteName)).toEqual(["Yard 9, Dubai", "Tower 4, Dubai"]);
+    expect(forgetSite("b").map(siteName)).toEqual(["Tower 4, Dubai"]);
+  });
+
+  it("take a site from a link, and keep the phone number that was entered here", () => {
+    saveForm(site("a", { name: "Tower 4", contact: "+971 50 000 0000" }));
+    expect(fromLink(site("a", { crewSize: 9 }))).toMatchObject({ crewSize: 9, contact: "+971 50 000 0000" });
+    expect(fromLink(site("b"))).toMatchObject({ id: "b", contact: "" });
+    expect(fromLink(site("")).id).not.toBe(""); // a link from before sites had one
+  });
+
+  it("still open when one was saved before there was a list, or tasks could be put first", () => {
     const tasks = DEFAULT_FORM.tasks.map(({ name, intensity, place, hours }) => ({ name, intensity, place, hours }));
     localStorage.setItem("heatguard-site", JSON.stringify({ ...DEFAULT_FORM, crewSize: 9, tasks }));
-    expect(loadForm()).toEqual({ ...DEFAULT_FORM, crewSize: 9 });
+    expect(loadForm()).toEqual({ ...DEFAULT_FORM, id: expect.any(String), crewSize: 9 });
   });
 });

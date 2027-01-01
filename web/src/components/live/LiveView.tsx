@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { LiveLane, LiveResponse, MeterReading } from "../../types";
 import { api } from "../../api";
 import {
-  boardMinute, DAY, endAt, grouped, heatAt, lasting, lastWork, localTime, lostToHeat, signalAt, SIGNALS, startNow,
+  boardMinute, clock as clockText, DAY, endAt, grouped, heatAt, lasting, lastWork, localTime, lostToHeat, signalAt, SIGNALS, startNow,
   stretchAt,
 } from "../../lib/board";
 import type { Group } from "../../lib/board";
 import { hoursNow, placeOf, readingNow, scopeOf, useMemory } from "../../lib/boardMemory";
 import type { SiteForm } from "../../lib/question";
-import { CITIES, formProblem, liveQuestion, usualBlocks } from "../../lib/question";
+import { formProblem, liveQuestion, siteName, usualBlocks } from "../../lib/question";
 import { laneKey, laneName, laneNames, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
 import { forgetReadings, learnFrom, pastReadings } from "../../lib/readings";
 import { download, toCsv } from "../../lib/record";
@@ -131,12 +132,14 @@ function Timetable({ lanes }: { lanes: LiveLane[] }) {
 interface Props {
   form: SiteForm;
   onChange: (form: SiteForm) => void;
+  /** The choice between the sites on this device. */
+  sites?: ReactNode;
   /** A past day to play instead of today: its date, or "" for one the server picks. */
   replay: string | null;
   onReplay: (day: string | null) => void;
 }
 
-export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
+export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Props) {
   // Half a place, or a task without a name, changes nothing until it is whole. Another place shows no signal at all.
   const problem = formProblem(typed);
   const [good, setGood] = useState(problem ? null : typed);
@@ -196,6 +199,8 @@ export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
   const board: LiveResponse | null = answer && { ...answer, lanes: all };
   const off = groups.length > 0 && groups.every((g) => g.now.signal === "off");
   const [lead] = groups;
+  const heats = shown.map((l) => heatAt(l, minute)).filter((c) => c !== null);
+  const hottest = heats.length ? Math.max(...heats) : null;
 
   // New arrivals have so many hours a day: a fresh forecast must not hand them out twice.
   const arrivals = playing ? undefined : all.find((l) => l.new_arrivals);
@@ -211,8 +216,7 @@ export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
   useTab(groups, playing);
 
   const over = !playing && off && !all.some((l) => l.stretches.some((s) => s.signal !== "off" && s.end_min > minute));
-  const city = CITIES.find((c) => c.key === form.key)?.name;
-  const where = [form.name.trim(), city].filter(Boolean).join(", ") || answer?.site.name || "Your site";
+  const where = siteName(form) || answer?.site.name || "Your site";
 
   const last = crews.flatMap((c) => {
     const it = lastWork(c.lane, minute);
@@ -385,7 +389,7 @@ export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
           <div ref={sign} className={`whole ${full ? "board-full" : ""}`}>
             {playing && (
               <Strip action={{ label: "Back to today", onClick: () => onReplay(null) }}>
-                Replay of {longDay(board.date)} {board.date.slice(0, 4)}. This is not today.
+                Replay of {longDay(board.date).replace(/^\w+ /, "")} {board.date.slice(0, 4)}. This is not today.
               </Strip>
             )}
             {board.weather.source === "sample" && (
@@ -427,9 +431,12 @@ export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
               <>
                 <div className="bar">
                   <TaskPick lanes={all} task={task} onTask={setTask}>{picked ? laneName(picked) : "All tasks"}</TaskPick>
+                  <p className="bar-where">
+                    {where}, {hottest === null ? "no weather" : `${hottest.toFixed(1)}\u00a0°C WBGT`}
+                  </p>
                   <p className="board-clock">
                     <span className="sr-only">Time at the site </span>
-                    {hhmm(Math.floor(minute + 1e-6))}
+                    {clockText(minute)}
                   </p>
                 </div>
                 <div className="bands" style={{ "--n": groups.length } as React.CSSProperties}>
@@ -557,7 +564,7 @@ export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
           <Timetable lanes={shown} />
 
           <div className="mt-12 grid gap-x-16 gap-y-12 lg:grid-cols-2">
-            <div className="space-y-12 max-lg:order-last">
+            <div className="min-w-0 space-y-12 max-lg:order-last">
               <Limits lanes={shown} minute={minute} />
               {!playing && (
                 <Record
@@ -566,7 +573,7 @@ export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
                 />
               )}
             </div>
-            <div className="space-y-12">
+            <div className="min-w-0 space-y-12">
               {!playing && (
                 <Meter
                   key={board.reading?.at ?? ""} field={meter} busy={measuring} problem={meterProblem}
@@ -637,6 +644,7 @@ export function LiveView({ form: typed, onChange, replay, onReplay }: Props) {
 
       {editing && (
         <Drawer title="Site, hours and tasks" done="Done" onClose={leaveForm}>
+          {sites}
           <SiteFormPanel form={typed} onChange={onChange} />
         </Drawer>
       )}

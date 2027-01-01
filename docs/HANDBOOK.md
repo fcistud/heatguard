@@ -57,7 +57,7 @@ calls a resting crew back early (`web/src/lib/board.ts`).
 | `slots.py` | A site's weather in half hours, with the heat for each kind of place |
 | `planner.py` | Finds the shift, breaks and job order that fit the most work |
 | `season_check.py` | Runs the planner over a past summer |
-| `crew_card.py` | The crew notice, in six languages |
+| `crew_card.py` | The crew notice and the words on the board, in eight languages |
 | `board.py` | The live board's timetable: work, drink, rest and stop to the minute, for each task and for new arrivals |
 | `meter.py` | The heat-meter reading that each part of a plan can take, and what to do above it |
 | `planning.py` | Checks a site's question and answers it for the API |

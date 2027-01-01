@@ -2,10 +2,14 @@ import { lazy, Suspense, useCallback, useState } from "react";
 import { LiveView } from "./components/live/LiveView";
 import { PlanView } from "./components/plan/PlanView";
 import { SiteFormPanel } from "./components/plan/SiteFormPanel";
+import { SitePicker } from "./components/plan/SitePicker";
 import { SeasonView } from "./components/season/SeasonView";
 import { Brand } from "./components/ui/Brand";
+import { Notice } from "./components/ui/Notice";
 import type { SiteForm } from "./lib/question";
-import { CITIES, loadForm, saveForm, usualBlocks } from "./lib/question";
+import {
+  forgetSite, fromLink, loadForm, newSite, savedSites, saveForm, siteName, usualBlocks,
+} from "./lib/question";
 import { spans } from "./lib/time";
 import type { View } from "./lib/view";
 import { useView } from "./lib/view";
@@ -22,16 +26,37 @@ const PAGE = "mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12";
 
 export default function App() {
   const [form, setForm] = useState<SiteForm>(loadForm);
+  const [sites, setSites] = useState(savedSites);
   const [editing, setEditing] = useState(false);
+  /** The site that was open when a link opened another. */
+  const [left, setLeft] = useState<SiteForm | null>(null);
   const change = useCallback((next: SiteForm) => {
     setForm(next);
-    saveForm(next);
+    setSites(saveForm(next));
   }, []);
-  const [{ view, replay }, go] = useView(change);
+  const open = useCallback((site: SiteForm) => {
+    setLeft(null);
+    change(site);
+  }, [change]);
+  const follow = useCallback((linked: SiteForm) => {
+    const [mine] = savedSites();
+    const site = fromLink(linked);
+    change(site);
+    setLeft(mine && mine.id !== site.id && savedSites().some((s) => s.id === mine.id) ? mine : null);
+  }, [change]);
+  const [{ view, replay }, go] = useView(follow);
   const replayDay = useCallback((day: string | null) => go("live", day), [go]);
 
-  const city = CITIES.find((c) => c.key === form.key)?.name;
-  const place = [form.name.trim(), city].filter(Boolean).join(", ") || "Your site";
+  const place = siteName(form) || "Your site";
+  const picker = (
+    <SitePicker
+      sites={sites} onOpen={open} onAdd={() => open(newSite())}
+      onForget={() => {
+        const [next = newSite()] = forgetSite(form.id);
+        open(next);
+      }}
+    />
+  );
 
   return (
     <>
@@ -56,13 +81,21 @@ export default function App() {
         </div>
       </header>
 
+      {left && view !== "engine" && (
+        <div className={`${PAGE} pt-4 print:hidden`}>
+          <Notice action={{ label: `Go back to ${siteName(left) || "your site"}`, onClick: () => open(left) }}>
+            The link opened {siteName(form) || "another site"}. Both sites are kept on this device.
+          </Notice>
+        </div>
+      )}
+
       {view === "engine" ? (
         <Suspense fallback={<p className={`${PAGE} py-10 text-mid`}>Loading…</p>}>
           <EngineView />
         </Suspense>
       ) : view === "live" ? (
         <main className={`${PAGE} pb-16`}>
-          <LiveView form={form} onChange={change} replay={replay} onReplay={replayDay} />
+          <LiveView form={form} onChange={change} sites={picker} replay={replay} onReplay={replayDay} />
         </main>
       ) : (
         <main className={`${PAGE} side:grid side:grid-cols-[288px_minmax(0,1fr)] side:gap-10 print:block print:max-w-none print:p-0`}>
@@ -82,6 +115,7 @@ export default function App() {
               <span className="link">{editing ? "Done" : "Change"}</span>
             </button>
             <div className={`${editing ? "block border-b border-rule py-6" : "hidden"} side:block side:border-0 side:py-0`}>
+              {picker}
               <SiteFormPanel form={form} onChange={change} />
             </div>
           </aside>

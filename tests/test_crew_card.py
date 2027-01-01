@@ -13,7 +13,7 @@ from heatguard.types import Exposure, MetabolicCategory as MC
 
 from test_planner import REQUEST, _grid, grids  # noqa: F401  (fixture)
 
-LANGUAGES = ("en", "ar", "hi", "ur", "bn", "ne")
+LANGUAGES = ("en", "ar", "hi", "ur", "bn", "ne", "ta", "zh")
 DAY = date(2025, 6, 20)  # inside the UAE ban season
 
 

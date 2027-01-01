@@ -275,7 +275,7 @@ def test_each_lane_carries_the_readings_its_limits_change_at():
 
 def test_the_signal_is_spelled_out_in_every_language_of_the_notice():
     words = ask(replay=True)["words"]
-    assert [w["code"] for w in words] == ["en", "ar", "hi", "ur", "bn", "ne"]
+    assert [w["code"] for w in words] == ["en", "ar", "hi", "ur", "bn", "ne", "ta", "zh"]
     assert all(w[s] for w in words for s in ("work", "rest", "drink", "stop"))
     assert [w["code"] for w in words if w["reviewed"]] == ["en"]
 

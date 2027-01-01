@@ -14,9 +14,9 @@ exhaustive = true
 containers =
     heatguard
 layers =
-    api : cli : health : boundary : observability
+    api : cli : health : boundary : observability : headers
     service : planning
-    golden : crew_card : season_check : meter : board
+    golden : crew_card : season_check : meter : board : site_meter
     impact : scale : planner : borders : economics : compliance : risk_model : datasets : sites : cache_integrity : canonical : policy_retrieval
     legal_precedence
     slots

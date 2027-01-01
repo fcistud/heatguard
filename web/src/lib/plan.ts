@@ -1,5 +1,5 @@
 import type {
-  LeverId, MeterCheck, PlanDay, PlanResponse, ShiftLimits, TaskHours, TimeBlock,
+  LeverId, MeterCheck, PlanDay, PlanResponse, ShiftLimits, TaskHours, TimeBlock, WeatherProvenance,
 } from "../types";
 import type { SiteForm } from "./question";
 import { usualBlocks } from "./question";
@@ -37,6 +37,16 @@ export function averages(days: PlanDay[]) {
 
 export function sameBlocks(a: TimeBlock[], b: TimeBlock[]): boolean {
   return a.length === b.length && a.every((x, i) => x.start_min === b[i].start_min && x.end_min === b[i].end_min);
+}
+
+/** What has to stand on a sheet or a message that is not ready for a crew. */
+export function notReady({ source }: WeatherProvenance, draft = false): string | null {
+  const marks = [
+    source === "sample" && "Sample forecast, for trying the planner. Not for use on site.",
+    source === "archive" && "Recorded weather from a past day. Not for use on site.",
+    draft && "Draft translation. A fluent speaker has not checked it yet.",
+  ].filter(Boolean);
+  return marks.length ? marks.join(" ") : null;
 }
 
 /** What to do, in one line. */

@@ -4,6 +4,7 @@ import type { PlanDay, PlanResponse } from "../../types";
 import { api, ApiError } from "../../api";
 import { hoursOf } from "../../lib/board";
 import { remember, scopeOf } from "../../lib/boardMemory";
+import { pastReadings } from "../../lib/readings";
 import type { SiteForm } from "../../lib/question";
 import { breaksTooLittle, CITIES, formProblem, planQuestion, usualBlocks } from "../../lib/question";
 import { applyLever, averages, firstOpenDay, headline, leverText, sameBlocks, squeezed } from "../../lib/plan";
@@ -157,10 +158,10 @@ function Day({ plan, day, offset }: { plan: PlanResponse; day: PlanDay; offset: 
       <div className="mt-12 grid gap-x-14 gap-y-10 lg:max-side:grid-cols-2 xl:grid-cols-2 print:mt-6 print:block print:text-[13px] print:leading-[18px]">
         <div className="min-w-0 max-w-[560px] print:hidden">
           <h3 className="mb-3 text-lg">Notice for the crew</h3>
-          <CrewNotice day={day} languages={plan.languages} />
+          <CrewNotice day={day} languages={plan.languages} weather={plan.weather} />
         </div>
         <div className="max-w-[560px] space-y-9 print:max-w-none print:space-y-5">
-          {day.slots.length > 0 && <MeterGuide day={day} site={plan.site.name} offset={offset} />}
+          {day.slots.length > 0 && <MeterGuide day={day} site={plan.site.name} offset={offset} weather={plan.weather} />}
           <div>
             <h3 className="mb-3 text-lg">Hours inside limits, by task</h3>
             <ByTask day={day} />
@@ -202,7 +203,9 @@ export function PlanView({ form, onChange }: Props) {
   const [when, setWhen] = useState<When>("forecast");
   const [picked, setPicked] = useState<number | null>(null);
   const problem = formProblem(form);
-  const question = useMemo(() => planQuestion(form, when === "replay"), [form, when]);
+  const question = useMemo(
+    () => planQuestion(form, when === "replay", pastReadings(scopeOf(form))), [form, when],
+  );
   const { answer, error, loading, retry } = useAnswer(problem ? null : question, api.plan);
 
   useEffect(() => setPicked(null), [answer]);

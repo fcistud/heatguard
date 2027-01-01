@@ -29,7 +29,9 @@ function offline(): Plugin {
 // Production/Docker: dashboard is served at /dashboard/ behind the same host as the API.
 // Local `npm run dev` also uses this base — open http://localhost:5173/dashboard/
 // The engine view loads on its own (App.tsx), and its chart library with it.
+// A site's phones and tablets are often years old: the code is written for browsers from 2021 on.
 export default defineConfig({
   base: "/dashboard/",
+  build: { target: ["chrome87", "edge88", "firefox78", "safari14"] },
   plugins: [react(), offline()],
 });

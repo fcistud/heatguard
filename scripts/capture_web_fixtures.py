@@ -30,13 +30,14 @@ SHIFT = {
     ],
     "crew": {"size": 50, "new_arrivals": 0, "new_arrival_day": -1},
     "meter_offset_c": 0,
+    "clothing": "normal",
 }
 QUESTIONS = {
-    "plan": ("/plan", SHIFT | {"replay": False, "emergency_contact": ""}),
+    "plan": ("/plan", SHIFT | {"replay": False, "emergency_contact": "", "past_readings": []}),
     "site_check": ("/site-check", SHIFT),
     # A day in May, before the midday ban begins, on which the board shows every signal.
     "live": ("/live", SHIFT | {
-        "today": None, "reading": None, "new_arrivals_from": None, "days_ahead": 0,
+        "today": None, "reading": None, "past_readings": [], "new_arrivals_from": None, "days_ahead": 0,
         "replay": True, "replay_on": "2025-05-17",
     }),
 }

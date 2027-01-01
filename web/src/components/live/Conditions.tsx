@@ -202,7 +202,7 @@ export function Limits({ lanes, minute }: { lanes: LiveLane[]; minute: number })
     on ? <b className="limit-now">{text}<span className="sr-only">, now</span></b> : text;
   const [early, body] = [because("early"), because("body")];
   return (
-    <section>
+    <section className="limits">
       <h2 className="text-2xl">Most work allowed at each reading</h2>
       <p className="mb-3 mt-2 max-w-[60ch]">
         Minutes of work an hour, up to these readings in °C WBGT where the crew works. The mark shows what the board allows
@@ -210,7 +210,10 @@ export function Limits({ lanes, minute }: { lanes: LiveLane[]; minute: number })
       </p>
       <Table
         caption="The highest WBGT for each amount of work, by task"
-        head={["Task", ...steps.map((m) => (m === 60 ? "All hour" : `${m} min`)), "Stop above"]}
+        head={[
+          "Task", ...steps.map((m) => (m === 60 ? "All hour" : `${m} min`)),
+          <span key="stop" className="inline-block whitespace-normal max-sm:w-[6ch]">Stop above</span>,
+        ]}
         numeric={[...steps, 0].map((_, i) => i + 1)}
         rows={lanes.map((lane) => {
           const pace = paceAt(lane, minute);
@@ -220,7 +223,7 @@ export function Limits({ lanes, minute }: { lanes: LiveLane[]; minute: number })
             cells: [
               laneName(lane),
               ...steps.map((m) => marked(pace === m, upTo(m) ?? "–")),
-              marked(pace === 0, lane.limits.at(-1)?.up_to_c.toFixed(1) ?? "–"),
+              marked(pace === 0, lane.limits[lane.limits.length - 1]?.up_to_c.toFixed(1) ?? "–"),
             ],
           };
         })}

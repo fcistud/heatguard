@@ -1,7 +1,8 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { createPortal } from "react-dom";
-import type { CardLanguage, CrewNotice as Notice, PlanDay } from "../../types";
+import type { CardLanguage, CrewNotice as Notice, PlanDay, WeatherProvenance } from "../../types";
+import { notReady } from "../../lib/plan";
 import { printOnly } from "../../lib/print";
 import { BUTTON, CONTROL } from "../ui/Field";
 
@@ -56,10 +57,13 @@ function useFit(notice: Notice): [RefObject<HTMLDivElement | null>, number] {
  * The notice itself, on a page of A4 proportions. Every size is a share of the page's width, so
  * the screen shows what the printer prints.
  */
-function Page({ notice: n, language, fit }: { notice: Notice; language: CardLanguage; fit: number }) {
+function Page({ notice: n, language, fit, mark }: {
+  notice: Notice; language: CardLanguage; fit: number; mark: string | null;
+}) {
   return (
     <div className="notice" lang={language.code} dir={language.rtl ? "rtl" : "ltr"}>
       <div className="notice-page" style={{ "--fit": fit } as CSSProperties}>
+        {mark && <p className="notice-mark" lang="en" dir="ltr">{mark}</p>}
         <div className="notice-top">
           <p className="notice-title">{n.title}</p>
           <p>
@@ -123,11 +127,15 @@ function Page({ notice: n, language, fit }: { notice: Notice; language: CardLang
 }
 
 /** The day's plan as a notice for the crew: pin it up, or send the same words. */
-export function CrewNotice({ day, languages }: { day: PlanDay; languages: CardLanguage[] }) {
+export function CrewNotice({ day, languages, weather }: {
+  day: PlanDay; languages: CardLanguage[]; weather: WeatherProvenance;
+}) {
   const [code, setCode] = useState(() => saved(languages));
   const [copied, setCopied] = useState(false);
   const language = languages.find((l) => l.code === code) ?? languages[0];
   const notice = day.notices[language.code];
+  const mark = notReady(weather, !language.reviewed);
+  const message = mark ? `[${mark}]\n\n${notice.text}` : notice.text;
   const [paper, fit] = useFit(notice);
 
   const choose = (next: string) => {
@@ -141,7 +149,7 @@ export function CrewNotice({ day, languages }: { day: PlanDay; languages: CardLa
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(notice.text);
+      await navigator.clipboard.writeText(message);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -169,7 +177,7 @@ export function CrewNotice({ day, languages }: { day: PlanDay; languages: CardLa
         </button>
         <a
           className={BUTTON}
-          href={`https://wa.me/?text=${encodeURIComponent(notice.text)}`}
+          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
           target="_blank"
           rel="noreferrer"
         >
@@ -185,11 +193,11 @@ export function CrewNotice({ day, languages }: { day: PlanDay; languages: CardLa
         </p>
       )}
       <div className="mt-4 border border-line">
-        <Page notice={notice} language={language} fit={fit} />
+        <Page notice={notice} language={language} fit={fit} mark={mark} />
       </div>
       {createPortal(
         <div ref={paper} className="print-card" aria-hidden="true">
-          <Page notice={notice} language={language} fit={fit} />
+          <Page notice={notice} language={language} fit={fit} mark={mark} />
         </div>,
         document.body,
       )}

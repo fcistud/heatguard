@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
-import type { MeterCheck, PlanDay } from "../../types";
-import { cycle, whenHotter } from "../../lib/plan";
+import type { MeterCheck, PlanDay, WeatherProvenance } from "../../types";
+import { cycle, notReady, whenHotter } from "../../lib/plan";
 import { printOnly } from "../../lib/print";
 import { hhmm, longDay, span, spans } from "../../lib/time";
 import { BUTTON } from "../ui/Field";
@@ -76,10 +76,12 @@ interface GuideProps {
   site: string;
   /** The meter difference the site has already entered. The figures shown include it. */
   offset: number;
+  weather: WeatherProvenance;
 }
 
 /** How to use the meter limits on the day, with a sheet to fill in. */
-export function MeterGuide({ day, site, offset }: GuideProps) {
+export function MeterGuide({ day, site, offset, weather }: GuideProps) {
+  const mark = notReady(weather);
   const forecast = new Map(day.slots.map((s) => [s.start_min, s]));
   const crew = day.meter.filter((c) => !c.new_arrivals);
   const newArrivals = day.meter.filter((c) => c.new_arrivals);
@@ -100,6 +102,7 @@ export function MeterGuide({ day, site, offset }: GuideProps) {
       </button>
       {createPortal(
         <div className="print-meter" aria-hidden="true">
+          {mark && <p className="mb-3 border border-ink px-2 py-1 text-[12px] font-semibold">{mark}</p>}
           <div className="mb-3 flex items-end justify-between gap-6">
             <p className="text-[21px] font-semibold leading-[25px]">
               Heat meter readings

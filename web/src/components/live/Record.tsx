@@ -20,7 +20,7 @@ export function Record({ entries, onDownload }: { entries: Entry[]; onDownload: 
           rows={entries.slice(-LATEST).reverse().map((e, i) => ({
             key: `${e.date} ${e.time} ${e.what} ${i}`,
             cells: [
-              e.time, <>{e.what} <span className="text-mid">({e.task})</span></>,
+              e.time, <>{e.what}{e.task && <span className="text-mid"> ({e.task})</span>}</>,
               e.wbgt_c === null ? "" : `${e.wbgt_c.toFixed(1)}\u00a0°C`,
             ],
           }))}

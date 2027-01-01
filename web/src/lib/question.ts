@@ -114,6 +114,10 @@ export const DEFAULT_FORM: SiteForm = {
   languages: defaultLanguages("AE"),
 };
 
+/** "Tower 4, Dubai", or "" for a point on the map without a name. */
+export const siteName = (form: SiteForm) =>
+  [form.name.trim(), CITIES.find((c) => c.key === form.key)?.name].filter(Boolean).join(", ");
+
 export function countryOf(form: SiteForm): Country {
   return CITIES.find((c) => c.key === form.key)?.country ?? form.country;
 }
@@ -237,12 +241,14 @@ export function liveQuestion(form: SiteForm, extras: LiveExtras = {}, replayOn: 
   };
 }
 
-const STORAGE_KEY = "heatguard-site";
+const SITES_KEY = "heatguard-sites";
+/** From when a browser kept one site only. */
+const OLD_KEY = "heatguard-site";
+const MOST_SITES = 12;
 
 /** A form from storage or a link, or null when any answer has the wrong shape. */
-function asForm(json: string): SiteForm | null {
+function asForm(saved: Partial<SiteForm> | null): SiteForm | null {
   try {
-    const saved = JSON.parse(json) as Partial<SiteForm> | null;
     if (!saved || typeof saved !== "object") return null;
     const merged = { ...DEFAULT_FORM, ...saved };
     const keys = Object.keys(DEFAULT_FORM) as (keyof SiteForm)[];
@@ -260,37 +266,60 @@ function asForm(json: string): SiteForm | null {
       );
     return ok ? form : null;
   } catch {
-    return null;
-  }
-}
-
-/** Answers stay in this browser. Anything unreadable falls back to the defaults. */
-export function loadForm(): SiteForm {
-  try {
-    return asForm(localStorage.getItem(STORAGE_KEY) ?? "null") ?? DEFAULT_FORM;
-  } catch {
-    return DEFAULT_FORM;
-  }
-}
-
-/** True once somebody has filled in the form on this device. */
-export function hasSavedForm(): boolean {
-  try {
-    return asForm(localStorage.getItem(STORAGE_KEY) ?? "null") !== null;
-  } catch {
-    return false;
+    return null; // a task that is no task
   }
 }
 
 /** A short name for a site that no other site is likely to have. */
-export const newId = () => Math.random().toString(36).slice(2, 10);
+const newId = () => Math.random().toString(36).slice(2, 10);
+export const newSite = (): SiteForm => ({ ...DEFAULT_FORM, id: newId() });
 
-export function saveForm(form: SiteForm): void {
+/** Nobody has changed anything on it. */
+const untouched = (form: SiteForm) => JSON.stringify({ ...form, id: "" }) === JSON.stringify(DEFAULT_FORM);
+
+function read(key: string): unknown {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+function store(sites: SiteForm[]): SiteForm[] {
+  try {
+    localStorage.setItem(SITES_KEY, JSON.stringify(sites));
   } catch {
     /* private browsing: the form still works, it is just not remembered */
   }
+  return sites;
+}
+
+/** Every site filled in on this device, the open one first. Anything unreadable is left out. */
+export function savedSites(): SiteForm[] {
+  const sites = read(SITES_KEY);
+  const forms = (Array.isArray(sites) ? sites : [read(OLD_KEY)]).map((s) => asForm(s as Partial<SiteForm> | null));
+  return forms.filter((f) => f !== null).map((f) => (f.id ? f : { ...f, id: newId() }));
+}
+
+/** The open site, or a new one. It has its id from the start, so that what the board learns stays with it. */
+export function loadForm(): SiteForm {
+  const [form = newSite(), ...others] = savedSites();
+  store([form, ...others]);
+  return form;
+}
+
+/** Opens a site on this device. Another window may have added one, so the list is read again first. */
+export function saveForm(form: SiteForm): SiteForm[] {
+  const others = savedSites().filter((s) => s.id !== form.id && !untouched(s));
+  return store([form, ...others].slice(0, MOST_SITES));
+}
+
+export const forgetSite = (id: string): SiteForm[] => store(savedSites().filter((s) => s.id !== id));
+
+/** A site from a link. The link carries no phone number, so one entered here stays. */
+export function fromLink(linked: SiteForm): SiteForm {
+  const mine = savedSites().find((s) => s.id === linked.id);
+  return { ...linked, id: linked.id || newId(), contact: mine?.contact ?? "" };
 }
 
 /** The form as link text. The part after # is never sent to a server. */
@@ -305,7 +334,7 @@ export function encodeForm(form: SiteForm): string {
 export function decodeForm(text: string): SiteForm | null {
   try {
     const raw = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-    return asForm(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
+    return asForm(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)))) as Partial<SiteForm> | null);
   } catch {
     return null;
   }
