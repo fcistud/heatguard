@@ -159,6 +159,27 @@ def test_a_day_too_hot_to_work_says_so_and_still_states_the_law():
     assert n["too_hot"] in card and n["ban"] in card
 
 
+def test_a_very_hot_day_with_a_few_good_hours_still_shows_them():
+    """The shift sheet has those hours. A notice that says nobody works today would contradict it."""
+    grid = _grid(tdb=39.0, rh=35.0, sun=900.0)
+    plan = P.plan_day(grid, date(2024, 7, 15), REQUEST)
+    assert plan.status == "too_hot" and plan.slots
+    n = crew_card.notice(plan, site_name="Site", country="SA")
+    assert n["too_hot"] is None and n["rows"] and n["water"]
+    assert n["times"] == [f"{a:%H:%M}-{b:%H:%M}" for a, b in plan.blocks()]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_day_too_hot_indoors_too_does_not_speak_of_outdoor_work_only(language):
+    p = crew_card.phrases()[language]
+    assert p["too_hot_indoors"] != p["too_hot"]
+    inside = P.Task("Fit-out", MC.MODERATE, Exposure.INDOOR, 3)
+    for tasks, said in ((REQUEST.tasks, "too_hot"), ((*REQUEST.tasks, inside), "too_hot_indoors")):
+        plan = P.plan_day(_grid(tdb=49.0, rh=35.0, sun=1000.0), date(2024, 7, 15), replace(REQUEST, tasks=tasks))
+        assert not plan.slots
+        assert crew_card.notice(plan, site_name="Site", country="SA", language=language)["too_hot"] == p[said]
+
+
 def test_water_covers_the_need_without_passing_the_safe_maximum(plan):
     amount = crew_card.water_ml_per_20_min(plan.slots)
     need = max(s.drink_l_per_h for s in plan.slots) * 1000 / 3

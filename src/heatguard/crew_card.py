@@ -19,6 +19,7 @@ from . import calendar_ban
 from ._paths import data_file
 from .planner import DayPlan, PlannedSlot, Task
 from .slots import SLOT_MINUTES
+from .types import Exposure
 
 _LTR_START, _END = "\u2066", "\u2069"  # keep "04:30-09:30" in order inside Arabic text
 _OWN_START = "\u2068"  # the same for typed text, which may itself be Arabic
@@ -75,14 +76,15 @@ def notice(
     """The card in its parts, in the order they are read. ``text`` is the same thing to send."""
     p = phrases()[language]
     rtl = p["rtl"]
-    stay_out = plan.status == "too_hot" or not plan.slots
+    stay_out = not plan.slots
+    indoors = any(t.task.exposure is Exposure.INDOOR for t in plan.by_task)
     parts: dict = {
         "title": p["title"],
         "site": site_name,
         "date": f"{plan.day:%d/%m/%Y}",
         "work": p["work"],
         "times": [] if stay_out else [_span(a, b, rtl) for a, b in plan.blocks()],
-        "too_hot": p["too_hot"] if stay_out else None,
+        "too_hot": p["too_hot_indoors" if indoors else "too_hot"] if stay_out else None,
         "ban": None,
         "rows": [],
         "water": None,

@@ -258,10 +258,45 @@ describe("PlanView", () => {
     }
     plan.mockResolvedValue(answer);
     show();
-    expect(await screen.findByText(/would be mostly rest/)).toBeInTheDocument();
+    expect(await screen.findByText(
+      /^Too little of \w+ 2\d Jun fits inside heat limits to be worth a shift\. Move this work indoors with cooling,/,
+    )).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("No worthwhile shift fits");
     expect(document.querySelector(".notice")).toHaveTextContent("No outdoor work today. It is too hot.");
     expect(document.querySelector(".notice-time")).toBeNull();
+  });
+
+  it("says how little a very hot day leaves, and still shows its hours", async () => {
+    const answer = planAnswer();
+    for (const day of answer.days) Object.assign(day, { status: "too_hot", inside_h: 1.5 });
+    plan.mockResolvedValue(answer);
+    show();
+    expect(await screen.findByText(
+      /^Only 1\.5 hours of \w+ 2\d Jun fit inside heat limits, less than a quarter of your usual day\. Move this work indoors/,
+    )).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Work \d\d:\d\d/);
+    expect(document.querySelectorAll(".notice-time").length).toBeGreaterThan(0);
+  });
+
+  it("does not call every legal stop the midday ban", async () => {
+    const answer = planAnswer();
+    for (const day of answer.days) {
+      day.ban = { start_min: 720, end_min: 900 };
+      for (const s of day.strip) s.banned = s.min >= 540 && s.min < 930; // Qatar's law also stops work by heat
+    }
+    plan.mockResolvedValue(answer);
+    show();
+    const chart = await screen.findByRole("img", { name: /^Heat through the day against the plan/ });
+    chart.focus();
+    const said: Record<string, string> = {};
+    for (let i = 0; i < 48; i++) {
+      await userEvent.keyboard("{ArrowRight}");
+      const [time, what] = chart.parentElement!.textContent!.match(/(\d\d:\d\d) [^·]*WBGT · (midday ban|stopped by law)/)?.slice(1) ?? [];
+      if (time) said[time] = what;
+    }
+    expect(said).toMatchObject({
+      "09:00": "stopped by law", "11:30": "stopped by law", "12:00": "midday ban", "14:30": "midday ban", "15:00": "stopped by law",
+    });
   });
 
   it("takes the old plan down when the next one fails", async () => {

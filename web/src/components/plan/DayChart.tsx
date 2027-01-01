@@ -74,7 +74,8 @@ export function DayChart({ day }: { day: PlanDay }) {
   const plan = current && planned.get(current.min);
   const readout = current && [
     current.wbgt_c == null ? "no weather" : `${current.wbgt_c.toFixed(1)} °C WBGT`,
-    current.banned && "midday ban",
+    current.banned && (day.ban && current.min < day.ban.end_min && current.min + SLOT > day.ban.start_min
+      ? "midday ban" : "stopped by law"),
     plan && `plan: ${plan.task}, ${plan.work_min} min work an hour`,
     current.usual_work_min != null && `usual shift: ${current.usual_work_min} min an hour inside limits`,
   ].filter(Boolean).join(" · ");

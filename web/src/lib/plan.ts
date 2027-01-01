@@ -53,7 +53,7 @@ export function notReady({ source }: WeatherProvenance, draft = false): string |
 export function headline(plan: PlanResponse, form: SiteForm): string {
   const statuses = plan.days.map((d) => d.status);
   if (!statuses.length || statuses.every((s) => s === "no_data")) return "No weather for these days";
-  if (statuses.every((s) => s === "too_hot" || s === "no_data")) return "No worthwhile shift fits";
+  if (plan.days.every((d) => !d.slots.length)) return "No worthwhile shift fits";
   if (statuses.every((s) => s === "as_usual" || s === "no_data")) return "Keep your usual hours";
   if (sameBlocks(plan.pattern, usualBlocks(form))) return "Keep your usual hours, with more rest";
   return `Work ${spans(plan.pattern)}`;

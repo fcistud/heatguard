@@ -146,8 +146,10 @@ function Day({ plan, day, offset }: { plan: PlanResponse; day: PlanDay; offset: 
       {day.status === "too_hot" && (
         <div className="mb-6">
           <Notice tone="warn">
-            Even the best two hours of {dayLabel(day.date)} would be mostly rest. Move this work indoors, under shade, or
-            to another day.
+            {day.slots.length
+              ? `Only ${hours(day.inside_h)} of ${dayLabel(day.date)} fit inside heat limits, less than a quarter of your usual day.`
+              : `Too little of ${dayLabel(day.date)} fits inside heat limits to be worth a shift.`}{" "}
+            Move this work indoors with cooling, under shade, or to another day.
           </Notice>
         </div>
       )}
