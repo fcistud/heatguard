@@ -13,10 +13,11 @@ those limits allow more of it.
 
 ## What it does
 
-- **Live board.** What the crew should be doing this minute, in a colour, a shape and a word that can be read
-  across a site, with the time left. Each change has its own sound and makes the board blink. A warning comes
-  five minutes before a stop. The stop sounds until someone answers it or it is over, and if not everyone has
-  stopped, it asks again after five minutes. It runs in a browser, on a phone, a tablet or a screen at the gate.
+- **Live board.** What the crew should be doing this minute, in a colour, a shape and a word, with the time
+  left. Filling a tablet, the word can be read from about 7 metres, and on a 43-inch screen from about 24. Each
+  change has its own sound and makes the board blink. The last work before a stop has a warning, five minutes
+  before it ends. The stop sounds until someone answers it or it is over, and if not everyone has stopped, it asks
+  again after five minutes. It runs in a browser, on a phone, a tablet or a screen at the gate.
 - **Daily heat sheet.** One page a day for the site's safety file, filled in by the board: the heat hour by hour, the
   work allowed, every stop and when everyone had stopped. It stays on the device and prints. The full record
   downloads as a spreadsheet.
@@ -32,8 +33,8 @@ those limits allow more of it.
   every stop that it would have missed.
 
 It needs no wearables, and no names or health records. The alarm works only while the page is open and the
-screen is on. After a reload, it needs one tap on the page. English is ready. Arabic, Hindi, Urdu, Bengali
-and Nepali are drafts that a fluent speaker still has to check.
+screen is on. After a reload, it needs one tap on the page. English is ready. Arabic, Hindi, Urdu, Bengali,
+Nepali, Tamil and Chinese are drafts that a fluent speaker still has to check.
 
 ![A shift plan for four August days in Dubai. Each day is a row on a 24-hour clock, coloured by its heat, with the planned shift on the cool early hours and the midday ban marked.](landing/img/planner.webp)
 

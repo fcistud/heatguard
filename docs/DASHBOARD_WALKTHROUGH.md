@@ -101,7 +101,7 @@ If they have no log, ask whether someone could write one line an hour for a few 
 **"Our people want the hours."** Take this seriously. Fewer hours can mean less pay. Ask how pay works
 and whether other work is available indoors or in shade.
 
-**"Is the heat figure right?"** It is an estimate. For the coming days it was within 2 °C 88% of the time
+**"Is the heat figure right?"** It is an estimate. On past weather it was within 2 °C 88% of the time
 against 14 weather stations, and 79% of the time against 31 heat meters in Singapore. For right now, with an
 airport's report, it was within 1 °C 69% of the time at 21 Gulf weather stations. It was too cool when it was
 hottest. Offer to compare it with their own readings in the meter check. That is the cheapest first step we have.

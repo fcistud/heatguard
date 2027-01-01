@@ -693,8 +693,9 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                     them on the others too.
                   </p>
                   <p className="mt-2 max-w-[60ch]">
-                    Put a screen in the shade, facing away from the sun. A tablet reads well up to about 10 metres, a bright 43
-                    inch screen up to about 15. On a noisy site, connect a loudspeaker with its own power.
+                    Put a screen in the shade, facing away from the sun. With three tasks on a full screen, the word can be read
+                    from about 7 metres on a tablet and 24 on a 43-inch screen. With one task it is about twice as far. On a
+                    noisy site, connect a loudspeaker with its own power.
                   </p>
                   <div className="mt-4">
                     <CopyLink form={form} />
