@@ -12,8 +12,8 @@ To see it with working links, run `uv run scripts/run_demo.sh` from the reposito
 
 ## Before you publish it
 
-- **Add a contact address.** Put it in `<meta name="contact" content="">` near the top of both pages. The
-  contact links stay hidden until you do.
+- **Give it a contact address** at deployment: `scripts/deploy-gcp.sh --contact YOUR_ADDRESS`, or
+  `HEATGUARD_CONTACT` on a server of your own. The contact links stay hidden until you do.
 - **Read `trial.html` as a promise.** It says what we do before a crew sees the board, and what ends a trial. Change
   whatever you can't keep to.
 - **Change the address in `og:image`** if the site moves. It is the picture a shared link shows, and it
