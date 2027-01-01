@@ -44,6 +44,15 @@ def test_new_arrivals_take_a_week_and_miss_the_midday_sun_at_first():
     assert not any(11 <= s.start.hour < 16 for day in in_heat[:2] for s in day)
 
 
+def test_singapore_counts_the_hours_of_new_arrivals_on_a_mild_day_too():
+    grid = _in_singapore(tdb=26.0, rh=50.0)
+    light = [t for t in REQUEST.tasks if t.name == "Snagging"] * len(REQUEST.tasks)
+    day = date(2024, 7, 16)
+    index = [grid.day_start(day) + s for s in range(16, 32)]
+    assert P.cool_enough_for_anyone(grid, index, light[:1] * len(index))
+    assert sum(m > 0 for m in P.new_arrival_minutes(grid, index, light[0], 1)) == 4
+
+
 @pytest.mark.parametrize("days_in", [0, 1])
 def test_a_shift_with_only_midday_hours_has_none_for_a_new_worker(days_in):
     grid = _in_singapore(tdb=26.0, rh=50.0)

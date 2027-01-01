@@ -817,13 +817,17 @@ def new_arrival_minutes(
 
     NIOSH limits a new worker to 20% of the usual time in the heat on day one, rising by
     20% a day. We spend that allowance on the lightest task, in the coolest unbroken
-    stretch of the shift, under the stricter Action Limit table. Singapore's own steps are slower.
+    stretch of the shift, under the stricter Action Limit table. A shift that stays cool enough for
+    that task is no time in the heat, and has no allowance to spend. Singapore's own steps are
+    slower, and count on every day.
     """
     if not slots or days_in < 0:
         return [0] * len(slots)
     allowed = [int(grid.lawful(task, new_arrival=True)[i]) for i in slots]
     if crew:
         allowed = [min(m, most) for m, most in zip(allowed, crew)]
+    if grid.slots.site.country != "SG" and cool_enough_for_anyone(grid, slots, [task] * len(slots)):
+        return allowed
     ramp = acclimatization.allowed_fraction(Worker("new", days_on_job=days_in, acclimatized=False))
     take = min(len(slots), max(1, int(ramp * len(slots) + 1e-9)))  # round down: never over
     if grid.slots.site.country == "SG":
@@ -845,7 +849,7 @@ def new_arrival_minutes(
 
 
 def cool_enough_for_anyone(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> bool:
-    """Whether people who aren't used to the heat could do the crew's own work without extra rest."""
+    """Whether people who aren't used to the heat could do these tasks without extra rest."""
     return bool(slots) and all(
         grid.load(task.exposure).wbgt_c[i] + grid.clothing_c + CLEARLY_COOL_C
         <= worktables.highest_wbgt(60, task.category, acclimatized=False)

@@ -436,6 +436,17 @@ def test_on_a_cool_day_new_arrivals_need_no_lane_of_their_own():
     assert [x.new_arrivals for x in board.lanes(grid, grid.slots.starts[0].date(), STRAIGHT, [LIGHT], new_arrival_day=0)] == [False]
 
 
+def test_new_arrivals_work_all_day_on_a_light_task_that_is_cool_for_them():
+    """The crew's heavy work needs rest. The lane is there because of it, and because a warmer hour may come."""
+    slots = made(tdb=28, rh=50, sun=100, month=3).slots
+    day = slots.starts[0].date()
+    for grid, all_day in ((HeatGrid(slots), True), (HeatGrid(slots, meter_offset_c=4.0), False)):
+        lane = board.lanes(grid, day, STRAIGHT, [HEAVY, LIGHT], new_arrival_day=0, new_arrivals_from=at(6))[-1]
+        assert lane.new_arrivals and lane.task is LIGHT
+        seen = set(minutes(lane)[at(6):at(17)]) - {(REST, "break")}
+        assert seen == {(WORK, "")} if all_day else (STOP, "new") in seen
+
+
 def test_a_day_without_a_midnight_is_refused(grids):
     with pytest.raises(ValueError, match="no weather"):
         board.lanes(grids("dubai"), date(2020, 1, 1), STRAIGHT, [LIGHT])

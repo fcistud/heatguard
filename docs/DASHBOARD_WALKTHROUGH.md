@@ -62,7 +62,8 @@ Open **Shift plan**. The site and jobs carry over.
 - **Hours inside limits, by choice** shows what each of their own limits costs. This is where you learn
   what they can't change: lighting, transport, noise, pours, prayer times.
 - **New arrivals** get a shorter day that builds up over five days, or a week in Singapore. On some days no
-  hour is cool enough for them, and the plan says so. Ask how the site starts people off today.
+  hour is cool enough for them, and the plan says so. On a cool one they work the whole shift. Ask how the
+  site starts people off today.
 - **Notice for the crew** prints the day on one page, with the signs and the times, or copies it as text for a phone. Only the English
   is checked.
 - **Run these hours on the live board** puts a day's plan on the board.

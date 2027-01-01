@@ -491,9 +491,14 @@ def test_reclaimable_hours_are_analysis_and_stay_out_of_the_plan(grids):
             assert not calendar_ban.is_block_banned("SA", s.start, 30)
 
 
+def _warm(days=2) -> P.HeatGrid:
+    """A full hour of light work for everybody, and close enough to the limit of new arrivals to count as heat."""
+    return _grid(tdb=32.0, rh=55.0, sun=0.0, days=days)
+
+
 @pytest.mark.parametrize(("day_number", "share"), [(0, 0.2), (1, 0.4), (2, 0.6), (3, 0.8), (4, 1.0)])
 def test_new_arrivals_follow_the_niosh_ramp(day_number, share):
-    grid = _grid(tdb=26.0, rh=50.0)
+    grid = _warm()
     crew = P.Crew(50, 5, day_number)
     plan = P.plan_day(grid, date(2024, 7, 16), replace(REQUEST, crew=crew))
     exposed = sum(s.new_arrival_min_per_hour > 0 for s in plan.slots)
@@ -506,7 +511,7 @@ def _hours_in_heat(plans) -> list[float]:
 
 
 def test_new_arrivals_move_up_a_step_on_every_day_of_the_plan():
-    grid = _grid(tdb=26.0, rh=50.0, days=6)
+    grid = _warm(days=6)
     # Ten hours a day: 20% is two.
     for starts, hours in ((-1, [0, 2, 4, 6, 8]), (0, [2, 4, 6, 8, 10]), (3, [8, 10, 10, 10, 10])):
         request = replace(REQUEST, crew=P.Crew(50, 5, starts))
@@ -514,7 +519,7 @@ def test_new_arrivals_move_up_a_step_on_every_day_of_the_plan():
 
 
 def test_a_gap_in_the_weather_does_not_stop_the_count():
-    grid = _grid(tdb=26.0, rh=50.0, days=6)
+    grid = _warm(days=6)
     days = grid.days()
     assert _hours_in_heat(P.plan_days(grid, [days[0], days[2]], REQUEST)) == [2, 6]
 
@@ -529,6 +534,21 @@ def test_a_cool_day_needs_no_limits_for_new_arrivals():
         assert cool == (hottest <= limit - P.CLEARLY_COOL_C) and hottest < limit
         assert plan.new_arrivals_as_crew is cool
         assert bool(plan.new_arrival_blocks()) is not cool
+
+
+def test_a_day_that_is_cool_for_their_own_task_has_no_share_to_count():
+    """Too warm for the crew's heavy work without rest, and well under the limit for light work by people new to the heat."""
+    slots = _grid(tdb=28.0, rh=50.0, sun=100.0).slots
+    day = date(2024, 7, 16)
+    for over_c, all_shift in ((0.0, True), (2.0, True), (4.0, False)):
+        for grid in (P.HeatGrid(slots, clothing_c=over_c), P.HeatGrid(slots, meter_offset_c=over_c)):
+            plan = P.plan_day(grid, day, REQUEST)
+            theirs = [s.new_arrival_min_per_hour for s in plan.slots]
+            assert not plan.new_arrivals_as_crew and plan.new_arrival_task.name == "Snagging"
+            # Warmer, they could still work whole hours, but it is time in the heat.
+            assert sum(m == 60 for m in theirs) == (len(theirs) if all_shift else 0.2 * len(theirs)), over_c
+    tomorrow = P.plan_day(P.HeatGrid(slots), day, replace(REQUEST, crew=P.Crew(50, 5, -1)))
+    assert not tomorrow.new_arrival_blocks()
 
 
 def test_a_cool_day_in_coveralls_is_not_cool():
@@ -557,8 +577,7 @@ def test_nobody_new_to_the_heat_is_planned_more_work_than_the_crew_on_the_same_t
 
 def test_first_day_share_never_rounds_up_on_a_short_shift():
     slots = list(range(8))  # a four-hour shift: 20% is 48 minutes, so one half hour
-    grid = _grid(tdb=20.0, sun=0.0)
-    minutes = P.new_arrival_minutes(grid, slots, TASKS[2], 0)
+    minutes = P.new_arrival_minutes(_warm(), slots, TASKS[2], 0)
     assert sum(m > 0 for m in minutes) == 1
 
 
