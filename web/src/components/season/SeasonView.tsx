@@ -318,7 +318,10 @@ export function SeasonView({ form, onChange }: Props) {
         <p>
           Limits are hourly work and rest times for people used to the heat, in ordinary work clothes, with water and
           shade nearby. The weather is modelled for an area of several kilometres. It cannot see radiant heat from plant,
-          still air behind walls, or what the crew really did. A heat meter on site closes part of that gap.
+          still air behind walls, or what the crew really did. A heat meter on site closes part of that gap.{" "}
+          <span className="print:hidden">
+            If there is a log of last summer’s readings, <a className="link" href="#meter">check the board against it</a>.
+          </span>
         </p>
         {check.period.days_without_data > 0 && (
           <p>{check.period.days_without_data} days had no weather and were left out.</p>

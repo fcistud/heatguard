@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useState } from "react";
 import { LiveView } from "./components/live/LiveView";
+import { MeterView } from "./components/meter/MeterView";
 import { PlanView } from "./components/plan/PlanView";
 import { SiteFormPanel } from "./components/plan/SiteFormPanel";
 import { SitePicker } from "./components/plan/SitePicker";
@@ -17,10 +18,12 @@ import { useView } from "./lib/view";
 // The hour-by-hour engine view, at #engine, for us: `npm run dev` has it and the built product does not.
 const EngineView = import.meta.env.DEV ? lazy(() => import("./EngineView")) : null;
 
-const TABS: { view: View; label: string }[] = [
+/** A phone has no room for the last one. The live board and the season report link to it. */
+const TABS: { view: View; label: string; wide?: boolean }[] = [
   { view: "live", label: "Live board" },
   { view: "plan", label: "Shift plan" },
   { view: "season", label: "Season report" },
+  { view: "meter", label: "Meter check", wide: true },
 ];
 const PAGE = "mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12";
 
@@ -70,7 +73,7 @@ export default function App() {
                 type="button"
                 aria-current={view === t.view ? "page" : undefined}
                 onClick={() => go(t.view)}
-                className={`whitespace-nowrap border-b-[3px] pt-[3px] text-sm sm:text-[16px] ${
+                className={`whitespace-nowrap border-b-[3px] pt-[3px] text-sm sm:text-[16px] ${t.wide ? "max-sm:hidden" : ""} ${
                   view === t.view ? "border-ink font-semibold" : "border-transparent hover:border-rule"
                 }`}
               >
@@ -96,6 +99,10 @@ export default function App() {
       ) : view === "live" ? (
         <main className={`${PAGE} pb-16`}>
           <LiveView form={form} onChange={change} sites={picker} replay={replay} onReplay={replayDay} />
+        </main>
+      ) : view === "meter" ? (
+        <main className={`${PAGE} pb-16 print:max-w-none print:p-0`}>
+          <MeterView form={form} onChange={change} />
         </main>
       ) : (
         <main className={`${PAGE} side:grid side:grid-cols-[288px_minmax(0,1fr)] side:gap-10 print:block print:max-w-none print:p-0`}>

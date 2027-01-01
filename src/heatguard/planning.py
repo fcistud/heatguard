@@ -30,7 +30,7 @@ from .weather.live import ATTRIBUTION, LIVE, WeatherFeed, WeatherUnavailable, en
 
 PLAN_DAYS = 4
 MAX_TASKS = 4  # the task-order search grows with every extra task
-MAX_READINGS, MAX_LOG_DAYS = 4000, 214  # a summer's log, seven months, with a reading every half hour
+MAX_READINGS, MAX_LOG_DAYS = 4000, 366  # a year of readings on the hour, or a summer of half hours
 
 # An estimate can be too low, so the board and the plan act as if it were this much hotter. What that saves and
 # what it costs is in docs/ROI_AND_CLAIMS.md. After a reading at the site it starts from nothing and comes back
@@ -677,7 +677,7 @@ def _check_log(q: MeterLogQuestion, site: Site, feed: WeatherFeed, zone: ZoneInf
         **{
             name: meter_log.how_close(figure, found.meter_c) | {
                 "missed": [k for k, stop, _, ours in hours[name] if stop and not ours],
-                "sooner": sum(ours and not stop for _, stop, _, ours in hours[name]),
+                "sooner": [k for k, stop, _, ours in hours[name] if ours and not stop],
             }
             for name, figure in figures.items()
         },

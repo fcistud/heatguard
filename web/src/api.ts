@@ -13,6 +13,8 @@ import type {
   PlanResponse,
   PolicyAnswer,
   ShiftQuestion,
+  MeterLogQuestion,
+  MeterLogResponse,
   SiteCheckResponse,
   SiteSummary,
   Timeline,
@@ -135,6 +137,7 @@ export const api = {
   live: (question: LiveQuestion, signal?: AbortSignal) => getJSON<LiveResponse>("/live", post(question, signal)),
   siteCheck: (question: ShiftQuestion) =>
     getJSON<SiteCheckResponse>("/site-check", post(question)),
+  meterCheck: (question: MeterLogQuestion) => getJSON<MeterLogResponse>("/meter-check", post(question)),
   datasets: () => getJSON<DatasetInventory>("/datasets"),
   decide: (req: DecideRequest) =>
     getJSON<DecideResponse>("/decide", post(req)),

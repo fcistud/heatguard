@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { SiteForm } from "./question";
 import { decodeForm, encodeForm } from "./question";
 
-export type View = "live" | "plan" | "season" | "engine";
+export type View = "live" | "plan" | "season" | "meter" | "engine";
 
-const VIEWS: View[] = ["live", "plan", "season", ...(import.meta.env.DEV ? ["engine" as const] : [])];
+const VIEWS: View[] = ["live", "plan", "season", "meter", ...(import.meta.env.DEV ? ["engine" as const] : [])];
 /** In a link to the live board: replay a hot day, whichever shows the most. */
 export const HOT_DAY = "hot";
 

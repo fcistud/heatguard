@@ -202,6 +202,9 @@ export function Meter({
           if the meter moved or was faulty.
         </p>
       )}
+      <p className="mt-3 max-w-[56ch] text-sm text-mid">
+        Is there a log of past readings? <a className="link" href="#meter">Check the board against it</a>.
+      </p>
     </form>
   );
 }

@@ -1,11 +1,9 @@
-import { useState } from "react";
-import type { Clothing, Country, Intensity, Place, TaskInput } from "../../types";
+import type { Clothing, Intensity, Place, TaskInput } from "../../types";
 import { dateToday, halfHours } from "../../lib/time";
-import {
-  arrivalDay, CITIES, COUNTRIES, countryOf, defaultLanguages, defaultShift, formProblem, hasMiddayBan,
-} from "../../lib/question";
+import { arrivalDay, countryOf, formProblem, hasMiddayBan } from "../../lib/question";
 import type { SiteForm } from "../../lib/question";
-import { BUTTON, Check, CONTROL, Field, NumberInput, TimeSelect } from "../ui/Field";
+import { BUTTON, Check, CONTROL, Field, NumberInput, Pair, Section, TimeSelect } from "../ui/Field";
+import { SiteFields } from "./SiteFields";
 
 const INTENSITY: { value: Intensity; label: string }[] = [
   { value: "light", label: "Light" },
@@ -34,17 +32,6 @@ const STARTS = halfHours(0, 1410);
 const ENDS = halfHours(60, 1800);
 const ANY = halfHours(0, 1800);
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="border-t border-rule py-5 first:border-t-0 first:pt-0 last:pb-0">
-      <legend className="float-left mb-3 w-full font-semibold">{title}</legend>
-      <div className="clear-both space-y-3">{children}</div>
-    </fieldset>
-  );
-}
-
-const Pair = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
-
 /** A choice inside a task: plain text with an arrow, so that the task names stay readable. */
 function Quiet<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
@@ -67,99 +54,16 @@ interface Props {
 
 /** Everything the planner needs from a site. Nothing here is stored on a server. */
 export function SiteFormPanel({ form, onChange }: Props) {
-  const [locating, setLocating] = useState<string | null>(null);
   const set = (change: Partial<SiteForm>) => onChange({ ...form, ...change });
   const setTask = (i: number, change: Partial<TaskInput>) =>
     set({ tasks: form.tasks.map((t, j) => (j === i ? { ...t, ...change } : t)) });
   const problem = formProblem(form);
   const country = countryOf(form);
 
-  /** A new country has other rules, so the starting shift changes with it. */
-  const moveTo = (change: Partial<SiteForm>) => {
-    const next = { ...form, ...change };
-    const there = countryOf(next);
-    onChange(there === country ? next : { ...next, ...defaultShift(there), languages: defaultLanguages(there) });
-  };
-
-  const locate = () => {
-    if (!navigator.geolocation) {
-      setLocating("This browser cannot share a location.");
-      return;
-    }
-    setLocating("Finding your location…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        // About a kilometre is all a weather forecast can use.
-        set({ lat: coords.latitude.toFixed(2), lon: coords.longitude.toFixed(2) });
-        setLocating(null);
-      },
-      () => setLocating("Location was not shared. Type the coordinates instead."),
-      { timeout: 10_000 },
-    );
-  };
-
   return (
     <form onSubmit={(e) => e.preventDefault()} aria-label="Your site">
       <Section title="Site">
-        <Field label="Place">
-          <select
-            className={CONTROL}
-            value={form.key}
-            onChange={(e) => moveTo({ key: e.target.value, country })}
-          >
-            {CITIES.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.name}
-              </option>
-            ))}
-            <option value="">Another place</option>
-          </select>
-        </Field>
-        {!form.key && (
-          <>
-            <Field label="Country, for its heat rules">
-              <select
-                className={CONTROL}
-                value={form.country}
-                onChange={(e) => moveTo({ country: e.target.value as Country })}
-              >
-                {COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Pair>
-              <Field label="Latitude">
-                <input
-                  className={CONTROL}
-                  inputMode="decimal"
-                  placeholder="25.14"
-                  value={form.lat}
-                  onChange={(e) => set({ lat: e.target.value })}
-                />
-              </Field>
-              <Field label="Longitude">
-                <input
-                  className={CONTROL}
-                  inputMode="decimal"
-                  placeholder="55.23"
-                  value={form.lon}
-                  onChange={(e) => set({ lon: e.target.value })}
-                />
-              </Field>
-            </Pair>
-            <button type="button" className={BUTTON} onClick={locate}>
-              Use my location
-            </button>
-            {locating && (
-              <p role="status" className="text-xs text-mid">
-                {locating}
-              </p>
-            )}
-          </>
-        )}
+        <SiteFields form={form} onChange={onChange} />
         <Field label="Site name, for the notice">
           <input
             className={CONTROL}

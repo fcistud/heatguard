@@ -312,6 +312,53 @@ export interface DatasetInventory {
   economics: { path: string; type: string };
 }
 
+// --- POST /meter-check ----------------------------------------------------------
+
+/** Minutes after the site's midnight, and the WBGT in °C. */
+export interface LogDay {
+  date: string;
+  readings: [number, number][];
+}
+
+export interface MeterLogQuestion {
+  site: ShiftQuestion["site"];
+  place: Place;
+  /** The reading at which the site stops work. */
+  stop_c: number;
+  days: LogDay[];
+}
+
+export interface LogMatch {
+  /** Ours less the meter's. */
+  average_c: number;
+  typical_c: number;
+  within_1c_pct: number;
+  within_2c_pct: number;
+  /** Rows that begin an hour in which the meter was at the stop line and the board was not, and the reverse. */
+  missed: number[];
+  sooner: number[];
+}
+
+export interface MeterLogResponse {
+  site: SitePlace;
+  weather: WeatherProvenance;
+  place: Place;
+  stop_c: number;
+  early_c: number;
+  marks: { average_c: number; within_1c_pct: number; missed_pct: number; days: number; near_hours: number };
+  readings: number;
+  days: number;
+  hours: number;
+  /** Hours within a degree of the stop line, or above it. */
+  near_hours: number;
+  stop_hours: number;
+  /** From the weather alone, and with each reading typed in as it was taken. */
+  alone: LogMatch;
+  hourly: LogMatch;
+  /** "2025-07-14T13:00", the meter, and the board both ways. */
+  rows: [string, number, number, number][];
+}
+
 // --- POST /plan and POST /site-check -------------------------------------------
 // Times are minutes after local midnight; past 1440 is the next morning.
 

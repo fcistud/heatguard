@@ -122,7 +122,7 @@ def test_a_meter_that_agrees_with_us_misses_nothing():
     assert body["near_hours"] > body["stop_hours"] > 20
     for name in ("alone", "hourly"):
         assert body[name]["within_1c_pct"] == 100 and body[name]["missed"] == [] and body[name]["average_c"] == 0
-        assert body[name]["sooner"] > 0  # half a degree early
+        assert body[name]["sooner"]  # half a degree early
     assert body["rows"][0][0] == "2025-07-01T06:00" and {len(row) for row in body["rows"]} == {4}
 
 
@@ -147,7 +147,7 @@ def test_shade_is_compared_with_shade():
     ({"days": []}, "at least 1 item"),
     ({"days": [{"date": "2025-07-01", "readings": [[1440, 31.0]]}]}, "1439"),
     ({"days": [{"date": "2025-07-01", "readings": [[600, 88.0]]}]}, "60"),
-    ({"days": [{"date": d, "readings": [[600, 31.0]]} for d in ("2025-01-01", "2025-09-01")]}, "214 days"),
+    ({"days": [{"date": d, "readings": [[600, 31.0]]} for d in ("2024-08-01", "2025-09-01")]}, "366 days"),
     ({"days": [{"date": f"2025-07-0{d}", "readings": [[m, 31] for m in range(1000)]} for d in range(1, 6)]}, "4,000"),
 ])
 def test_a_log_that_cannot_be_compared_says_why(change, says):

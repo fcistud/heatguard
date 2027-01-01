@@ -162,16 +162,21 @@ export function breaksTooLittle(form: SiteForm): boolean {
   return hasMiddayBan(countryOf(form)) && longest > Math.max(300, Math.ceil(worked / 60) * 30);
 }
 
+/** What is wrong with the site's place, in words, or null. */
+export function placeProblem(form: SiteForm): string | null {
+  if (form.key) return null;
+  const lat = Number(form.lat);
+  const lon = Number(form.lon);
+  if (!form.lat.trim() || !form.lon.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return "Enter the site’s latitude and longitude, or pick a listed city.";
+  }
+  return Math.abs(lat) > 90 || Math.abs(lon) > 180 ? "Those coordinates are not on the map." : null;
+}
+
 /** The first thing to fix, in words, or null when the form can be sent. */
 export function formProblem(form: SiteForm): string | null {
-  if (!form.key) {
-    const lat = Number(form.lat);
-    const lon = Number(form.lon);
-    if (!form.lat.trim() || !form.lon.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) {
-      return "Enter the site’s latitude and longitude, or pick a listed city.";
-    }
-    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return "Those coordinates are not on the map.";
-  }
+  const where = placeProblem(form);
+  if (where) return where;
   if (form.end <= form.start) return "The shift must end after it starts.";
   if (form.hasBreak && form.breakEnd <= form.breakStart) return "The break must end after it starts.";
   if (form.hasBreak && form.breakEnd - form.breakStart > 480) return "The break can last up to eight hours.";
@@ -189,16 +194,19 @@ export function formProblem(form: SiteForm): string | null {
   return null;
 }
 
-export function shiftQuestion(form: SiteForm): ShiftQuestion {
+/** The site as the server wants it. */
+export function siteQuestion(form: SiteForm): ShiftQuestion["site"] {
   const name = form.name.trim();
   const listed = CITIES.find((c) => c.key === form.key);
+  if (listed?.at) return { name: name || listed.name, ...listed.at, country: listed.country };
+  if (form.key) return { key: form.key, name };
+  return { name, lat: Number(form.lat), lon: Number(form.lon), country: form.country };
+}
+
+export function shiftQuestion(form: SiteForm): ShiftQuestion {
   const hasBreak = form.hasBreak && form.breakEnd > form.breakStart;
   return {
-    site: listed?.at
-      ? { name: name || listed.name, ...listed.at, country: listed.country }
-      : form.key
-        ? { key: form.key, name }
-        : { name, lat: Number(form.lat), lon: Number(form.lon), country: form.country },
+    site: siteQuestion(form),
     usual: {
       start_min: form.start,
       end_min: form.end,

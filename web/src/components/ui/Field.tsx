@@ -22,6 +22,18 @@ export function Field({ label, hideLabel, hint, children, className = "" }: Fiel
   );
 }
 
+/** A part of a form, under its own heading. */
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="border-t border-rule py-5 first:border-t-0 first:pt-0 last:pb-0">
+      <legend className="float-left mb-3 w-full font-semibold">{title}</legend>
+      <div className="clear-both space-y-3">{children}</div>
+    </fieldset>
+  );
+}
+
+export const Pair = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
+
 export function Check({ checked, onChange, children }: {
   checked: boolean; onChange: (checked: boolean) => void; children: ReactNode;
 }) {

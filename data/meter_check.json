@@ -1,0 +1,63 @@
+{
+ "about": "Written by scripts/meter_check.py. One reading an hour, on the hour, from 06:00 to 18:00. alone is our figure from the weather. hourly is the board's with the reading of an hour before, and those of earlier days. An hour is missed when the meter was at line_c and the board, which acts half a degree early, was not. fair_logs had at least 60 hours within a degree of line_c or above it.",
+ "singapore": {
+  "days": 60,
+  "logs": 31,
+  "line_c": 32.0,
+  "hours": 17963,
+  "stop_hours": 625,
+  "fair_logs": 17,
+  "alone": {
+   "average_c": 0.9,
+   "typical_c": 1.2,
+   "within_1c_pct": 44,
+   "within_2c_pct": 73,
+   "missed_pct": 65,
+   "missed_by_1c_pct": 21,
+   "sooner_pct": 14,
+   "fair_logs_that_pass": 0
+  },
+  "hourly": {
+   "average_c": 0.4,
+   "typical_c": 0.8,
+   "within_1c_pct": 61,
+   "within_2c_pct": 87,
+   "missed_pct": 54,
+   "missed_by_1c_pct": 18,
+   "sooner_pct": 5,
+   "fair_logs_that_pass": 0
+  }
+ },
+ "gulf": {
+  "summers": [
+   2024,
+   2025,
+   2026
+  ],
+  "logs": 58,
+  "line_c": 32.1,
+  "hours": 111547,
+  "stop_hours": 36608,
+  "fair_logs": 58,
+  "alone": {
+   "average_c": -0.2,
+   "typical_c": 0.7,
+   "within_1c_pct": 65,
+   "within_2c_pct": 90,
+   "missed_pct": 12,
+   "missed_by_1c_pct": 4,
+   "sooner_pct": 8,
+   "fair_logs_that_pass": 8
+  },
+  "hourly": {
+   "average_c": 0.0,
+   "typical_c": 0.4,
+   "within_1c_pct": 86,
+   "within_2c_pct": 98,
+   "missed_pct": 3,
+   "missed_by_1c_pct": 0,
+   "sooner_pct": 8,
+   "fair_logs_that_pass": 49
+  }
+ }
+}

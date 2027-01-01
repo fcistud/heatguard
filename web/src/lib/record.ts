@@ -55,10 +55,10 @@ function cell(value: string | number | null): string {
   return /[",\n\r]/.test(plain) ? `"${plain.replaceAll('"', '""')}"` : plain;
 }
 
-export function toCsv(entries: Entry[]): string {
-  const rows = entries.map((e) => [e.date, e.time, e.site, e.task, e.what, e.wbgt_c, e.source]);
-  return [HEAD, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
-}
+export const csvOf = (rows: (string | number | null)[][]) => rows.map((r) => r.map(cell).join(",")).join("\r\n");
+
+export const toCsv = (entries: Entry[]) =>
+  csvOf([HEAD, ...entries.map((e) => [e.date, e.time, e.site, e.task, e.what, e.wbgt_c, e.source])]);
 
 /** Hands the file to the browser. The mark in front tells a spreadsheet that it is not plain English text. */
 export function download(name: string, csv: string): void {
