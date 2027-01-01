@@ -4,12 +4,12 @@ import { api, ApiError } from "../../api";
 import type { MeterLogQuestion, MeterLogResponse, Place } from "../../types";
 import { fairTest, hoursOf, marksOf, matchRows } from "../../lib/meterMatch";
 import type { Way } from "../../lib/meterMatch";
-import type { MeterLog } from "../../lib/meterLog";
-import { readLog } from "../../lib/meterLog";
+import type { MeterLog, Point, ReadAs } from "../../lib/meterLog";
+import { AHEAD, readLog } from "../../lib/meterLog";
 import { countryOf, placeProblem, siteQuestion } from "../../lib/question";
 import type { SiteForm } from "../../lib/question";
 import { csvOf, download } from "../../lib/record";
-import { dayRange, longDate, shortDate } from "../../lib/time";
+import { dayRange, hhmm, longDate, shortDate } from "../../lib/time";
 import { useAnswer } from "../../lib/useAnswer";
 import { SiteFields } from "../plan/SiteFields";
 import { BUTTON, CONTROL, Field, NumberInput, Section, Segmented } from "../ui/Field";
@@ -76,26 +76,89 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** How we read the log, where it could be read in more than one way. */
-function Reading({ log, onTurn }: { log: MeterLog; onTurn: (order: "day" | "month") => void }) {
-  const first = log.days[0].date;
+/** The years of a log: "2025", or "2025 and 2026". */
+const yearsOf = ({ first, last }: MeterLog) => [...new Set([first, last].map((p) => p.date.slice(0, 4)))].join(" and ");
+
+/** What was read, to be held against the log itself. */
+function whatWasRead({ readings, first, last, highest }: MeterLog): string {
+  const when = ({ date, minute }: Point) => `${longDate(date)} at ${hhmm(minute)}`;
+  const top = `${highest.c.toFixed(1)} °C`;
+  if (readings === 1) return `1 reading, on ${when(first)}: ${top}.`;
+  return first.date === last.date
+    ? `${many(readings, "reading")} on ${longDate(first.date)}, from ${hhmm(first.minute)} to ${hhmm(last.minute)}. ` +
+      `The highest is ${top}, at ${hhmm(highest.minute)}.`
+    : `${many(readings, "reading")}, from ${when(first)} to ${when(last)}. The highest is ${top}, on ${when(highest)}.`;
+}
+
+/** What we read, and how, where the log could be read in more than one way. */
+function Reading({ log, onTurn }: { log: MeterLog; onTurn: (to: ReadAs) => void }) {
+  const turn = (label: string, to: ReadAs) => (
+    <button key={label} type="button" className="link mr-3" onClick={() => onTurn(to)}>
+      {label}
+    </button>
+  );
+  const { noHalves, midnight, moved, undated, column, others } = log;
   return (
-    <ul className="mt-3 max-w-[46em] space-y-1 text-sm text-mid print:hidden">
+    <ul
+      aria-label="How the log was read"
+      className="mt-3 max-w-[46em] space-y-1 text-sm text-mid print:hidden"
+    >
+      <li>{whatWasRead(log)}</li>
       {log.order && log.example && (
         <li>
-          Dates are read with the {log.order} first: the log begins on {longDate(first)}.{" "}
-          <button type="button" className="link" onClick={() => onTurn(log.order === "day" ? "month" : "day")}>
-            Put the {log.order === "day" ? "month" : "day"} first
-          </button>
+          Dates are read with the {log.order} first: the log begins on {longDate(log.first.date)}.{" "}
+          {log.orders.map((order) => turn(`Put the ${order} first`, { order }))}
         </li>
       )}
-      {log.guessedYear && <li>The dates have no year. We took {log.to.slice(0, 4)}.</li>}
-      {log.column && /,|\bin|out|sun|shade|ext/i.test(log.column) && <li>The figures are from the column “{log.column}”.</li>}
-      {log.fahrenheit && <li>The figures are in °F and were converted.</li>}
+      {log.guessedYear && <li>The dates have no year. We took {yearsOf(log)}.</li>}
+      {log.filledYear && (
+        <li>
+          Some dates have no year. We took it from the dates around them, so “{log.filledYear.text}” is{" "}
+          {longDate(log.filledYear.date)}.
+        </li>
+      )}
+      {noHalves && (
+        <li>
+          The times do not say AM or PM.{" "}
+          {noHalves.asWritten
+            ? `They are read as they stand, so ${noHalves.time} is early in the morning. `
+            : `Those after noon are read as the afternoon, so ${noHalves.time} is ${noHalves.afternoon}. `}
+          {turn(noHalves.asWritten ? "Read those after noon as the afternoon" : "Read them as they stand", {
+            asWritten: !noHalves.asWritten,
+          })}
+        </li>
+      )}
+      {midnight && (
+        <li>
+          The log goes on to another day without a new date. We put {midnight.time} on {longDate(midnight.date)}.
+        </li>
+      )}
+      {moved && (
+        <li>
+          The times were in {moved.zone} and were changed to the site’s time: {moved.from} became {moved.to}.
+        </li>
+      )}
+      {column && others.length > 0 && (
+        <li>
+          The figures are from the column “{column}”.{" "}
+          {others.map(({ at, name }) => turn(`Use “${name}”`, { column: at }))}
+        </li>
+      )}
+      {log.vague !== null && (
+        <li>
+          {log.vague ? `The heading “${log.vague.slice(0, 60)}” does not say WBGT.` : "No heading says WBGT."}{" "}
+          The figures are read as WBGT.
+        </li>
+      )}
+      {log.fahrenheit && <li>Figures in °F were converted to °C.</li>}
       {log.cut && <li>The log is longer than we can compare at once. These are its latest readings.</li>}
       {log.skipped.length > 0 && (
         <li>
           {many(log.skipped.length, "line")} had no reading that we could use, such as “{log.skipped[0].slice(0, 60)}”.
+          {undated &&
+            (undated.lines === log.skipped.length
+              ? ` The date could not be read: “${undated.cell.slice(0, 40)}”.`
+              : ` In ${undated.lines} of them the date could not be read, such as “${undated.cell.slice(0, 40)}”.`)}
         </li>
       )}
     </ul>
@@ -282,21 +345,23 @@ interface Props {
 export function MeterView({ form, onChange }: Props) {
   const country = countryOf(form);
   const [text, setText] = useState<string | null>(null);
-  const [order, setOrder] = useState<"day" | "month">();
+  const [readAs, setReadAs] = useState<ReadAs>({});
   const [place, setPlace] = useState<Place>("sun");
   const [line, setLine] = useState<number | null>(null);
   const [example, setExample] = useState<{ key: ExampleKey; check: MeterLogResponse } | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const stop = line ?? stopLine(country);
+  const ahead = AHEAD[country];
 
   const { log, problem } = useMemo((): { log: MeterLog | null; problem: string | null } => {
     if (text === null) return { log: null, problem: null };
     try {
-      return { log: readLog(text, order), problem: null };
+      return { log: readLog(text, { ...readAs, ahead }), problem: null };
     } catch (e) {
       return { log: null, problem: e instanceof Error ? e.message : "That log could not be read." };
     }
-  }, [text, order]);
+  }, [text, readAs, ahead]);
+  const turn = (to: ReadAs) => setReadAs((was) => ({ ...was, ...to }));
   const nowhere = placeProblem(form);
   const question: MeterLogQuestion | null =
     log && !nowhere ? { site: siteQuestion(form), place, stop_c: stop, days: log.days } : null;
@@ -308,7 +373,7 @@ export function MeterView({ form, onChange }: Props) {
     top.current?.scrollIntoView?.({ block: "start" });
   };
   const read = (pasted: string) => {
-    setOrder(undefined);
+    setReadAs({});
     setText(pasted);
   };
 
@@ -380,17 +445,17 @@ export function MeterView({ form, onChange }: Props) {
               </Notice>
             ) : !answer ? (
               <p role="status" className="text-mid">
-                Fetching the weather for {dayRange(log.from, log.to)}, and holding {many(log.readings, "reading")} against the board.
-                This takes a few seconds…
+                Fetching the weather for {dayRange(log.first.date, log.last.date)}, and holding{" "}
+                {many(log.readings, "reading")} against the board. This takes a few seconds…
               </p>
             ) : (
               <div className={loading ? "opacity-50" : ""}>
                 <Result check={answer} mine>
-                  <Reading log={log} onTurn={setOrder} />
+                  <Reading log={log} onTurn={turn} />
                 </Result>
               </div>
             )}
-            {(nowhere || error || !answer) && <Reading log={log} onTurn={setOrder} />}
+            {(nowhere || error || !answer) && <Reading log={log} onTurn={turn} />}
           </>
         ) : (
           <>
