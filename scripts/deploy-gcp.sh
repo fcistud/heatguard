@@ -2,7 +2,9 @@
 # Put HeatGuard online: the website, the dashboard and the API, as one Google Cloud Run service.
 #
 #   gcloud auth login
-#   scripts/deploy-gcp.sh --project YOUR_PROJECT_ID
+#   scripts/deploy-gcp.sh --project YOUR_PROJECT_ID --contact YOUR_ADDRESS
+#
+# --contact is the address behind the website's "Contact us" button. Without it there is no button.
 #
 # That is the demo. Nobody signs in to it, so it needs no database and no list of accounts. The
 # server still won't start without its keys, so the first run makes random ones that nobody holds
@@ -32,6 +34,7 @@ RUNTIME_SA="${GCP_RUNTIME_SERVICE_ACCOUNT:-}"
 QUOTA_REDIS_HOST="${GCP_QUOTA_REDIS_HOST:-}"
 VPC_CONNECTOR="${GCP_VPC_CONNECTOR:-}"
 SAMPLE_WEATHER_IN="${GCP_SAMPLE_WEATHER_IN:-}"
+CONTACT="${GCP_CONTACT:-}"
 WITH_ACCOUNTS=no
 
 while [[ $# -gt 0 ]]; do
@@ -39,9 +42,10 @@ while [[ $# -gt 0 ]]; do
     --region) REGION="$2"; shift 2 ;;
     --service) SERVICE="$2"; shift 2 ;;
     --project) PROJECT="$2"; shift 2 ;;
+    --contact) CONTACT="$2"; shift 2 ;;
     --with-accounts) WITH_ACCOUNTS=yes; shift ;;
     -h|--help)
-      echo "Usage: scripts/deploy-gcp.sh [--project ID] [--region REGION] [--service NAME] [--with-accounts]"
+      echo "Usage: scripts/deploy-gcp.sh [--project ID] [--region REGION] [--service NAME] [--contact ADDRESS] [--with-accounts]"
       exit 0
       ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -50,6 +54,12 @@ done
 
 if [[ -z "${PROJECT}" || "${PROJECT}" == "(unset)" ]]; then
   echo "Set GCP project: gcloud config set project YOUR_ID  or  GCP_PROJECT=... $0" >&2
+  exit 1
+fi
+
+address='^[^@[:space:],|]+@[^@[:space:],|]+\.[^@[:space:],|]+$'
+if [[ -n "${CONTACT}" && ! "${CONTACT}" =~ ${address} ]]; then
+  echo "This is not an email address: ${CONTACT}" >&2
   exit 1
 fi
 
@@ -125,7 +135,7 @@ echo "==> Building and deploying via Cloud Build"
 gcloud builds submit \
   --project="${PROJECT}" \
   --config=cloudbuild.yaml \
-  --substitutions="_REGION=${REGION},_SERVICE=${SERVICE},_AR_REPO=${AR_REPO},_BOUNDARY_ENV=${BOUNDARY_ENV},_IDENTITY_ENV=${IDENTITY_ENV},_IDENTITY_OBJECT_URI=${IDENTITY_OBJECT_URI},_QUOTA_REDIS_HOST=${QUOTA_REDIS_HOST},_VPC_CONNECTOR=${VPC_CONNECTOR},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SA},_SAMPLE_WEATHER_IN=${SAMPLE_WEATHER_IN//,/ }"
+  --substitutions="_REGION=${REGION},_SERVICE=${SERVICE},_AR_REPO=${AR_REPO},_BOUNDARY_ENV=${BOUNDARY_ENV},_IDENTITY_ENV=${IDENTITY_ENV},_IDENTITY_OBJECT_URI=${IDENTITY_OBJECT_URI},_QUOTA_REDIS_HOST=${QUOTA_REDIS_HOST},_VPC_CONNECTOR=${VPC_CONNECTOR},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SA},_SAMPLE_WEATHER_IN=${SAMPLE_WEATHER_IN//,/ },_CONTACT=${CONTACT}"
 
 URL="$(gcloud run services describe "${SERVICE}" \
   --region="${REGION}" --project="${PROJECT}" \
@@ -135,6 +145,7 @@ echo ""
 echo "Deployed."
 echo "  Website:    ${URL}/"
 echo "  Dashboard:  ${URL}/dashboard/"
+echo "  Contact:    ${CONTACT:-none, so the website has no contact button. Deploy with --contact YOUR_ADDRESS to add one.}"
 echo "  Health:     ${URL}/health/ready"
 echo ""
 echo "To add your own domain, see \"Custom domain\" in docs/DEPLOY_GCP.md."

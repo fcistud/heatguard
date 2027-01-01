@@ -655,6 +655,8 @@ def _mount_optional_static() -> None:
 
     from fastapi.staticfiles import StaticFiles
 
+    from .website import Website
+
     landing_dir, static_dir = _resolve_static_dirs()
 
     if static_dir and Path(static_dir).is_dir():
@@ -674,7 +676,7 @@ def _mount_optional_static() -> None:
         def _landing_legacy_redirect() -> RedirectResponse:
             return RedirectResponse(url="/", status_code=308)
 
-        app.mount("/", StaticFiles(directory=landing_dir, html=True), name="landing")
+        app.mount("/", Website(directory=landing_dir, html=True), name="landing")
 
 
 _mount_optional_static()

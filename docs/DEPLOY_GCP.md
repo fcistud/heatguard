@@ -30,6 +30,9 @@ This does three things:
 3. It builds the image and puts it on Cloud Run. The service keeps its name, so a redeploy keeps
    its address.
 
+Add `--contact YOUR_ADDRESS` to put a “Contact us” button on the website. The address stays out of the
+code, so give it again at every deploy, or set `GCP_CONTACT`.
+
 Nobody signs in to the demo, and it stores nothing that a visitor types. It needs no database, no
 bucket and no private network.
 
@@ -164,6 +167,7 @@ that set, `GET /demo/{city}` replays a whole summer the first time, which takes 
 | `HEATGUARD_WORKING_NOTES` | unset | `1` opens the older engine addresses in production. They include estimates we withdrew and a risk score for one person. |
 | `HEATGUARD_WARM_DEMOS` | unset | `1` replays each city's summer before the server is ready. |
 | `HEATGUARD_LIVE_WEATHER` | `1` on Cloud Run, unset elsewhere | `1` fetches real forecasts and past summers for any site, from Open-Meteo's open data on Amazon S3, and what airports and Singapore's heat meters report now for the live board. No key needed. Unset serves the committed samples, labelled as samples, so CI and offline demos repeat exactly. |
+| `HEATGUARD_CONTACT` | unset | The address behind the website's “Contact us” button. Without one there is no button. Set it with `scripts/deploy-gcp.sh --contact`. |
 | `HEATGUARD_SAMPLE_WEATHER_IN` | unset | Country codes, such as `SA OM`. Sites that were set up in these countries get the labelled samples instead of real weather, in case a country wants a licence for it. Set it with `GCP_SAMPLE_WEATHER_IN="SA OM" scripts/deploy-gcp.sh`. |
 | `HEATGUARD_OPENMETEO_API_KEY` | unset | Optional. With a key, Open-Meteo's paid service is asked first and the open data is the fallback. Past summers need a plan that includes the historical API. Inject from Secret Manager. |
 | `HEATGUARD_OPENMETEO_FORECAST_URL`, `HEATGUARD_OPENMETEO_ARCHIVE_URL` | unset | Ask a self-hosted Open-Meteo first instead. It must hold the `ecmwf_ifs` model. |

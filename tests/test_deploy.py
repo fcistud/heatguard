@@ -90,8 +90,8 @@ class Cloud:
     def settings(self) -> dict[str, str]:
         """Every environment variable that the server would see."""
         deployed, locked = self.options("run", "deploy"), self.options("run", "services", "update")
-        assert deployed["set-env-vars"].startswith("^@^")
-        plain = [s.split("=", 1) for s in deployed["set-env-vars"].removeprefix("^@^").split("@")]
+        assert deployed["set-env-vars"].startswith("^|^")
+        plain = [s.split("=", 1) for s in deployed["set-env-vars"].removeprefix("^|^").split("|")]
         mounted = [s.split("=", 1) for s in deployed["set-secrets"].split(",")]
         later = locked["update-env-vars"].removeprefix("^@^").split("=", 1)
         return (
@@ -183,6 +183,16 @@ def test_the_demo_deploys_on_an_empty_project_and_the_server_starts(cloud, tmp_p
     assert json.loads(done.stdout.splitlines()[-1]) == {
         "ready": [200, []], "pages": [200, 200, 200], "wrong key": 401,
     }
+
+
+def test_the_website_gets_an_address_to_write_to(cloud):
+    assert "no contact button" in cloud.deploy()
+    assert "HEATGUARD_CONTACT" not in cloud.settings()
+    assert "Contact:    hello@example.com" in cloud.deploy("--contact", "hello@example.com")
+    assert cloud.settings()["HEATGUARD_CONTACT"] == "hello@example.com"
+    for wrong in ("hello", "a@b", "a@b.example,c@d.example", "a b@c.example"):
+        with pytest.raises(AssertionError, match="not an email address"):
+            cloud.deploy("--contact", wrong)
 
 
 def test_sites_in_a_country_can_be_left_on_the_samples(cloud):

@@ -29,6 +29,10 @@ settings=(
   HEATGUARD_QUOTA_REDIS_BREAKER_FAILURES=3
   HEATGUARD_QUOTA_REDIS_BREAKER_COOLDOWN_SEC=5
 )
+# The address behind the website's "Contact us" button. Without one there is no button.
+if [ -n "${CONTACT:-}" ]; then
+  settings+=(HEATGUARD_CONTACT="${CONTACT}")
+fi
 # Countries whose sites get the labelled samples instead of real weather, such as "SA OM".
 if [ -n "${SAMPLE_WEATHER_IN:-}" ]; then
   settings+=(HEATGUARD_SAMPLE_WEATHER_IN="${SAMPLE_WEATHER_IN}")
@@ -52,8 +56,8 @@ if [ -n "${RUNTIME_SERVICE_ACCOUNT:-}" ]; then
   options+=(--service-account="${RUNTIME_SERVICE_ACCOUNT}")
 fi
 
-# ^@^ makes @ the separator, because a list of origins has commas in it.
-printf -v joined '@%s' "${settings[@]}"
+# ^|^ makes | the separator, because an address has an @ in it.
+printf -v joined '|%s' "${settings[@]}"
 gcloud run deploy "${SERVICE}" "${where[@]}" \
   --image="${IMAGE}@${digest}" \
   --platform=managed \
@@ -66,7 +70,7 @@ gcloud run deploy "${SERVICE}" "${where[@]}" \
   --timeout=120 \
   "${options[@]}" \
   --set-secrets="${secrets}" \
-  --set-env-vars="^@^${joined:1}" \
+  --set-env-vars="^|^${joined:1}" \
   --add-volume=name=hg-cache,type=in-memory,size-limit=256Mi \
   --add-volume-mount=volume=hg-cache,mount-path=/var/cache/heatguard \
   --add-volume=name=hg-tmp,type=in-memory,size-limit=128Mi \
@@ -81,5 +85,6 @@ if [ -n "${extra}" ]; then
   origins="${url},${extra}"
 fi
 echo "Only these sites may call the API from a browser: ${origins}"
+# ^@^ makes @ the separator, because a list of origins has commas in it.
 gcloud run services update "${SERVICE}" "${where[@]}" \
   --update-env-vars="^@^HEATGUARD_CORS_ORIGINS=${origins}"
