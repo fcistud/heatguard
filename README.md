@@ -15,8 +15,8 @@ those limits allow more of it.
 
 - **Live board.** What the crew should be doing this minute, in a colour, a shape and a word that can be read
   across a site, with the time left. Each change has its own sound and makes the board blink. A warning comes
-  five minutes before a stop, and the stop goes on until someone confirms that everyone has stopped. It runs
-  in a browser, on a phone, a tablet or a screen at the gate.
+  five minutes before a stop. The stop sounds until someone answers it or it is over, and if not everyone has
+  stopped, it asks again after five minutes. It runs in a browser, on a phone, a tablet or a screen at the gate.
 - **Daily heat sheet.** One page a day for the site's safety file, filled in by the board: the heat hour by hour, the
   work allowed, every stop and when everyone had stopped. It stays on the device and prints. The full record
   downloads as a spreadsheet.
@@ -121,7 +121,8 @@ uv run pytest -q
 3. **Heat.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
 4. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
    the person is used to the heat. ISO 7933 checks body temperature and water loss over the shift.
-5. **Law.** Each country's midday ban is a hard limit. No plan or signal puts work in banned hours.
+5. **Law.** Each country's midday ban is a hard limit. No plan or signal puts work in banned hours. The dates are
+   those of summer 2026 (`src/heatguard/calendar_ban.py`), so check them each year.
    Singapore bans no hours, and its rules on rest and new workers are the least that a plan there gives.
 6. **Signals.** The limits and the law become a timetable for each task, to the minute. The board follows
    it, and works it out again every five minutes from the newest weather.

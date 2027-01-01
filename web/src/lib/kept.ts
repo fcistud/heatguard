@@ -6,10 +6,10 @@ import type { LiveQuestion, LiveResponse, TodayHours } from "../types";
 import { DAY, localTime } from "./board";
 
 export interface Kept {
-  /** The site, its usual hours and its tasks. Anything else in a question only brings the same board up to date. */
-  board: string;
-  /** Hours changed for the day, if they were. */
-  today: TodayHours | null;
+  /** The site on this device. */
+  scope: string;
+  /** What it answers, without the readings it has learned from. */
+  question: LiveQuestion;
   /** When it arrived, by this device's clock. */
   at: number;
   answer: LiveResponse;
@@ -19,6 +19,7 @@ const KEY = "heatguard-timetables";
 /** Two days for each of the last few sites. */
 const MOST = 6;
 
+/** The site, its usual hours and its tasks. Anything else in a question only brings the same board up to date. */
 export const boardOf = ({ site, usual, tasks, crew, meter_offset_c, clothing }: LiveQuestion): string =>
   JSON.stringify([{ ...site, name: "" }, usual, tasks, crew.new_arrivals > 0, meter_offset_c, clothing]);
 
@@ -27,15 +28,16 @@ export const sameHours = (a: TodayHours | null, b: TodayHours | null) => JSON.st
 function load(): Kept[] {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Kept[];
-    return Array.isArray(saved) ? saved.filter((k) => k?.answer?.lanes && k.answer.shift) : [];
+    return Array.isArray(saved) ? saved.filter((k) => k?.question?.site && k.answer?.lanes && k.answer.shift) : [];
   } catch {
     return [];
   }
 }
 
-export function keep(question: LiveQuestion, answer: LiveResponse, at: number): void {
-  const entry: Kept = { board: boardOf(question), today: question.today, at, answer };
-  const others = load().filter((k) => k.board !== entry.board || k.answer.date !== answer.date);
+/** One timetable a day for each site: the last one counts, whatever the tasks were called before. */
+export function keep(scope: string, question: LiveQuestion, answer: LiveResponse, at: number): void {
+  const entry: Kept = { scope, question: { ...question, past_readings: [] }, at, answer };
+  const others = load().filter((k) => k.scope !== scope || k.answer.date !== answer.date);
   try {
     localStorage.setItem(KEY, JSON.stringify([...others, entry].slice(-MOST)));
   } catch {
@@ -51,16 +53,18 @@ export function covers({ tz, date, shift }: LiveResponse, at: number): boolean {
   return there.date === date || (there.date === nextDay(date) && there.minute < shift.end_min - DAY);
 }
 
-/** The kept timetable of this board for this moment. After midnight, last night's shift comes first. */
-export function keptFor(question: LiveQuestion, at: number): Kept | null {
+/**
+ * The kept timetable for this moment: this site's, whatever its tasks were then, or one of another site in the same
+ * place with the same tasks. After midnight, last night's shift comes first.
+ */
+export function keptFor(scope: string, question: LiveQuestion, at: number): Kept | null {
   const board = boardOf(question);
-  return load()
-    .filter((k) => k.board === board && covers(k.answer, at))
-    .sort((a, b) => a.answer.date.localeCompare(b.answer.date))[0] ?? null;
+  const now = load().filter((k) => covers(k.answer, at)).sort((a, b) => a.answer.date.localeCompare(b.answer.date));
+  return now.find((k) => k.scope === scope) ?? now.find((k) => boardOf(k.question) === board) ?? null;
 }
 
-/** The kept timetable of this board for the day after the one on show. */
-export function keptAfter(question: LiveQuestion, date: string): Kept | null {
+/** The kept timetable of this very board for the day after the one on show. */
+export function keptAfter(scope: string, question: LiveQuestion, date: string): Kept | null {
   const board = boardOf(question);
-  return load().find((k) => k.board === board && k.answer.date === nextDay(date)) ?? null;
+  return load().find((k) => k.scope === scope && boardOf(k.question) === board && k.answer.date === nextDay(date)) ?? null;
 }

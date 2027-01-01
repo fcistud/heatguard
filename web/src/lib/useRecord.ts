@@ -6,6 +6,7 @@ import { heatFrom } from "./heatSheet";
 import { laneKey, laneNames, REASON, SIGNAL_NAME } from "./lane";
 import { added, loadRecord, RECORD_KEY, saveRecord } from "./record";
 import type { Entry } from "./record";
+import { keepFor, loadFor } from "./scoped";
 import { hhmm } from "./time";
 import type { Call } from "./useCalls";
 
@@ -31,20 +32,8 @@ interface Seen {
 }
 
 function lastSeen(scope: string, date: string): Seen | null {
-  try {
-    const seen = JSON.parse(localStorage.getItem(KEY) ?? "null") as Seen | null;
-    return seen?.scope === scope && seen.date === date && seen.crews ? seen : null;
-  } catch {
-    return null;
-  }
-}
-
-function keepSeen(seen: Seen): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(seen));
-  } catch {
-    /* private browsing */
-  }
+  const seen = loadFor<Seen>(KEY, scope);
+  return seen?.date === date && seen.crews ? seen : null;
 }
 
 interface Watch {
@@ -122,7 +111,7 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls, unr
         if (clock - call.since < after * 60_000 || told.current.has(name)) continue;
         told.current.add(name);
         const lane = everyone.find((l) => laneKey(l) === call.crew);
-        lines.push({ what: `Stop not answered after ${after} minutes`, task: lane && laneNames([lane], everyone), from: call.at_min });
+        lines.push({ what: `Stop not confirmed after ${after} minutes`, task: lane && laneNames([lane], everyone), from: call.at_min });
       }
     }
     if (unread !== null && !told.current.has(`${board.date} meter ${unread}`)) {
@@ -130,10 +119,10 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls, unr
       lines.push({ what: `Meter reading due at ${hhmm(unread)}, not taken`, from: unread });
     }
     if (lines.length) put(lines);
-    const due = !old || clock - old.at >= BEAT_MS || changes.size > 0;
+    const due = !old || Math.abs(clock - old.at) >= BEAT_MS || changes.size > 0;
     if (due || seen.current !== old) {
       seen.current = { scope, date: board.date, minute, at: due ? clock : old.at, crews: now };
-      if (due) keepSeen(seen.current);
+      if (due) keepFor(KEY, seen.current);
     }
   }, [scope, board, crews, calls, unread, minute, clock, working, begun, put]);
 

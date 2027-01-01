@@ -19,6 +19,7 @@ export const arrivals = ({ new_arrival_day: day }: LiveLane) => {
 export const laneName = (lane: LiveLane) => (lane.new_arrivals ? `New arrivals: ${lane.task}` : lane.task);
 /** Two lanes can share a task: the crew's and the new arrivals'. */
 export const laneKey = (lane: LiveLane) => `${lane.task} ${lane.new_arrivals}`;
+export const isArrivals = (key: string) => key.endsWith(" true");
 /** "All tasks", or "Blockwork, Snagging" when others do something else. */
 export const laneNames = (lanes: LiveLane[], all: LiveLane[]) =>
   lanes.length > 1 && lanes.length === all.length ? "All tasks" : lanes.map(laneName).join(", ");

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { MeterReading, TodayHours } from "../types";
 import { DAY, localTime } from "./board";
 import type { SiteForm } from "./question";
+import { keepFor, loadFor } from "./scoped";
 
 export interface BoardMemory {
   /** The site and the place all this belongs to. Another place has other weather, and starts afresh. */
@@ -13,44 +14,29 @@ export interface BoardMemory {
   reading: MeterReading | null;
   /** When that was, by the clock at the site. */
   read_at: string | null;
+  /** It was taken without a connection, so the server has yet to work it in. */
+  waits: boolean;
   /** When new arrivals began work today: a new forecast must not hand them a second share. */
   arrivals: { date: string; from_min: number } | null;
-  /** The one task this screen shows, or null for all of them. */
-  task: string | null;
   /** Somebody is ill from the heat: when that began, by this device's clock. */
   ill: number | null;
 }
 
 const KEY = "heatguard-boards";
-const MOST = 8;
+const PICKED = "heatguard-task";
 
 export const placeOf = (form: SiteForm) => form.key || `${form.lat},${form.lon},${form.country}`;
 export const scopeOf = (form: SiteForm) => `${form.id} ${placeOf(form)}`.trim();
 
 const empty = (scope: string): BoardMemory => ({
-  scope, hours: null, ended: null, reading: null, read_at: null, arrivals: null, task: null, ill: null,
+  scope, hours: null, ended: null, reading: null, read_at: null, waits: false, arrivals: null, ill: null,
 });
 
-function all(): BoardMemory[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as BoardMemory[];
-    return Array.isArray(saved) ? saved.filter((m) => typeof m?.scope === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-export const recall = (scope: string): BoardMemory => ({ ...empty(scope), ...all().find((m) => m.scope === scope) });
+export const recall = (scope: string): BoardMemory => ({ ...empty(scope), ...loadFor<BoardMemory>(KEY, scope) });
 
 /** Changes only what is given: another window on the same site may have changed the rest. */
-export function remember(scope: string, change: Partial<BoardMemory>): void {
-  try {
-    const others = all().filter((m) => m.scope !== scope);
-    localStorage.setItem(KEY, JSON.stringify([...others, { ...recall(scope), ...change }].slice(-MOST)));
-  } catch {
-    /* private browsing: it lasts as long as the page is open */
-  }
-}
+export const remember = (scope: string, change: Partial<BoardMemory>): void =>
+  keepFor(KEY, { ...recall(scope), ...change });
 
 /** The memory of one site, shared by every window of this browser. */
 export function useMemory(scope: string): [BoardMemory, (change: Partial<BoardMemory>) => void] {
@@ -68,6 +54,18 @@ export function useMemory(scope: string): [BoardMemory, (change: Partial<BoardMe
     return () => window.removeEventListener("storage", changed);
   }, [scope]);
   return [memory, save];
+}
+
+/** The one task this window shows, or null for all of them. Another window on the same site may show another. */
+export function usePicked(scope: string): [string | null, (task: string | null) => void] {
+  const load = () => loadFor<{ scope: string; task: string | null }>(PICKED, scope, "sessionStorage") ?? { scope, task: null };
+  const [picked, setPicked] = useState(load);
+  if (picked.scope !== scope) setPicked(load);
+  const pick = useCallback((task: string | null) => {
+    keepFor(PICKED, { scope, task }, "sessionStorage");
+    setPicked({ scope, task });
+  }, [scope]);
+  return [picked.task, pick];
 }
 
 /** The hours to run by, if they were changed for today, or for last night's shift while it is still on. */

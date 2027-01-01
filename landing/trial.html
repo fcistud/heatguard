@@ -152,8 +152,8 @@
     <table>
       <tbody>
         <tr><th scope="row">Before the shift</th><td>The supervisor opens the board, checks the hours and the jobs, and turns on the alarm where the crew works, with the plant running.</td></tr>
-        <tr><th scope="row">Every hour</th><td>Someone reads the site’s heat meter next to the crew and types the reading in. The board changes at once.</td></tr>
-        <tr><th scope="row">At a stop</th><td>The board sounds and blinks until the supervisor confirms that everyone has stopped.</td></tr>
+        <tr><th scope="row">Every hour</th><td>Someone reads the site’s heat meter next to the crew and types the reading in. The board changes at once. Without a connection, a reading can make it stricter but not looser.</td></tr>
+        <tr><th scope="row">At a stop</th><td>The board sounds and blinks until the supervisor answers. If not everyone has stopped, it asks again after five minutes.</td></tr>
         <tr><th scope="row">After the shift</th><td>The supervisor downloads the day’s record and notes anything that the board got wrong, or that the crew did differently.</td></tr>
       </tbody>
     </table>
@@ -197,10 +197,10 @@
       <tbody>
         <tr><th scope="row">What it runs on</th><td>A current browser. There is no app to install and no account.</td></tr>
         <tr><th scope="row">About people</th><td>No names, no health records and no tracking. Nobody wears anything.</td></tr>
-        <tr><th scope="row">What stays on the device</th><td>The site’s settings, the meter readings and the day’s record, until someone clears the browser. The record downloads as a spreadsheet, and it is the site’s to keep.</td></tr>
-        <tr><th scope="row">What is sent</th><td>The site’s position, hours, jobs and readings go to the HeatGuard server over an encrypted connection, to work out the timetable. So does the emergency number for the crew notice. The server does not store them. The weather service gets the position to about a kilometre.</td></tr>
+        <tr><th scope="row">What stays on the device</th><td>The site’s settings, up to 30 days of meter readings, the daily sheets of the last 31 days and about two months of the full record. Print or download them in time. They are the site’s to keep, and clearing the browser deletes them.</td></tr>
+        <tr><th scope="row">What is sent</th><td>The site’s name and position, the hours, jobs and clothing, the size of the crew, how many people are new to the heat and since when, and the meter readings go to the HeatGuard server over an encrypted connection, to work out the timetable. So does the emergency number for the crew notice. The server does not store them. The weather service gets the position to about a kilometre.</td></tr>
         <tr><th scope="row">What the server logs</th><td>The time, the kind of request and how long it took. Like any website, its host also logs the network address that each request came from.</td></tr>
-        <tr><th scope="row">If the connection drops</th><td>The board goes on with its last timetable and says since when. The alarm needs the page open and the screen on.</td></tr>
+        <tr><th scope="row">If the connection drops</th><td>The board goes on with its last timetable and says since when. A high meter reading still makes it stricter at once. The alarm needs the page open and the screen on.</td></tr>
       </tbody>
     </table>
   </section>

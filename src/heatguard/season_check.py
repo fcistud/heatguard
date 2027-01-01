@@ -124,7 +124,8 @@ def _no_work(grid: HeatGrid, days: Sequence[date], task: Task) -> tuple[float, f
     slots = np.concatenate([np.arange(i := grid.day_start(d), i + DAY_SLOTS) for d in days])
     slots = slots[grid.slots.valid[slots]]
     per_day = SLOTS_PER_HOUR * len(days)
-    return float(stopped[slots].sum() / per_day), float((stopped & grid.banned)[slots].sum() / per_day)
+    by_law = stopped & grid.stopped(task.exposure)
+    return float(stopped[slots].sum() / per_day), float(by_law[slots].sum() / per_day)
 
 
 def check_season(grid: HeatGrid, request: PlanRequest, *, worst: int = 5) -> SeasonCheck:

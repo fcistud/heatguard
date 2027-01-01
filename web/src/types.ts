@@ -711,8 +711,11 @@ export interface LiveResponse {
   now: string | null;
   replay_days: { first: string; last: string } | null;
   nearby: Nearby | null;
-  /** `above_c`: how far it stood above our figure before anything was learned from the site. */
-  reading: (MeterReading & { ours_c: number; above_c: number }) | null;
+  /**
+   * `above_c`: how far it stood above our figure before anything was learned from the site. `offline`: this browser
+   * worked it in, without a connection.
+   */
+  reading: (MeterReading & { ours_c: number; above_c: number; offline?: boolean }) | null;
   /** What the site's own meter has shown on other days. */
   learned: { days: number; adds_c: number } | null;
   shift: TodayHours;

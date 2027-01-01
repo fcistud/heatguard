@@ -23,6 +23,8 @@ export interface SheetHour {
   meter: { at: string; wbgt_c: number } | null;
   /** Minutes of work the board gave each crew, or why there were none. */
   work: Record<string, number | string>;
+  /** Of these, what had been given by `to_min`, and whether the crew was at work then. */
+  given?: Record<string, { min: number; at_work: boolean }>;
 }
 
 export interface SheetStop {
@@ -118,16 +120,30 @@ export function sources(hours: SheetHour[]): string {
   return runs.length === 1 ? runs[0].what : runs.map((r) => `${span(r)} ${r.what}`).join("; ");
 }
 
-/** Minutes of work the board gives a crew between two times, or the reason it gives none. */
-export function workBetween(lane: LiveLane, from: number, to: number): number | string {
-  const parts = lane.stretches
-    .map((s) => ({ ...s, for_min: Math.min(s.end_min, to) - Math.max(s.start_min, from) }))
-    .filter((s) => s.for_min > 0);
-  const work = parts.filter((s) => s.signal === "work").reduce((sum, s) => sum + s.for_min, 0);
-  if (work > 0) return Math.round(work);
-  const [longest] = parts.sort((a, b) => b.for_min - a.for_min);
+const partsOf = (lane: LiveLane, from: number, to: number) => lane.stretches
+  .map((s) => ({ ...s, for_min: Math.min(s.end_min, to) - Math.max(s.start_min, from) }))
+  .filter((s) => s.for_min > 0);
+
+/** Minutes of work in a lane's timetable between two times. */
+export const workIn = (lane: LiveLane, from: number, to: number) =>
+  partsOf(lane, from, to).reduce((sum, s) => sum + (s.signal === "work" ? s.for_min : 0), 0);
+
+/** Why a crew has no work between two times: what most of the time is for. */
+export function noWork(lane: LiveLane, from: number, to: number): string {
+  const [longest] = partsOf(lane, from, to).filter((s) => s.signal !== "work").sort((a, b) => b.for_min - a.for_min);
   if (!longest || longest.signal === "off") return "";
   return REASON[longest.reason] || SIGNAL_NAME[longest.signal];
+}
+
+/** The board writes itself down every minute. After a longer gap it was closed, and only the timetable knows. */
+const GAP_MIN = 1.5;
+
+/** The work that a crew has been given in this hour. A new timetable says nothing about the minutes already gone. */
+function givenBy(before: SheetHour | undefined, lane: LiveLane, minute: number) {
+  const was = before?.given?.[laneKey(lane)];
+  const from = before && was ? before.to_min : Math.floor(minute / 60) * 60;
+  const since = was && minute - from <= GAP_MIN ? (was.at_work ? minute - from : 0) : workIn(lane, from, minute);
+  return { min: (was?.min ?? 0) + since, at_work: stretchAt(lane, minute).signal === "work" };
 }
 
 /** The hour as the board shows it at `minute`, on top of what it showed earlier in the same hour. */
@@ -141,6 +157,9 @@ export function hourAt(before: SheetHour | undefined, board: LiveResponse, lanes
   const old = before?.heat ?? [];
   const hotter = now.some((n) => n.wbgt_c > (old.find((o) => o.place === n.place)?.wbgt_c ?? -Infinity));
   const slot = board.slots.find((s) => s.min === Math.floor(minute / 30) * 30);
+  const end_min = start_min + 60;
+  const given = Object.fromEntries(lanes.map((l) => [laneKey(l), givenBy(before, l, minute)]));
+  const workOf = (l: LiveLane) => Math.round(given[laneKey(l)].min + workIn(l, minute, end_min)) || noWork(l, start_min, end_min);
   return {
     start_min,
     to_min: minute,
@@ -150,7 +169,8 @@ export function hourAt(before: SheetHour | undefined, board: LiveResponse, lanes
     wind_ms: hotter || !before ? slot?.wind_ms ?? null : before.wind_ms,
     from: hotter || !before ? heatFrom(board) : before.from,
     meter: before?.meter ?? null,
-    work: Object.fromEntries(lanes.map((l) => [laneKey(l), workBetween(l, start_min, start_min + 60)])),
+    work: Object.fromEntries(lanes.map((l) => [laneKey(l), workOf(l)])),
+    given,
   };
 }
 

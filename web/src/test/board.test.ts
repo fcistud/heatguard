@@ -174,6 +174,10 @@ describe("hours for today", () => {
   it("gives a crew that starts late its usual length of work, with a break, inside the timetable", () => {
     expect(startNow(DEFAULT_FORM, 1213)).toEqual({ start_min: 1213, end_min: 1770, break_start_min: 1530, break_min: 60 });
     expect(startNow(DEFAULT_FORM, 1430)).toEqual({ start_min: 1430, end_min: 1740, break_start_min: null, break_min: 0 });
+    // Five minutes after a night shift from 20:00 to 05:00: not a shift of almost 24 hours.
+    const night = { ...DEFAULT_FORM, start: 1200, end: 1740, hasBreak: false };
+    expect(startNow(night, 305)).toMatchObject({ start_min: 305, end_min: 930 }); // nine hours of work and a break
+    expect(startNow(night, 1100)).toMatchObject({ start_min: 1100, end_min: 1740 });
   });
 
   it("takes a plan's hours, split or not", () => {
@@ -255,10 +259,10 @@ describe("what the board remembers", () => {
   it("keeps every site apart, also two in the same city", () => {
     const [tower, yard] = ["a1", "b2"].map((id) => scopeOf({ ...DEFAULT_FORM, id }));
     remember(tower, { hours: memory.hours });
-    remember(yard, { task: "Snagging false" });
+    remember(yard, { ill: 5 });
     remember(tower, { ended: { date: "2026-05-20", at_min: 900 } });
-    expect(recall(tower)).toMatchObject({ hours: memory.hours, ended: { at_min: 900 }, task: null });
-    expect(recall(yard)).toMatchObject({ hours: null, ended: null, task: "Snagging false" });
+    expect(recall(tower)).toMatchObject({ hours: memory.hours, ended: { at_min: 900 }, ill: null });
+    expect(recall(yard)).toMatchObject({ hours: null, ended: null, ill: 5 });
     expect(recall(scopeOf({ ...DEFAULT_FORM, id: "a1", key: "doha" })).hours).toBeNull();
     localStorage.setItem("heatguard-boards", "not json");
     expect(recall(tower).hours).toBeNull();

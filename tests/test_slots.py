@@ -181,7 +181,7 @@ def test_ban_mask_follows_the_law_to_the_half_hour(key, first, last):
     site = get_site(key)
     samples = [replace(w, tdb_c=25.0) for w in _samples()]
     series = S.build_slots(samples, site)
-    mask = S.banned_mask(series, S.heat_load(series, Exposure.SUN))
+    mask = S.banned_mask(series, S.heat_load(series, Exposure.SUN).wbgt_c)
     banned = [t.strftime("%H:%M") for t, b in zip(series.starts, mask) if b]
     assert (banned[0], banned[-1]) == (first, last)
     assert len(banned) == int(mask.sum()) and mask.any()
@@ -190,9 +190,9 @@ def test_ban_mask_follows_the_law_to_the_half_hour(key, first, last):
 def test_qatar_cutoff_bans_hot_slots_outside_the_window():
     site = get_site("doha")
     series = S.build_slots(_samples(tdb=43.0, rh=45.0), site)
-    sun = S.heat_load(series, Exposure.SUN)
+    sun = S.heat_load(series, Exposure.SUN).wbgt_c
     mask = S.banned_mask(series, sun)
-    hot = sun.wbgt_c > calendar_ban.GCC_BANS["QA"].wbgt_cutoff_c
+    hot = sun > calendar_ban.GCC_BANS["QA"].wbgt_cutoff_c
     early = np.array([t.hour < 10 for t in series.starts])
     assert (hot & early).any()
     assert mask[hot].all()

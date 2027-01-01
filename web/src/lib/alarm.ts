@@ -43,7 +43,9 @@ export class Alarm {
   private context: AudioContext | null = null;
   private out: AudioNode | null = null;
   private playing: OscillatorNode[] = [];
+  /** When it will be over, by the page's own clock: a sound card's can stand still. */
   private until = 0;
+  private insisting = false;
 
   /** Must be called from a tap: browsers keep a page silent until someone touches it. */
   async wake(): Promise<boolean> {
@@ -78,7 +80,20 @@ export class Alarm {
       this.playing.push(...this.sound(cue, begin));
       begin += Math.max(...TUNES[cue].notes.map(([, at, length]) => at + length)) + 0.6;
     }
-    this.until = begin;
+    this.until = performance.now() + (begin - this.context.currentTime) * 1000;
+  }
+
+  /** A stop that nobody has answered, once more. It lets any other signal finish first. False while one sounds. */
+  insist(cue: Cue): boolean {
+    if (this.busy && !this.insisting) return false;
+    this.play(cue);
+    this.insisting = true;
+    return true;
+  }
+
+  /** Every stop is answered or over. A new signal goes on sounding. */
+  relent(): void {
+    if (this.insisting) this.hush();
   }
 
   private sound(cue: Cue, begin: number): OscillatorNode[] {
@@ -112,11 +127,12 @@ export class Alarm {
     }
     this.playing = [];
     this.until = 0;
+    this.insisting = false;
     navigator.vibrate?.(0);
   }
 
   get busy(): boolean {
-    return this.context !== null && this.context.currentTime < this.until;
+    return this.awake && performance.now() < this.until;
   }
 
   /** A phone call or a locked screen can put the sound to sleep. */

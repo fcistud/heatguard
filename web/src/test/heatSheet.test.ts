@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { boardMinute, readingDue } from "../lib/board";
 import {
-  answered, changesOn, changeSheets, exampleDay, loadSheets, noted, sources, stopLines, workBetween,
+  answered, changesOn, changeSheets, exampleDay, loadSheets, noted, sources, stopLines,
 } from "../lib/heatSheet";
 import type { SheetDay, SheetHour } from "../lib/heatSheet";
 import type { Entry } from "../lib/record";
@@ -40,8 +40,22 @@ describe("the daily heat sheet", () => {
   });
 
   it("gives the minutes of work in an hour, or why there are none", () => {
-    const it_ = lane("off:0:360 work:360:390 rest:390:420:cycle stop:420:480:heat rest:480:540:break off:540:1800");
-    expect([360, 420, 480, 540].map((m) => workBetween(it_, m, m + 60))).toEqual([30, "Too hot", "Break", ""]);
+    const day = through([361, 421, 481], [lane("work:360:390 rest:390:420:cycle stop:420:480:heat rest:480:540:break work:540:600")]);
+    expect(day.hours.map((h) => h.work[KEY])).toEqual([30, "Too hot", "Break"]);
+  });
+
+  it("leaves the work that was given in the running hour as the board gave it", () => {
+    const at = (minute: number, spec: string) => ({ minute, lanes: [lane(spec)] });
+    const work = (...notes: { minute: number; lanes: LiveLane[] }[]) =>
+      notes.reduce<SheetDay | undefined>((day, n) => noted(day, board, n.lanes, n.minute, "Tower 4"), undefined)!.hours.map((h) => h.work[KEY]);
+    const minutes = Array.from({ length: 21 }, (_, i) => at(600 + i, "work:360:1080"));
+    // A reading at 10:20 stops the crew until 11:00. The server then draws the whole hour as a stop.
+    expect(work(...minutes, at(621, "work:360:600 stop:600:660:heat work:660:1080"), at(659, "work:360:600 stop:600:660:heat work:660:1080"))).toEqual([21]);
+    // A cooler one lets a resting crew start again: the rest they had stays a rest.
+    const resting = Array.from({ length: 21 }, (_, i) => at(600 + i, "work:360:600 rest:600:645:cycle work:645:1080"));
+    expect(work(...resting, at(621, "work:360:1080"))).toEqual([39]);
+    // Opened at half past, only the timetable knows what was given before.
+    expect(work(at(630, "work:360:1080"))).toEqual([60]);
   });
 
   it("keeps every stop, when everyone had stopped, and when it was over", () => {

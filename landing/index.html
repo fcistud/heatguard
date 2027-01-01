@@ -337,11 +337,11 @@
     </div>
     <dl class="points">
       <div><dt>The signal</dt><dd>A colour, a shape and a word, large enough to read from across the site, with the time left. Each task has its own, and the strictest is on top. The words come in eight languages. The translations are drafts until a fluent speaker has checked them.</dd></div>
-      <div><dt>The alarm</dt><dd>Each change has its own sound, and the board blinks. A warning comes five minutes before a stop, and the stop goes on until someone confirms that everyone has stopped. The page has to stay open, with the screen on.</dd></div>
-      <div><dt>The heat now</dt><dd>The newest forecast for the site, corrected with the nearest airport’s last report or, in Singapore, with government heat meters. A reading from your own meter overrides them all. Without one, the board acts half a degree early.</dd></div>
+      <div><dt>The alarm</dt><dd>Each change has its own sound, and the board blinks. A warning comes five minutes before a stop. The stop sounds until someone answers it or it is over. If not everyone has stopped, it asks again after five minutes. The page has to stay open, with the screen on.</dd></div>
+      <div><dt>The heat now</dt><dd>The newest forecast for the site, corrected with the nearest airport’s last report or, in Singapore, with government heat meters. A reading from your own meter overrides them all. Without a connection, a reading can still make the board stricter. Without any reading, it acts half a degree early.</dd></div>
       <div><dt>The law</dt><dd>Work outdoors stops for the midday ban, and in Qatar above the legal heat limit, whatever the shift plan says.</dd></div>
       <div><dt>New arrivals</dt><dd>People new to the heat get a timetable of their own: 20% of the usual time in the heat on the first day, and 20% more each day.</dd></div>
-      <div><dt>The record</dt><dd>Every signal, the heat behind it and the time when everyone had stopped. It prints as one page a day for the safety file and downloads as a spreadsheet. It stays on the device.</dd></div>
+      <div><dt>The record</dt><dd>Every signal, the heat behind it and the time when everyone had stopped. It prints as one page a day for the safety file and downloads as a spreadsheet. The pages stay on the device for 31 days, so print them.</dd></div>
     </dl>
   </div>
 </section>
@@ -407,7 +407,7 @@
   <div class="wrap split">
     <div>
       <h2>Midday work bans</h2>
-      <p class="soft">As they stood for summer 2026. No plan uses a banned hour, whatever the forecast. In other countries, plans keep to the heat limits alone.</p>
+      <p class="soft">As they stood for summer 2026. The dates can change from year to year, so check them before the season. No plan uses an hour that these rules ban, whatever the forecast. Singapore bans no hours, and plans there keep to its rules on rest and new workers. We have no rules on file for other countries.</p>
     </div>
     <table class="rules">
       <thead><tr><th scope="col">Country</th><th scope="col">No outdoor work</th><th scope="col">Season</th><th scope="col">Also</th></tr></thead>
@@ -441,19 +441,20 @@
       <table class="method" style="margin-top:44px">
         <thead><tr><th scope="col" colspan="2">How the forecast compares with measurements</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><span data-figure="stations.count">14</span> weather stations in the seven cities</th><td>Our heat estimate was within 2&nbsp;°C for <span data-figure="stations.within_2c_pct">88</span>% of working hours</td></tr>
+          <tr><th scope="row"><span data-figure="stations.count">14</span> weather stations in and around the seven cities</th><td>Our heat estimate was within 2&nbsp;°C for <span data-figure="stations.within_2c_pct">88</span>% of working hours</td></tr>
           <tr><th scope="row"><span data-figure="meters.meters">31</span> government heat meters in Singapore</th><td>Within 2&nbsp;°C for <span data-figure="meters.within_2c_pct">79</span>% of hours, and <span data-figure="hottest.too_cool_c">1.1</span>&nbsp;°C too low when a meter read 32&nbsp;°C or more</td></tr>
-          <tr><th scope="row"><span data-figure="forecasts.count">30</span> past forecasts for <span data-figure="forecasts.instruments">13</span> Gulf stations</th><td>A site with a heat meter fitted <span data-figure="forecasts.inside_h">4.8</span> hours a day inside limits with the plan, and <span data-figure="forecasts.usual_h">3.7</span> at its usual times</td></tr>
+          <tr><th scope="row"><span data-figure="forecasts.count">30</span> past forecasts for <span data-figure="forecasts.instruments">13</span> Gulf stations</th><td>Calculated for a crew that rests by the heat at the station: <span data-figure="forecasts.inside_h">4.8</span> hours a day inside limits with the plan, and <span data-figure="forecasts.usual_h">3.7</span> at the usual times</td></tr>
         </tbody>
       </table>
       <table class="method" style="margin-top:44px">
         <thead><tr><th scope="col" colspan="2">How close the board’s figure for right now is</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><span data-figure="gulf_now.places">21</span> Gulf weather stations with an airport nearby</th><td>Within 1&nbsp;°C for <span data-figure="gulf_now.within_1c_pct">64</span>% of working hours from the forecast alone, and <span data-figure="airport_now.within_1c_pct">69</span>% with the airport’s last report, and <span data-figure="gulf_meter_now.within_1c_pct">84</span>% with a meter on the spot, read every hour</td></tr>
+          <tr><th scope="row"><span data-figure="gulf_now.places">21</span> Gulf weather stations with an airport nearby</th><td>Within 1&nbsp;°C for <span data-figure="gulf_now.within_1c_pct">64</span>% of working hours from the forecast alone, and <span data-figure="airport_now.within_1c_pct">69</span>% with the airport’s last report, and <span data-figure="gulf_meter_now.within_1c_pct">84</span>% with the station’s own reading typed in every hour</td></tr>
           <tr><th scope="row"><span data-figure="singapore_now.sensors">31</span> government heat meters in Singapore</th><td>Within 1&nbsp;°C for <span data-figure="singapore_now.within_1c_pct">51</span>% from the forecast alone, <span data-figure="sensors_now.within_1c_pct">64</span>% from the three meters nearest to each, and <span data-figure="meter_now.within_1c_pct">74</span>% with a meter on the spot</td></tr>
         </tbody>
       </table>
-      <p class="soft" style="margin-top:28px;max-width:44em">Because the estimate runs low in the hottest hours, the board and the plan need a WBGT meter on site, read at the start of each stretch and every hour after. A basic one costs under £200. If your site already keeps a log of one, <a href="/dashboard/#meter">check the board against it</a>.</p>
+      <p class="soft" style="margin-top:28px;max-width:44em">These weather stations report neither WBGT nor sunlight. We worked it out from their temperature, humidity and wind, with the sunlight from our own weather data. No heat meter in the Gulf has been compared with the board yet.</p>
+      <p class="soft" style="max-width:44em">Because the estimate runs low in the hottest hours, the board and the plan need a WBGT meter on site, read at the start of each stretch and every hour after. A basic one costs under £200. If your site already keeps a log of one, <a href="/dashboard/#meter">check the board against it</a>.</p>
       <p class="soft" style="max-width:44em">HeatGuard gives advice. It is not certified safety equipment or legal advice, and it has not yet been used on a working site.</p>
     </div>
   </div>

@@ -20,8 +20,8 @@ or late there, choose **Replay a hot day**, which plays one from last summer.
   light work does.
 - **The four signs below** give the time of the next work, drink, rest and stop. In a replay, press one or
   drag along the day to go there.
-- **A stop** keeps sounding and blinking until somebody presses **Everyone has stopped**. Ask who that would
-  be.
+- **A stop** sounds and blinks until somebody answers it. After **Not yet**, it asks again in five minutes. Ask
+  who would answer on their site.
 - **The heat line** says where the figure comes from and how far off it can be. Type a reading into **Enter
   a meter reading** to show the board change at once. It asks for one every hour, and learns from them how the
   site differs from our weather. Without any, it acts half a degree early.

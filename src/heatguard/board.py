@@ -78,18 +78,24 @@ def lanes(
         raise ValueError(f"no weather for {day}")
     on = [s for s in shift.slot_offsets() if s < HORIZON_SLOTS]
     known = [s for s in on if base + s < len(grid.slots) and grid.slots.valid[base + s]]
-    out = [_crew(grid, base, shift, known, task) for task in tasks]
+    crews = [_crew(grid, base, known, task) for task in tasks]
+    out = [_lane(grid, base, shift, task, *crew, new_arrivals=False) for task, crew in zip(tasks, crews)]
     index = [base + s for s in known]
     if new_arrival_day is not None and not all(
         planner.cool_enough_for_anyone(grid, index, [task] * len(index)) for task in tasks
     ):
-        out.append(_new_arrivals(
-            grid, base, shift, known, planner.lightest(tasks), new_arrival_day, new_arrivals_from
-        ))
+        task = planner.lightest(tasks)
+        pace, why, _ = crews[list(tasks).index(task)]
+        theirs = _new_arrivals(grid, base, known, task, new_arrival_day, new_arrivals_from, pace, why)
+        out.append(_lane(grid, base, shift, task, *theirs, new_arrivals=True))
     return tuple(out)
 
 
-def _crew(grid: HeatGrid, base: int, shift: ShiftPattern, known: list[int], task: Task) -> Lane:
+# For each half hour of the shift: minutes of work an hour, why there are none, and litres to drink an hour.
+Hours = tuple[dict[int, int], dict[int, str], dict[int, float]]
+
+
+def _crew(grid: HeatGrid, base: int, known: list[int], task: Task) -> Hours:
     allowed = {s: int(grid.lawful(task)[base + s]) for s in known}
     # Where no work is allowed the crew rests in the shade. An equal task that is not the same one makes
     # the walk count its hours afresh from there.
@@ -97,7 +103,9 @@ def _crew(grid: HeatGrid, base: int, shift: ShiftPattern, known: list[int], task
     walk = planner.fit_to_strain(
         grid, [base + s for s in known], [task if allowed[s] else pause for s in known]
     )
-    pace, why, need = {}, {}, {}
+    pace: dict[int, int] = {}
+    why: dict[int, str] = {}
+    need: dict[int, float] = {}
     for s, minutes, sweat in zip(known, walk.minutes, walk.sweat_l):
         pace[s] = minutes
         need[s] = planner.drink_l_per_h(min(allowed[s], minutes), sweat)
@@ -106,27 +114,33 @@ def _crew(grid: HeatGrid, base: int, shift: ShiftPattern, known: list[int], task
     for run in _runs([s for s in known if pace[s]]):
         if len(run) == 1 and {why.get(run[0] - 1), why.get(run[0] + 1)} & _WEATHER_STOPS:
             pace[run[0]], why[run[0]] = 0, "heat"
-    return _lane(grid, base, shift, task, pace, why, need, new_arrivals=False)
+    return pace, why, need
 
 
 def _new_arrivals(
-    grid: HeatGrid, base: int, shift: ShiftPattern, known: list[int], task: Task, days_in: int,
-    from_min: int | None,
-) -> Lane:
+    grid: HeatGrid, base: int, known: list[int], task: Task, days_in: int, from_min: int | None,
+    crew: dict[int, int], crew_why: dict[int, str],
+) -> Hours:
+    """``crew`` is the pace of people used to the heat on the same task. Nobody new to it works faster."""
     begun = None if from_min is None else base + from_min // SLOT_MINUTES
-    minutes = planner.new_arrival_minutes(grid, [base + s for s in known], task, days_in, begun)
+    minutes = planner.new_arrival_minutes(
+        grid, [base + s for s in known], task, days_in, begun, [crew[s] for s in known]
+    )
     pace = dict(zip(known, minutes))
-    why = {
-        s: _why_not(grid, base + s, task) if grid.lawful(task, new_arrival=True)[base + s] == 0 else "new"
-        for s in known if not pace[s]
-    }
-    need = {s: planner.drink_l_per_h(min(m, 59), 0.0) for s, m in pace.items()}
-    return _lane(grid, base, shift, task, pace, why, need, new_arrivals=True)
+    worked = [s for s in known if pace[s]]
+
+    def reason(s: int) -> str:
+        if not grid.lawful(task, new_arrival=True)[base + s]:
+            return _why_not(grid, base + s, task)
+        return crew_why.get(s, "new") if worked and worked[0] < s < worked[-1] else "new"
+
+    why = {s: reason(s) for s in known if not pace[s]}
+    return pace, why, {s: planner.drink_l_per_h(min(m, 59), 0.0) for s, m in pace.items()}
 
 
 def _why_not(grid: HeatGrid, i: int, task: Task) -> str:
     """Why no work is allowed in a half hour."""
-    if not (task.exposure.outdoor and grid.banned[i]):
+    if not grid.stopped(task.exposure)[i]:
         return "heat"
     slots = grid.slots
     by_calendar = calendar_ban.is_block_banned(slots.site.country, slots.starts[i], slots.minutes)
@@ -152,7 +166,7 @@ def _lane(
             minute[m] = STOP, why[s]
         elif s in on:
             minute[m] = STOP, "no_weather"  # replaced below wherever work is allowed
-        elif base + s < len(grid.slots) and task.exposure.outdoor and grid.banned[base + s]:
+        elif base + s < len(grid.slots) and grid.stopped(task.exposure)[base + s]:
             minute[m] = STOP, _why_not(grid, base + s, task)
         else:
             minute[m] = REST, "break"

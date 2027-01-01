@@ -70,6 +70,10 @@ describe("a form that cannot be sent", () => {
 
   it("is not reported when there is nothing to fix", () => {
     expect(formProblem(DEFAULT_FORM)).toBeNull();
+    const [one, two] = DEFAULT_FORM.tasks;
+    const same = (name: string) => formProblem({ ...DEFAULT_FORM, tasks: [{ ...one, name: "Blockwork" }, { ...two, name }] });
+    expect(same(" blockwork ")).toBe("Two tasks are called “blockwork”. Give each one a name of its own.");
+    expect(same("Blockwork, level 2")).toBeNull();
   });
 });
 

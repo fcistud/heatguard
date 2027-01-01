@@ -178,6 +178,20 @@ def test_a_high_reading_stops_the_work_at_once(world):
     assert signal_at(ask(reading=reading(33))["lanes"][0], 610) == ("stop", "heat")
 
 
+@pytest.mark.parametrize("place", ["sun", "sun_calm", "shade", "indoor"])
+def test_a_reading_above_qatars_limit_stops_every_outdoor_task(world, place):
+    tasks = [
+        {"name": where, "intensity": "light", "place": where, "hours": 2}
+        for where in ("sun", "sun_calm", "shade", "indoor")
+    ]
+    world.air_c = 39.0  # so that our own figure for the walled yard is above the reading
+    answer = ask(site={"key": "doha"}, tasks=tasks, crew={"size": 40}, reading=reading(32.2, place=place))
+    now = {lane["task"]: signal_at(lane, 550) for lane in answer["lanes"]}
+    assert now["indoor"][1] != "ban_heat"
+    if place != "indoor":
+        assert {now[where] for where in ("sun", "sun_calm", "shade")} == {("stop", "ban_heat")}
+
+
 def test_a_reading_counts_for_more_than_the_sensors(world):
     world.sensors = (Sensor("A", 1.34, 103.72, world.now, 30.0),)
     answer = ask(site=SINGAPORE, reading=reading(27.5))
@@ -389,8 +403,10 @@ def test_a_sealed_suit_is_not_covered(world):
 
 
 def test_where_little_wind_gets_in_it_is_hotter(world):
-    task = {"name": "Trench", "intensity": "moderate", "hours": 3}
-    calm, open_air = ask(tasks=[task | {"place": "sun_calm"}, task | {"place": "sun"}])["lanes"][:2]
+    task = {"intensity": "moderate", "hours": 3}
+    calm, open_air = ask(tasks=[
+        task | {"name": "Trench", "place": "sun_calm"}, task | {"name": "Kerbs", "place": "sun"},
+    ])["lanes"][:2]
     assert 0.3 < calm["wbgt_c"][20] - open_air["wbgt_c"][20] < 2
     assert calm["work_min"][20] <= open_air["work_min"][20]
 

@@ -226,6 +226,8 @@ def test_elsewhere_is_told_that_no_law_is_built_in():
     ({"crew": {"size": 5, "new_arrivals": 6}}, "cannot outnumber"),
     ({"tasks": []}, "at least 1 item"),
     ({"tasks": QUESTION["tasks"] * 2}, "at most 4 items"),
+    ({"tasks": [QUESTION["tasks"][0], QUESTION["tasks"][0] | {"name": f" {QUESTION['tasks'][0]['name'].upper()} "}]},
+     "Give each one a name of its own"),
     ({"surprise": 1}, "Extra inputs are not permitted"),
 ])
 def test_bad_input_is_explained(changes, says):

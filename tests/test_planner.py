@@ -547,6 +547,14 @@ def test_new_arrivals_get_the_lightest_outdoor_task_and_no_hidden_extra(grids):
     assert not any(s.new_arrival_min_per_hour for s in nobody.slots)
 
 
+@pytest.mark.parametrize("key", ("riyadh", "dubai"))
+def test_nobody_new_to_the_heat_is_planned_more_work_than_the_crew_on_the_same_task(grids, key):
+    heavy = replace(REQUEST, tasks=TASKS[:1], crew=P.Crew(50, 10, 3))
+    for day in grids[key].days(30 * 60)[::12]:
+        slots = P.plan_day(grids[key], day, heavy).slots
+        assert all(s.new_arrival_min_per_hour <= s.work_min_per_hour for s in slots), day
+
+
 def test_first_day_share_never_rounds_up_on_a_short_shift():
     slots = list(range(8))  # a four-hour shift: 20% is 48 minutes, so one half hour
     grid = _grid(tdb=20.0, sun=0.0)

@@ -34,6 +34,7 @@ function Source({ answer }: { answer: LiveResponse }) {
         Your meter read {reading.wbgt_c.toFixed(1)}&nbsp;°C {WHERE[reading.place]} at {time(reading.at)}
         {Math.abs(gap) >= 0.1 && `, ${Math.abs(gap).toFixed(1)}\u00a0°C ${gap > 0 ? "above" : "below"} our figure`}. It
         counts for less as time passes, so take the next one by {hhmm(h * 60 + m + 60)}.
+        {reading.offline && gap < 0 && " Without a connection a reading can make the board stricter, not looser."}
         {gap > FAR_ABOVE_C && " That is a long way above our figure: check that the meter shows WBGT, not air temperature."}
       </>
     );
@@ -150,8 +151,9 @@ export function Meter({
       <h2 className="text-2xl">Reading from a heat meter</h2>
       <p className="mt-2 max-w-[56ch]">
         A meter on site beats any forecast. Let it settle for 15 minutes where the crew works, then type in the WBGT. The
-        board changes at once, and the reading counts for less and less over six hours. Readings on three or more days also
-        teach the board how much hotter than the forecast your site is.
+        board changes at once, and the reading counts for less and less over six hours. Without a connection it can make the
+        board stricter, not looser. Readings on three or more days also teach the board how much hotter than the forecast
+        your site is.
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="w-28">

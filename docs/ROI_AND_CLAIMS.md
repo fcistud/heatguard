@@ -10,16 +10,17 @@ Neither holds up. Both are withdrawn, and the reasons are below.
 
 | Claim | What it rests on | Always add |
 |---|---|---|
-| In Dubai in summer 2025, an ordinary shift put each person past published heat limits for **720 of 1,096 scheduled hours**. None of them were banned hours. | Our engine on recorded weather | The city, the summer, the shift and the kind of work |
+| In Dubai in summer 2025, an ordinary shift put each person past published heat limits for **720 of 1,096 scheduled hours**. None of them were banned hours, and **173** came before 15 June, when the ban starts. | Our engine on recorded weather | The city, the summer, the shift and the kind of work |
 | Moving that shift to cooler hours fits **4.6 hours a day inside the limits instead of 2.7**. | Our engine on recorded weather | "Of 8 scheduled", that it is a calculation, not a trial, and that a plan made from a forecast gains less |
+| In Dubai in summer 2025, published limits left no time for heavy work in the sun for **9.5 hours** of an average day. The midday ban covers 2.5. | Our engine on recorded weather | That it is a calculation, and that lighter work has more time |
 | With readings from **14 weather stations** instead of our own weather, moving the shift added **0.6 to 1.8 hours** a day inside the limits. | [The station check](#checked-against-weather-stations) | "In seven Gulf cities", and that sunlight still came from our weather |
 | Our heat estimate was **within 2 °C 88% of the time** against those stations. | The same check | That a building site can differ from an airport |
 | On **30 real forecasts** in autumn 2026, our shift times and a heat meter fitted **4.8 hours a day inside the limits**. A meter at today's times fitted **3.7**. | [The forecast test](#checked-against-heat-meters-and-past-forecasts) | "At 13 Gulf weather stations", and that it is a calculation |
 | Against **31 government heat meters** in Singapore, our heat estimate was **within 2 °C 79% of the time**. | The same test | That it read 1.1 °C too cool when it was hottest |
-| For right now, the live board's heat figure was **within 1 °C 69% of the time** at 21 Gulf weather stations, and 64% of the time at 31 government heat meters in Singapore. From the forecast alone it was 64% and 51%. With a meter on the spot, read every hour, it was 84% and 74%. | [The board's test](#how-close-the-boards-figure-for-right-now-is) | That it was still too cool when it was hottest, so a site needs its own meter |
+| For right now, the live board's heat figure was **within 1 °C 69% of the time** at 21 Gulf weather stations, and 64% of the time at 31 government heat meters in Singapore. From the forecast alone it was 64% and 51%. With a meter on the spot, read every hour, it was 84% and 74%. | [The board's test](#how-close-the-boards-figure-for-right-now-is) | That it was still too cool when it was hottest, so a site needs its own meter, and that the stations report neither WBGT nor sunlight |
 | Held against a log of readings at the same spot, the board passes our three marks in **49 of 58 summers** at Gulf weather stations when each hour's reading is typed in, and in **8** from the weather alone. At **17 heat meters in Singapore** it passes in none. | [The meter check](#against-a-sites-own-meter-log) | That a weather station is the easier test, and that the site's meter decides |
 | In summer 2024, Qatar's own law would have stopped **214 of the 848 hours** of an ordinary Doha shift. | [Our engine and Qatar's rule](#what-qatars-own-rule-stops) | That it is a calculation, and that the rule has to be read off a meter on site |
-| HeatGuard never plans outdoor work in banned hours. The live board shows stop for as long as a ban is on. | The code, and tests that fail if it does not | Nothing |
+| HeatGuard never plans outdoor work in banned hours. The live board shows stop for as long as a ban is on. | The code, and tests that fail if it does not | That it goes by the dates we last checked, those of summer 2026. A site has to check each year's decree |
 | New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
 | Rest, shade and water can protect kidneys. At one Nicaraguan sugar mill, new kidney injury among burned-cane cutters fell from 21% to 1% over three harvests. | [Hansson et al. 2025](https://laislanetwork.org/landmark-study-confirms-rest-shade-hydration-and-hygiene-halts-kidney-injuries-among-sugarcane-workers/) | One mill, the group at highest risk, and a programme that supervisors ran on site |
 | Heat slows people down: seed-cane cutters at the same mill cut about 3% less for each extra degree of WBGT. | [Hansson et al. 2024](https://academic.oup.com/annweh/article/68/4/366/7609938) | That it is sugarcane, not construction |
@@ -72,7 +73,8 @@ Our heat figure is too cool at Doha's airports, so the real loss was probably la
 
 We swapped our temperature, humidity and wind for hourly readings from every weather station within
 45 km that reported all summer (NOAA's public archive), and worked out the same days again. The hours
-are at today's times → with the shift moved.
+are at today's times → with the shift moved. Hours that a station did not report are left out of both columns,
+so ours can differ by 0.1 h from the table above.
 
 <!-- stations:start -->
 | City | Station | Our weather | Station readings | Our heat minus theirs |

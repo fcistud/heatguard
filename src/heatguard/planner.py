@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
@@ -250,19 +251,21 @@ class HeatGrid:
         meter_offset_c: float | Mapping[Exposure, np.ndarray] = 0.0,
         early_c: float | np.ndarray = 0.0,
         clothing_c: float = 0.0,
+        read_c: float | np.ndarray = math.nan,
     ) -> None:
         """``meter_offset_c`` is what a meter reads above our WBGT: one figure, or one a slot for each place.
 
         Two more are added before the heat is held against a limit, and never shown as the heat itself.
         ``early_c`` is there because an estimate can be too low: one figure, or one a slot. ``clothing_c`` is
-        what the crew's clothes add, and the law takes no notice of it.
+        what the crew's clothes add, and the law takes no notice of it. ``read_c`` is what a meter outdoors has
+        read, one a slot, for a law that names a heat.
         """
         self.slots = slots
         self.meter_offset_c = meter_offset_c
-        self.early_c, self.clothing_c = early_c, clothing_c
+        self.early_c, self.clothing_c, self.read_c = early_c, clothing_c, read_c
         self._loads: dict[tuple[Exposure, str], HeatLoad] = {}
         self._minutes: dict[tuple[Exposure, MetabolicCategory, bool], np.ndarray] = {}
-        self._banned: np.ndarray | None = None
+        self._stopped: dict[Exposure, np.ndarray] = {}
         self._first: dict[date, int] = {}
         for i, start in enumerate(slots.starts):
             self._first.setdefault(start.date(), i)
@@ -284,11 +287,24 @@ class HeatGrid:
             self._loads[key] = heat_load(self.slots, exposure, meter_offset_c=offset + extra_c)
         return self._loads[key]
 
+    def stopped(self, place: Exposure) -> np.ndarray:
+        """Slots in which the law stops work in this place.
+
+        Qatar's law names a heat. It is held against open sun, the place itself and any reading taken outdoors,
+        whichever is highest: an inspector can stand at any of them.
+        """
+        if place not in self._stopped:
+            heat = [self._load(where, "legal", self.early_c).wbgt_c for where in (Exposure.SUN, place)]
+            self._stopped[place] = (
+                banned_mask(self.slots, np.fmax.reduce([*heat, np.broadcast_to(self.read_c, len(self.slots))]))
+                if place.outdoor else np.zeros(len(self.slots), dtype=bool)
+            )
+        return self._stopped[place]
+
     @property
     def banned(self) -> np.ndarray:
-        if self._banned is None:
-            self._banned = banned_mask(self.slots, self._load(Exposure.SUN, "legal", self.early_c))
-        return self._banned
+        """The same for the site as a whole, as a chart shows it: in open sun."""
+        return self.stopped(Exposure.SUN)
 
     def limit(self, task: Task, *, new_arrival: bool = False) -> np.ndarray:
         """Heat-limit minutes per hour for ``task``, ignoring the law."""
@@ -301,8 +317,7 @@ class HeatGrid:
 
     def lawful(self, task: Task, *, new_arrival: bool = False) -> np.ndarray:
         """Minutes per hour that satisfy both the law and the heat limits."""
-        limit = self.limit(task, new_arrival=new_arrival)
-        return np.where(self.banned, 0, limit) if task.exposure.outdoor else limit
+        return np.where(self.stopped(task.exposure), 0, self.limit(task, new_arrival=new_arrival))
 
     def day_start(self, day: date) -> int | None:
         """Index of 00:00 on ``day``, or None when the series does not cover it."""
@@ -578,7 +593,8 @@ def _steady_parts(allowed: Sequence[int], stretch: Sequence[int]) -> list[tuple[
     """Split a stretch into parts of at least an hour, each with one cycle throughout.
 
     "45 minutes on, 15 off" means nothing over half an hour, and a crew cannot follow a cycle
-    that keeps changing. Each part takes its lowest limit, so steadying never adds work.
+    that keeps changing. Each part takes its lowest limit, so steadying never adds work. It also
+    means that an hour can gain work when the half hour that held it back becomes too hot for any.
     """
     hours = [list(stretch[a:a + SLOTS_PER_HOUR]) for a in range(0, len(stretch), SLOTS_PER_HOUR)]
     if len(hours) > 1 and len(hours[-1]) < SLOTS_PER_HOUR:
@@ -736,14 +752,18 @@ def _usual_outcome(
     not off ``inside_h``, so the gain from a plan is understated rather than overstated.
     """
     idx = [base + s for s in request.usual.slot_offsets()]
-    total = sum(t.hours for t in request.tasks)
-    outdoor = sum(t.hours for t in request.tasks if t.exposure.outdoor) / total
     scheduled = len(idx) / SLOTS_PER_HOUR
-    banned = outdoor * float(grid.banned[idx].sum()) / SLOTS_PER_HOUR
+    banned = float(_stopped_share(grid, request)[idx].sum()) / SLOTS_PER_HOUR
     inside = sum(_usual_by_task(grid, base, request))
     return UsualOutcome(
         scheduled, banned, inside, max(0.0, scheduled - banned - inside), max(inside, reordered_h)
     )
+
+
+def _stopped_share(grid: HeatGrid, request: PlanRequest) -> np.ndarray:
+    """The part of the work that the law stops in every slot, with the tasks spread evenly."""
+    total = sum(t.hours for t in request.tasks)
+    return sum(t.hours / total * grid.stopped(t.exposure) for t in request.tasks)
 
 
 def least_stopped_hours(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> float:
@@ -753,10 +773,9 @@ def least_stopped_hours(grid: HeatGrid, days: Sequence[date], request: PlanReque
     site that stops only when the law says so: in Qatar, that can be at any hour.
     """
     usual, country = request.usual.slot_offsets(), grid.slots.site.country
-    outdoor = sum(t.hours for t in request.tasks if t.exposure.outdoor) / sum(t.hours for t in request.tasks)
-    stopped = np.zeros(HORIZON_SLOTS + 1)
+    share, stopped = _stopped_share(grid, request), np.zeros(HORIZON_SLOTS + 1)
     for day in days:
-        row = grid.banned[(base := grid.day_start(day)): base + HORIZON_SLOTS]
+        row = share[(base := grid.day_start(day)): base + HORIZON_SLOTS]
         stopped[1:len(row) + 1] += row
     upto = np.cumsum(stopped)
     a, b, c, d = _candidates(
@@ -764,7 +783,7 @@ def least_stopped_hours(grid: HeatGrid, days: Sequence[date], request: PlanReque
     )[0].T
     lost = (upto[b] - upto[a] + upto[d] - upto[c])[b - a + d - c == len(usual)]
     today = stopped[np.asarray(usual) + 1].sum()
-    return outdoor * float(min(today, lost.min(initial=np.inf))) / SLOTS_PER_HOUR
+    return float(min(today, lost.min(initial=np.inf))) / SLOTS_PER_HOUR
 
 
 def reclaimable_hours(grid: HeatGrid, base: int, request: PlanRequest) -> float:
@@ -774,10 +793,9 @@ def reclaimable_hours(grid: HeatGrid, base: int, request: PlanRequest) -> float:
     """
     idx = [base + s for s in request.usual.slot_offsets()]
     total = sum(t.hours for t in request.tasks)
-    stopped = grid.banned[idx]
     return sum(
-        t.hours / total * float(grid.limit(t)[idx][stopped].sum()) / 60 / SLOTS_PER_HOUR
-        for t in request.tasks if t.exposure.outdoor
+        t.hours / total * float(grid.limit(t)[idx][grid.stopped(t.exposure)[idx]].sum()) / 60 / SLOTS_PER_HOUR
+        for t in request.tasks
     )
 
 
@@ -787,11 +805,13 @@ def lightest(tasks: Sequence[Task]) -> Task:
 
 
 def new_arrival_minutes(
-    grid: HeatGrid, slots: Sequence[int], task: Task, days_in: int, begun: int | None = None
+    grid: HeatGrid, slots: Sequence[int], task: Task, days_in: int, begun: int | None = None,
+    crew: Sequence[int] = (),
 ) -> list[int]:
     """Which slots new arrivals work in the heat, and for how long. ``days_in`` is 0 on their first day.
 
-    ``begun`` is the slot they started in, if they have: their hours then stay where they are.
+    ``begun`` is the slot they started in, if they have: their hours then stay where they are. ``crew`` is how
+    long people used to the heat work on the same task, and nobody new to it works longer.
 
     NIOSH limits a new worker to 20% of the usual time in the heat on day one, rising by
     20% a day. We spend that allowance on the lightest task, in the coolest unbroken
@@ -800,6 +820,8 @@ def new_arrival_minutes(
     if not slots or days_in < 0:
         return [0] * len(slots)
     allowed = [int(grid.lawful(task, new_arrival=True)[i]) for i in slots]
+    if crew:
+        allowed = [min(m, most) for m, most in zip(allowed, crew)]
     ramp = acclimatization.allowed_fraction(Worker("new", days_on_job=days_in, acclimatized=False))
     take = min(len(slots), max(1, int(ramp * len(slots) + 1e-9)))  # round down: never over
     if grid.slots.site.country == "SG":
@@ -995,7 +1017,10 @@ def _fill_day(
     newcomer_task = lightest(tasks) if crew.new_arrivals > 0 else None
     as_crew = newcomer_task is not None and cool_enough_for_anyone(grid, index, assigned)
     newcomers = (
-        new_arrival_minutes(grid, index, newcomer_task, crew.new_arrival_day + days_ahead)
+        new_arrival_minutes(
+            grid, index, newcomer_task, crew.new_arrival_day + days_ahead,
+            crew=[m if t is newcomer_task else 60 for m, t in zip(worked, assigned)],
+        )
         if newcomer_task and not as_crew else [0] * len(index)
     )
 

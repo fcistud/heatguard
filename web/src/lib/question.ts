@@ -187,6 +187,9 @@ export function formProblem(form: SiteForm): string | null {
   }
   if (!form.tasks.length) return "Add at least one task.";
   if (form.tasks.some((t) => !t.name.trim())) return "Give every task a name.";
+  const names = form.tasks.map((t) => t.name.trim().toLowerCase());
+  const again = form.tasks.find((_, i) => names.indexOf(names[i]) < i);
+  if (again) return `Two tasks are called “${again.name.trim()}”. Give each one a name of its own.`;
   if (form.tasks.some((t) => !(t.hours > 0 && t.hours <= 12))) {
     return "Each task needs more than 0 and at most 12 hours.";
   }

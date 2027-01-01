@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { LiveLane, LiveResponse, MeterReading } from "../../types";
-import { api } from "../../api";
 import {
-  boardMinute, clock as clockText, DAY, endAt, grouped, heatAt, lasting, lastWork, localTime, lostToHeat, readingDue, signalAt,
-  SIGNALS, startNow, stretchAt,
+  boardMinute, clock as clockText, DAY, doing, endAt, grouped, heatAt, lasting, lastWork, localTime, lostToHeat, readingDue,
+  signalAt, SIGNALS, startNow, stretchAt,
 } from "../../lib/board";
 import type { Group } from "../../lib/board";
-import { hoursNow, placeOf, readingNow, scopeOf, useMemory } from "../../lib/boardMemory";
+import { hoursNow, placeOf, readingNow, scopeOf, useMemory, usePicked } from "../../lib/boardMemory";
 import { exampleDay } from "../../lib/heatSheet";
 import type { SiteForm } from "../../lib/question";
 import { formProblem, liveQuestion, siteName, usualBlocks } from "../../lib/question";
@@ -16,15 +15,16 @@ import { forgetReadings, learnFrom, pastReadings } from "../../lib/readings";
 import { download, toCsv } from "../../lib/record";
 import { signIcon } from "../../lib/sign";
 import { hhmm, longDay, spans } from "../../lib/time";
-import { NOT_YET_MS, useAlarm } from "../../lib/useAlarm";
+import { useAlarm } from "../../lib/useAlarm";
 import type { Watched } from "../../lib/useAlarm";
-import { useCalls } from "../../lib/useCalls";
+import { asksNow, NOT_YET_MS, useCalls } from "../../lib/useCalls";
 import { useFullScreen } from "../../lib/useFullScreen";
-import { useLive } from "../../lib/useLive";
+import { askFor, missedBy, SLOW_MS, useLive } from "../../lib/useLive";
 import { useRecord } from "../../lib/useRecord";
 import { useSheet } from "../../lib/useSheet";
 import { since, useTick } from "../../lib/useTick";
 import { shareLink } from "../../lib/view";
+import { readingProblem, refusedLater, takenOn } from "../../lib/withReading";
 import { SiteFormPanel } from "../plan/SiteFormPanel";
 import { Drawer } from "../ui/Drawer";
 import { Notice } from "../ui/Notice";
@@ -71,7 +71,7 @@ function useJustChanged(scope: string, signals: Record<string, string>, clock: n
       at: seen.scope === scope ? { ...seen.at, ...Object.fromEntries(changed.map((k) => [k, clock])) } : {},
     });
   }
-  return Object.keys(seen.at).filter((k) => clock - seen.at[k] < BLINK_MS);
+  return Object.keys(seen.at).filter((k) => Math.abs(clock - seen.at[k]) < BLINK_MS);
 }
 
 /** The signals on the browser's own tab, for a supervisor with other windows open. */
@@ -154,6 +154,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
 
   const scope = scopeOf(form);
   const [memory, save] = useMemory(scope);
+  const [only, setTask] = usePicked(scope);
   const [taught, setTaught] = useState(() => ({ scope, past: pastReadings(scope) }));
   if (taught.scope !== scope) setTaught({ scope, past: pastReadings(scope) });
   const [editing, setEditing] = useState<SiteForm | null>(null);
@@ -173,7 +174,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     newArrivalsFrom: memory.arrivals?.from_min ?? null,
     past: taught.past,
   };
-  const live = useLive(whole ? liveQuestion(form, extras, replay) : null, now);
+  const live = useLive(scope, whole ? liveQuestion(form, extras, replay) : null, now);
   const answer = whole && live.answer && (live.answer.now === null) === playing ? live.answer : null;
 
   // The clock: the server's time at the site, carried on by this device, or the tape of a replay.
@@ -196,15 +197,20 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   );
   const drinkMinutes = answer?.drink_minutes ?? 2;
   const started = answer !== null && (!playing || tape !== null); // a replay's clock starts one redraw later
-  const picked = all.find((l) => laneKey(l) === memory.task);
-  const task = picked ? memory.task : null;
+  const picked = all.find((l) => laneKey(l) === only);
+  const task = picked ? only : null;
   // New arrivals stop sooner than the crew, so a screen with one task shows them too.
   const shown = picked ? all.filter((l) => l === picked || (l.new_arrivals && l.task === picked.task)) : all;
   const groups = started ? grouped(shown, minute, drinkMinutes) : [];
   // A screen that shows one task still says so when another has to stop.
   const elsewhere = started && picked && groups.some((g) => g.now.signal !== "stop")
     ? all.filter((l) => !shown.includes(l) && signalAt(l, minute, drinkMinutes).signal === "stop") : [];
-  const crews = started ? shown.map((lane) => ({ lane, key: laneKey(lane), now: signalAt(lane, minute, drinkMinutes) })) : [];
+  const crewAt = (lane: LiveLane, shift: LiveResponse["shift"]) => {
+    const its = signalAt(lane, minute, drinkMinutes);
+    return { lane, key: laneKey(lane), now: its, doing: doing(its, minute, shift) };
+  };
+  const everyone = started && answer ? all.map((lane) => crewAt(lane, answer.shift)) : [];
+  const crews = everyone.filter((c) => shown.includes(c.lane));
   const board: LiveResponse | null = answer && { ...answer, lanes: all };
   const off = groups.length > 0 && groups.every((g) => g.now.signal === "off");
   const [lead] = groups;
@@ -236,15 +242,14 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
 
   const showing = `${scope} ${replay} ${date} ${task}`;
   // Every stop is kept, whatever this screen shows, and a screen asks for its own.
-  const everyone = started ? all.map((lane) => ({ key: laneKey(lane), now: signalAt(lane, minute, drinkMinutes) })) : [];
   const stops = useCalls(started ? `${scope} ${replay} ${date}` : null, everyone, !playing, clock);
   const calls = stops.calls.filter((c) => crews.some((x) => x.key === c.crew));
-  const alarm = useAlarm(showing, crews.map(({ lane, key, now: its }): Watched => {
-    const soon = last.find((l) => l.key === key && l.finish_min - minute <= SOON_MIN);
-    return { key, name: laneName(lane), now: its, soon: soon ? String(soon.stop_min) : null, newcomers: lane.new_arrivals };
+  const alarm = useAlarm(showing, crews.map(({ lane, ...crew }): Watched => {
+    const soon = last.find((l) => l.key === crew.key && l.finish_min - minute <= SOON_MIN);
+    return { ...crew, name: laneName(lane), soon: soon ? String(soon.stop_min) : null, newcomers: lane.new_arrivals };
   }), calls, clock, where);
   const changed = useJustChanged(showing, Object.fromEntries(crews.map((c) => [c.key, c.now.signal])), clock);
-  const calling = calls.filter((c) => c.later === null || clock - c.later >= NOT_YET_MS).map((c) => c.crew);
+  const calling = calls.filter((c) => asksNow(c, clock)).map((c) => c.crew);
   const blinks = (g: Group) => g.lanes.some((l) => changed.includes(laneKey(l)) || calling.includes(laneKey(l)));
   const due = board && !playing && form.hourlyMeter ? readingDue(board, memory.read_at, minute) : null;
   const unread = due === null || minute < due + LATE_MIN ? null : due + 60 * Math.floor((minute - due - LATE_MIN) / 60);
@@ -255,7 +260,6 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
 
   const words = (board?.words ?? []).filter((w) => form.languages.includes(w.code))
     .sort((a, b) => form.languages.indexOf(a.code) - form.languages.indexOf(b.code));
-  const setTask = (next: string | null) => save({ task: next });
 
   const sign = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLInputElement>(null);
@@ -268,27 +272,52 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     });
   };
   const measure = async (reading: MeterReading) => {
+    if (!answer) return;
+    const taken = takenOn(answer, live.at.date, reading);
+    const wrong = readingProblem(answer, reading, taken);
+    setMeterProblem(wrong);
+    if (wrong) return;
     setMeasuring(true);
-    setMeterProblem(null);
+    const asked = liveQuestion(form, { ...extras, reading });
+    const accept = (read_at: string | null, waits: boolean) => {
+      save({ reading, read_at, waits });
+      record.write(`Meter reading ${reading.wbgt_c.toFixed(1)} °C ${WHERE[reading.place]}`);
+      toSign();
+    };
     try {
-      // Asked for first, so that a slip of the finger never takes the board down.
-      const next = await api.live(liveQuestion(form, { ...extras, reading }));
+      // Asked for first, so that a slip of the finger never changes the board.
+      const heard = await askFor(asked, SLOW_MS);
+      const next = heard.answer;
       const stopped = all.filter((l) => stretchAt(l, minute).signal === "stop" && stretchAt(l, minute).reason !== "new");
       const freed = next.lanes.filter((l) => stretchAt(l, minute).signal === "work" &&
         stopped.some((s) => laneKey(s) === laneKey(l)));
       if (freed.length && !window.confirm(
         `At ${reading.wbgt_c.toFixed(1)} °C WBGT the board would end the stop for ${laneNames(freed, all)}. Is the reading right?`,
       )) return;
+      live.take(asked, heard);
       setTaught({ scope, past: learnFrom(scope, next) });
-      save({ reading, read_at: next.reading?.at ?? null });
-      record.write(`Meter reading ${reading.wbgt_c.toFixed(1)} °C ${WHERE[reading.place]}`);
-      toSign();
+      accept(next.reading?.at ?? null, false);
     } catch (e) {
-      setMeterProblem(e instanceof Error ? e.message : "That reading could not be used.");
+      const missed = missedBy(e);
+      // Without an answer this browser works the reading in by itself, as far as it makes the board stricter.
+      if (missed !== "question" && live.goOn(asked, missed)) accept(taken.at, true);
+      else setMeterProblem(e instanceof Error ? e.message : "That reading could not be used.");
     } finally {
       setMeasuring(false);
     }
   };
+  // A reading that waited for a connection is learned from as soon as the server has worked it in.
+  const arrived = memory.waits && !live.missed && live.question?.reading?.at === memory.reading?.at ? live.answer : null;
+  useEffect(() => {
+    if (!arrived?.reading) return;
+    setTaught({ scope, past: learnFrom(scope, arrived) });
+    save({ waits: false, read_at: arrived.reading.at });
+  }, [scope, arrived, save]);
+  const refused = memory.waits && memory.reading && refusedLater(memory.reading, live.error) ? live.error!.message : null;
+  if (refused && refused !== meterProblem) setMeterProblem(refused);
+  useEffect(() => {
+    if (refused) save({ reading: null, read_at: null, waits: false });
+  }, [refused, save]);
 
   const startToday = () => {
     if (!answer) return;
@@ -361,6 +390,16 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     </>
   );
 
+  /** What the board stands on while there is no fresh answer. */
+  const meanwhile = () => {
+    if (live.other === "tasks") return "The board still has the tasks and hours it had then. Any change has to wait.";
+    if (live.other === "hours") return `The board still has the hours it had then, ${hhmm(start)}–${hhmm(end)}. New hours have to wait.`;
+    const { reading } = answer!;
+    if (!reading?.offline) return "The board goes by the forecast it had then. Check the heat with a meter.";
+    return reading.above_c > 0
+      ? `The board goes by the forecast it had then, made stricter by your reading at ${reading.at.slice(11, 16)}.`
+      : `The board goes by the forecast it had then. Your reading at ${reading.at.slice(11, 16)} is lower and has to wait.`;
+  };
   const had = localTime(answer?.tz ?? "UTC", live.at.date);
   const old = !playing && answer !== null && age > OLD_MS;
   const answers = groups.filter((g) => g.lanes.some((l) => calls.some((c) => c.crew === laneKey(l))));
@@ -390,7 +429,8 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
       {problem && <Notice tone="warn" action={{ label: "Change", onClick: () => setEditing(typed) }}>{problem}</Notice>}
       {live.error && !problem && (
         <Notice tone="warn" action={{ label: "Try again", onClick: live.retry }}>
-          {live.error.message} Until the board is back, go by the site’s own meter and local law.
+          {live.error.message}{" "}
+          {answer ? "The board goes on as it was." : "Until the board is back, go by the site’s own meter and local law."}
         </Notice>
       )}
       {!answer && !live.error && whole && <p className="py-24 text-center text-mid">Working out the signal…</p>}
@@ -416,11 +456,8 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
             )}
             {!playing && (live.missed || old) && (
               <Strip action={{ label: "Try again", onClick: live.retry }}>
-                {live.missed ? "No connection since" : "Not updated since"} {had.date === board.date ? "" : "yesterday at "}
-                {hhmm(had.minute)}
-                {live.otherHours
-                  ? `. These are the hours from then, ${hhmm(start)}–${hhmm(end)}: other hours need a connection.`
-                  : ". The board goes by the forecast it had then. Check the heat with a meter."}
+                {live.missed === "connection" ? "No connection since" : "Not updated since"}{" "}
+                {had.date === board.date ? "" : "yesterday at "}{hhmm(had.minute)}. {meanwhile()}
               </Strip>
             )}
             {board.weather.source === "stale" && !live.missed && (
@@ -475,7 +512,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                 action={{
                   label: "Start again now",
                   onClick: () => {
-                    live.release();
+                    live.release(eased.map(laneKey));
                     record.write("Called back early", laneNames(eased, all));
                   },
                 }}
@@ -619,7 +656,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                   key={board.reading?.at ?? ""} field={meter} busy={measuring} problem={meterProblem}
                   used={board.reading !== null} onReading={measure} kept={taught.past.length}
                   onForget={() => {
-                    save({ reading: null, read_at: null });
+                    save({ reading: null, read_at: null, waits: false });
                     record.write("Meter reading removed");
                   }}
                   onForgetAll={() => {
@@ -632,9 +669,10 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
               <section>
                 <h2 className="text-2xl">Alarm</h2>
                 <p className="mt-2 max-w-[60ch]">
-                  Every change of signal has its own sound, and its part of the board blinks. A stop repeats until someone
-                  answers it, and the last work before a stop has a warning. Keep this page open, the screen on and the volume
-                  up. After a reload, the first tap brings the alarm back.
+                  Every change of signal has its own sound, and its part of the board blinks. The last work before a stop has
+                  a warning. A stop sounds until someone answers it or it is over. If not everyone has stopped, it asks again
+                  after five minutes. Keep this page open, the screen on and the volume up. After a reload, the first tap brings
+                  the alarm back.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-3">
                   {SIGNALS.map((s) => (

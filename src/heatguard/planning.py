@@ -174,6 +174,13 @@ class ShiftQuestion(_Input):
             )
         return self
 
+    @model_validator(mode="after")
+    def _names_differ(self) -> "ShiftQuestion":
+        names = [t.name.strip().casefold() for t in self.tasks]
+        if twice := next((t.name for t, name in zip(self.tasks, names) if names.count(name) > 1), None):
+            raise ValueError(f"two tasks are called “{twice}”. Give each one a name of its own")
+        return self
+
     def to_request(self) -> planner.PlanRequest:
         return planner.PlanRequest(
             usual=self.usual.pattern(),
@@ -905,6 +912,7 @@ def _grid_now(
     ], site)
     ours, none = planner.HeatGrid(slots), np.zeros(len(slots))
     offset, early = dict.fromkeys(Exposure, none), np.full(len(slots), EARLY_C)
+    outdoors = np.full(len(slots), math.nan)
 
     if heat:
         sensed = site_meter.spread(
@@ -937,6 +945,7 @@ def _grid_now(
             offset = {where: offset[where] + extra[where] for where in Exposure}
             away = [abs((start - at).total_seconds()) / 3600 for start in slots.starts]
             early = EARLY_C * np.minimum(1.0, np.where(np.arange(len(slots)) == here, 0.0, away))
+            outdoors[here] = used.wbgt_c if place.outdoor else math.nan
             reading = {
                 "wbgt_c": used.wbgt_c, "at": at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
                 "place": used.place, "ours_c": round(float(before[here]), 1),
@@ -947,7 +956,7 @@ def _grid_now(
     soon = site_meter.slot_at(slots, now)
     grid = planner.HeatGrid(
         slots, meter_offset_c={where: x + standing for where, x in offset.items()}, early_c=early,
-        clothing_c=CLOTHING_C[q.clothing],
+        clothing_c=CLOTHING_C[q.clothing], read_c=outdoors,
     )
     return grid, {
         "nearby": near,
@@ -1005,14 +1014,14 @@ def _stricter(grid: planner.HeatGrid, lane: board.Lane) -> list[str | None]:
     ``new``: new arrivals have a share of the day.
     """
     base = np.broadcast_to(grid.early_c, len(grid.slots))
-    start = grid.day_start(lane.day)
+    start, stopped = grid.day_start(lane.day), grid.stopped(lane.task.exposure)
 
     def table(wbgt_c: float) -> float:
         return 60 * worktables.work_fraction(wbgt_c + grid.clothing_c, lane.task.category, not lane.new_arrivals)[0]
 
     out: list[str | None] = []
     for s, (pace, wbgt) in enumerate(zip(lane.pace, lane.wbgt_c)):
-        if pace is None or wbgt is None or pace >= table(wbgt) or lane.task.exposure.outdoor and grid.banned[start + s]:
+        if pace is None or wbgt is None or pace >= table(wbgt) or stopped[start + s]:
             out.append(None)
         elif lane.new_arrivals:
             out.append("new")

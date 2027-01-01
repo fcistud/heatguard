@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alarm, askForNotices, notice } from "./alarm";
 import type { Cue } from "./alarm";
-import type { Now } from "./board";
+import type { Doing, Now } from "./board";
 import { SIGNAL_NAME } from "./lane";
+import { asksNow, NOT_YET_MS } from "./useCalls";
 import type { Call } from "./useCalls";
 
 const AGAIN_MS = 12_000;
 const LATER_MS = 60_000;
 const INSIST_FOR_MS = 120_000;
-/** After somebody has said that not everyone has stopped. */
-export const NOT_YET_MS = 10 * 60_000;
 /** What has to be heard first when several crews change at once. */
 const FIRST: Cue[] = ["stop", "soon", "rest", "arrivals", "drink", "work"];
 
@@ -36,6 +35,7 @@ export interface Watched {
   key: string;
   name: string;
   now: Now;
+  doing: Doing;
   /** The stop its last stretch of work leads to, once that stretch is nearly over. */
   soon: string | null;
   /** New arrivals have one sound of their own, for when they alone rest or stop. */
@@ -43,38 +43,38 @@ export interface Watched {
 }
 
 interface Heard {
-  signal: string;
-  /** On a break or stopped already: nobody is working. */
-  still: boolean;
+  doing: Doing;
   drink: number | null;
   warned: string | null;
 }
 
-const heardOf = ({ now, soon }: Watched, before?: Heard): Heard => ({
-  signal: now.stretch.signal,
-  still: now.stretch.signal === "stop" || now.stretch.reason === "break",
-  drink: now.signal === "drink" ? now.start_min : null,
-  warned: soon ?? before?.warned ?? null,
+const heardOf = ({ now, doing, soon }: Watched, before?: Heard): Heard => ({
+  doing, drink: now.signal === "drink" ? now.start_min : null, warned: soon ?? before?.warned ?? null,
 });
+
+/** Whether a crew that was at work, or about to be, now has to put its tools down. A rest after a rest is nothing new. */
+function halts(now: Doing, was: Doing): boolean {
+  if (now === was) return false;
+  // Also when a break ends and the heat or the ban keeps them out: they would go back to work.
+  if (now === "stop") return true;
+  return now !== "work" && (was === "work" || (was === "off" && now !== "off") || (was === "rest" && now === "off"));
+}
 
 /** What a crew has to hear, if anything. A fresher forecast that only moves a signal's start is no change. */
 function cueFor(w: Watched, was: Heard): Cue | null {
-  const is = heardOf(w);
-  const { signal } = w.now.stretch;
-  if (signal !== was.signal) {
-    if (signal === "off") return was.still ? null : "rest"; // the shift is over
-    // Nobody is working: the ban begins during the break, or the shift goes on with a rest.
-    return was.still && signal !== "work" ? null : signal;
+  if (w.doing !== was.doing) {
+    if (w.doing === "work") return "work";
+    if (!halts(w.doing, was.doing)) return null;
+    return w.doing === "stop" ? "stop" : "rest"; // the end of the shift sounds like a rest
   }
-  if (is.drink !== null) return is.drink === was.drink ? null : "drink";
+  const { drink } = heardOf(w);
+  if (drink !== null) return drink === was.drink ? null : "drink";
   return w.soon && w.soon !== was.warned ? "soon" : null;
 }
 
 /** New arrivals are only called when they must rest or stop. */
-function cueForNewcomers(w: Watched, was: Heard): Cue | null {
-  const { signal } = w.now.stretch;
-  return signal !== was.signal && !was.still && (signal === "rest" || signal === "stop") ? "arrivals" : null;
-}
+const cueForNewcomers = (w: Watched, was: Heard): Cue | null =>
+  (w.doing !== "off" && halts(w.doing, was.doing) ? "arrivals" : null);
 
 const TITLE: Record<Cue, string> = {
   work: SIGNAL_NAME.work, drink: SIGNAL_NAME.drink, rest: SIGNAL_NAME.rest, stop: SIGNAL_NAME.stop,
@@ -142,20 +142,23 @@ export function useAlarm(scope: string, watched: Watched[], calls: Call[], clock
     const names = calls.map((c) => `${scope} ${c.crew} ${c.since}`);
     for (const name of called.current.keys()) if (!names.includes(name)) called.current.delete(name);
     if (!on) return;
+    const due: string[] = [];
     let again: Cue | null = null;
     calls.forEach((call, i) => {
-      const newcomers = watched.find((w) => w.key === call.crew)?.newcomers ?? false;
-      if (call.later !== null && clock - call.later < NOT_YET_MS) return;
-      const from = call.later === null ? call.since : call.later + NOT_YET_MS; // it insists, then calls every minute
-      const last = Math.max(called.current.get(names[i]) ?? 0, call.later ?? call.since);
-      if (clock - last < (!newcomers && clock - from < INSIST_FOR_MS ? AGAIN_MS : LATER_MS)) return;
-      called.current.set(names[i], clock);
-      if (again !== "stop") again = newcomers ? "arrivals" : "stop";
+      const crew = watched.find((w) => w.key === call.crew);
+      if (crew?.doing !== "stop" || !asksNow(call, clock)) return;
+      const began = clock - (call.later === null ? call.since : call.later + NOT_YET_MS);
+      // It insists, then calls every minute. Less than no time has gone by when the device's clock was set back.
+      const every = !crew.newcomers && began >= 0 && began < INSIST_FOR_MS ? AGAIN_MS : LATER_MS;
+      const waited = clock - (called.current.get(names[i]) ?? call.since);
+      if (waited >= 0 && waited < every) return;
+      due.push(names[i]);
+      if (again !== "stop") again = crew.newcomers ? "arrivals" : "stop";
     });
-    if (again) alarm.current?.play(again);
+    if (again && alarm.current?.insist(again) !== false) for (const name of due) called.current.set(name, clock);
   }, [on, calls, clock, scope, watched]);
   useEffect(() => {
-    if (!waiting) alarm.current?.hush();
+    if (!waiting) alarm.current?.relent();
   }, [waiting]);
 
   // A screen that is set up for it may sound the alarm again after a reload without being touched.

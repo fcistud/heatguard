@@ -184,19 +184,15 @@ def work_minutes_per_hour(load: HeatLoad, cat: MetabolicCategory, worker: Worker
     return np.where((minutes < 5) | ~load.valid, 0, minutes).astype(int)
 
 
-def banned_mask(slots: SlotSeries, sun: HeatLoad) -> np.ndarray:
-    """Slots in which the calendar or WBGT rule prohibits outdoor work.
-
-    Qatar's cutoff is a statement about conditions at the site, so it is judged on
-    full-sun WBGT whichever task is being placed.
-    """
+def banned_mask(slots: SlotSeries, wbgt_c: np.ndarray) -> np.ndarray:
+    """Slots in which the calendar or WBGT rule prohibits outdoor work, at this WBGT."""
     country = slots.site.country
     return np.array(
         [
             calendar_ban.is_block_banned(
                 country, start, slots.minutes, float(wbgt) if np.isfinite(wbgt) else None
             )
-            for start, wbgt in zip(slots.starts, sun.wbgt_c)
+            for start, wbgt in zip(slots.starts, wbgt_c)
         ],
         dtype=bool,
     )

@@ -17,15 +17,22 @@ vi.mock("../api", async () => {
 });
 const live = vi.mocked(api.live);
 
-/** Enough of the browser's sound to count what is played. */
-const tones: { type: string; pitch: number }[] = [];
+/** Enough of the browser's sound to count what is played, and what was cut off before it was over. */
+interface Tone {
+  type: string;
+  pitch: number;
+  cut: boolean;
+}
+const tones: Tone[] = [];
 /** What the browser says about sound: a page that was just loaded has to wait for a tap. */
 let sound: "running" | "suspended" = "running";
 class FakeAudio {
   get state() {
     return sound;
   }
-  currentTime = 0;
+  get currentTime() {
+    return performance.now() / 1000;
+  }
   destination = {};
   resume = () => Promise.resolve();
   close = () => Promise.resolve();
@@ -35,8 +42,19 @@ class FakeAudio {
     connect: (next: unknown) => next,
   });
   createOscillator = () => {
-    const tone = { type: "", frequency: { value: 0 }, connect: (next: unknown) => next, stop: () => undefined,
-      start: () => { if (sound === "running") tones.push({ type: tone.type, pitch: tone.frequency.value }); } };
+    let end = 0;
+    let heard: Tone | null = null;
+    const tone = {
+      type: "", frequency: { value: 0 }, connect: (next: unknown) => next,
+      start: () => {
+        heard = { type: tone.type, pitch: tone.frequency.value, cut: false };
+        if (sound === "running") tones.push(heard);
+      },
+      stop: (at?: number) => {
+        if (at !== undefined) end = at;
+        else if (heard && this.currentTime < end) heard.cut = true;
+      },
+    };
     return tone;
   };
 }
@@ -52,9 +70,9 @@ async function settle() {
   for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(500));
 }
 /** The server answers with the time at the site, which moves on with the test's clock, and for tomorrow when asked. */
-function serve(answer: LiveResponse) {
+function serve(answer: LiveResponse, ahead_ms = 0) {
   live.mockImplementation(async ({ days_ahead }) => {
-    const at = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 19);
+    const at = new Date(Date.now() + ahead_ms + 4 * 3600e3).toISOString().slice(0, 19);
     const date = new Date(Date.parse(answer.date) + days_ahead * 864e5).toISOString().slice(0, 10);
     return structuredClone(answer.now ? { ...answer, date, now: `${at}+04:00` } : answer);
   });
@@ -120,6 +138,7 @@ describe("LiveView", () => {
     vi.useFakeTimers();
     vi.stubGlobal("AudioContext", FakeAudio);
     localStorage.clear();
+    sessionStorage.clear();
     live.mockReset();
     tones.length = 0;
     sound = "running";
@@ -184,6 +203,15 @@ describe("LiveView", () => {
     await open("2025-05-17T10:12:00");
     expect(word()).toBe("Work");
     press(/^Snagging/); // its row below the board puts all of them back
+    expect(bands()).toHaveLength(3);
+  });
+
+  it("leaves another window's task alone", async () => {
+    const first = await show("10:10:00", whole);
+    pick("Snagging");
+    first.unmount();
+    sessionStorage.clear(); // the other window has one of its own
+    await open("2025-05-17T10:12:00");
     expect(bands()).toHaveLength(3);
   });
 
@@ -292,8 +320,38 @@ describe("LiveView", () => {
       offline();
       press("Start work now");
       await settle();
-      expect(screen.getByText(/06:00–18:00: other hours need a connection/)).toBeInTheDocument();
+      expect(text()).toContain("The board still has the hours it had then, 06:00–18:00. New hours have to wait.");
       expect(word()).toBe("Off shift");
+    });
+
+    it.each([403, 429, 500, 503])("keeps the board up when the server answers %i", async (status) => {
+      await show("06:10:00");
+      live.mockRejectedValue(new ApiError("Try again in a minute.", status));
+      await minutes(9);
+      expect(word()).toBe("Drink");
+      expect(document.querySelector(".whole")).toHaveTextContent(/Not updated since 06:10/);
+      expect(asked().length).toBeGreaterThan(8); // after the first miss, every half minute
+    });
+
+    it("keeps the board up when the server can't answer a new question, and says why", async () => {
+      const { rerender } = await show("06:10:00");
+      live.mockRejectedValue(new ApiError("The shift is too long.", 422));
+      const form = { ...DEFAULT_FORM, tasks: [{ ...DEFAULT_FORM.tasks[0], name: "Piling" }] };
+      rerender(<LiveView form={form} onChange={vi.fn()} replay={null} onReplay={vi.fn()} />);
+      await settle();
+      expect(screen.getByRole("alert")).toHaveTextContent("The shift is too long. The board goes on as it was.");
+      expect(text()).toContain("The board still has the tasks and hours it had then. Any change has to wait.");
+      expect(word()).toBe("Work");
+    });
+
+    it("shows nothing of one site on the board of another", async () => {
+      const { rerender } = await show("06:10:00");
+      offline();
+      rerender(<LiveView form={{ ...DEFAULT_FORM, id: "b2", key: "doha" }} onChange={vi.fn()} replay={null} onReplay={vi.fn()} />);
+      expect(word()).toBeUndefined();
+      await settle();
+      expect(word()).toBeUndefined();
+      expect(screen.getByRole("alert")).toHaveTextContent(/own meter and local law/);
     });
 
     it("offers to try again when there is no answer at all", async () => {
@@ -401,6 +459,25 @@ describe("LiveView", () => {
       expect(word()).toBe("Work");
     });
 
+    it("calls back only the crews that it names", async () => {
+      const two = (rebar: string, blocks: string) => (a: LiveResponse) => {
+        a.lanes = a.lanes.slice(0, 2);
+        [rebar, blocks].forEach((spec, i) => Object.assign(a.lanes[i], { stretches: cut(spec), drinks: [] }));
+      };
+      await show("06:46:00", two("work:360:405 rest:405:420:cycle work:420:660", "work:360:405 rest:405:430:cycle work:430:660"));
+      const easier = liveAnswer("06:51:00");
+      two("work:360:660", "work:360:405 rest:405:413:cycle work:413:660")(easier);
+      serve(easier);
+      await minutes(5); // the blockwork crew may soon start as well, and has not been told
+      expect(text()).toContain("Rebar and formwork: the heat has eased enough to work.");
+      press("Start again now");
+      expect(bands()).toEqual(["Blockwork: Rest", "Rebar and formwork: Work"]);
+      await minutes(4);
+      expect(bands()).toEqual(["Blockwork: Rest", "Rebar and formwork: Work"]);
+      expect(text()).toContain("Blockwork: the heat has eased enough to work.");
+      expect(recorded().filter((e) => e.what === "Called back early").map((e) => e.task)).toEqual(["Rebar and formwork"]);
+    });
+
     it("lets the supervisor start them again, on record", async () => {
       await resting();
       press("Start again now");
@@ -450,12 +527,96 @@ describe("LiveView", () => {
 
     it("that is a slip of the finger never takes the board down", async () => {
       await show("09:40:00");
-      live.mockRejectedValueOnce(new ApiError("12.0 °C is far below our figure of 30.1 °C.", 422));
-      enter("12");
+      const before = asked().length;
+      for (const [typed, says] of [["12", /12\.0 °C is far below our figure of 30\.5 °C/], ["94", /between 5 and 50 °C/]] as const) {
+        enter(typed);
+        await settle();
+        expect(screen.getByRole("alert")).toHaveTextContent(says);
+      }
+      expect(asked()).toHaveLength(before); // it is plain without asking
+      live.mockRejectedValueOnce(new ApiError("26.0 °C is far below our figure of 31.4 °C.", 422)); // a newer forecast
+      enter("26");
       await settle();
-      expect(screen.getByRole("alert")).toHaveTextContent("far below our figure");
+      expect(screen.getByRole("alert")).toHaveTextContent("far below our figure of 31.4 °C");
       expect(word()).toBe("Rest");
       expect(memory()?.reading ?? null).toBeNull();
+    });
+
+    describe("without a connection", () => {
+      const taught = () => JSON.parse(localStorage.getItem("heatguard-readings") ?? "{}").dubai ?? [];
+
+      it("stops a crew at once, and is worked in by the server later", async () => {
+        await show("09:20:00", day("work:360:660 off:660:1800"));
+        offline();
+        enter("33,5");
+        await settle();
+        expect(word()).toBe("Stop");
+        expect(heat()).toMatch(/33\.5 °C WBGT.*Your meter read 33\.5 °C in the sun at 09:20, [\d.]+ °C above our figure/);
+        expect(text()).toContain("No connection since 09:20. The board goes by the forecast it had then, made stricter by your reading at 09:20.");
+        expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
+        expect(recorded().map((e) => e.what)).toContain("Meter reading 33.5 °C in the sun");
+        expect(taught()).toHaveLength(0); // only the server knows what there is to learn
+        const back = withReading("09:21:00", day("work:360:560 stop:560:660:heat off:660:1800"));
+        serve(back);
+        await minutes(1);
+        expect(asked()[0].reading).toMatchObject({ wbgt_c: 33.5 });
+        expect(text()).not.toContain("No connection");
+        expect(word()).toBe("Stop");
+        expect(taught()).toHaveLength(1);
+        await minutes(6);
+        expect(taught()).toHaveLength(1);
+      });
+
+      it("never calls a crew back by itself once the connection is back", async () => {
+        await show("09:20:00", day("work:360:660 off:660:1800"));
+        offline();
+        enter("33,5");
+        await settle();
+        serve(withReading("09:21:00", day("work:360:660 off:660:1800")));
+        await minutes(1);
+        expect(word()).toBe("Stop");
+        press("Everyone has stopped");
+        press("Start again now");
+        expect(word()).toBe("Work");
+      });
+
+      it("does not make the board looser", async () => {
+        await show("10:10:00");
+        offline();
+        enter("27");
+        await settle();
+        expect(word()).toBe("Stop");
+        expect(text()).toContain("Your reading at 10:10 is lower and has to wait.");
+        expect(heat()).toContain("Without a connection a reading can make the board stricter, not looser.");
+      });
+
+      it("counts on a connection that is too slow", async () => {
+        await show("09:20:00", day("work:360:660 off:660:1800"));
+        live.mockImplementation((_, signal) => new Promise((_ok, no) => {
+          signal?.addEventListener("abort", () => no(new ApiError("HeatGuard took too long.", 0)));
+        }));
+        enter("33,5");
+        await act(() => vi.advanceTimersByTimeAsync(2600));
+        expect(word()).toBe("Stop");
+      });
+
+      it("is dropped when the server finds that it can't be right", async () => {
+        await show("09:20:00", day("work:360:660 off:660:1800"));
+        offline();
+        enter("26");
+        await settle();
+        expect(memory().reading).not.toBeNull();
+        live.mockImplementation(async ({ reading, days_ahead }) => {
+          if (reading) throw new ApiError("26.0 °C is far below our figure of 31.4 °C.", 422);
+          const answer = liveAnswer("09:21:00");
+          day("work:360:660 off:660:1800")(answer);
+          return days_ahead ? { ...answer, date: "2025-05-18" } : answer;
+        });
+        await minutes(2);
+        expect(memory().reading).toBeNull();
+        expect(text()).toContain("26.0 °C is far below our figure of 31.4 °C.");
+        expect(text()).not.toContain("No connection");
+      });
     });
 
     it("that would end a stop is asked about first", async () => {
@@ -594,27 +755,101 @@ describe("LiveView", () => {
       const [early, late] = replayAnswer().lanes[0].wbgt_c.slice(17, 19); // the half hours before and after 09:00
       expect(rows.slice(1).map((r) => r.textContent?.replaceAll("\u00a0", " "))).toEqual([
         "09:11Everyone has stopped (Rebar and formwork)",
-        "09:05Stop not answered after 5 minutes (Rebar and formwork)",
+        "09:05Stop not confirmed after 5 minutes (Rebar and formwork)",
         `09:00Stop, too hot (Rebar and formwork)${late?.toFixed(1)} °C`,
         "08:44Alarm turned on",
         `08:44Work (Rebar and formwork)${early?.toFixed(1)} °C`,
       ]);
     });
 
-    it("waits ten minutes after “Not yet”, and then asks again", async () => {
+    it("waits five minutes after “Not yet”, and then asks again", async () => {
       await show("08:59:00", threeHours);
       await soundOn();
       await minutes(2);
       played();
       press("Not yet");
-      expect(text()).toMatch(/not everyone had stopped at 09:01\. The alarm asks again at 09:11/);
-      await minutes(9);
+      expect(text()).toMatch(/not everyone had stopped at 09:01\. The alarm asks again at 09:06/);
+      await minutes(4);
       expect(played()).toHaveLength(0);
       expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
       await minutes(2);
       expect(played().length).toBeGreaterThan(0);
       expect(screen.getByRole("button", { name: "Not yet" })).toBeInTheDocument();
       expect(recorded().map((e) => e.what)).toContain("Not everyone has stopped");
+    });
+
+    describe("with a stop that nobody has answered", () => {
+      const stopped = async () => {
+        const page = await show("08:59:00", threeHours);
+        await soundOn();
+        await minutes(4);
+        expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
+        const other = (form: typeof DEFAULT_FORM) =>
+          page.rerender(<LiveView form={form} onChange={vi.fn()} replay={null} onReplay={vi.fn()} />);
+        return { ...page, other };
+      };
+      const stillCalls = async () => {
+        await settle();
+        played();
+        await minutes(1.5);
+        expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
+        expect(played().filter((t) => t.type === "square").length).toBeGreaterThan(0);
+      };
+
+      it("goes on when the task gets another name", async () => {
+        const { other } = await stopped();
+        const renamed = liveAnswer("09:03:00");
+        threeHours(renamed);
+        renamed.lanes[0].task = "Rebar, level 5";
+        serve(renamed);
+        other({ ...DEFAULT_FORM, tasks: [{ ...DEFAULT_FORM.tasks[0], name: "Rebar, level 5" }] });
+        await stillCalls();
+        press("Everyone has stopped");
+        expect(recorded().at(-1)).toMatchObject({ what: "Everyone has stopped", task: "Rebar, level 5" });
+      });
+
+      it("is there again after a look at another site", async () => {
+        const { other } = await stopped();
+        const cool = liveAnswer("09:03:00");
+        day("work:360:1080 off:1080:1800")(cool);
+        cool.lanes[0].task = "Snagging";
+        serve(cool);
+        other({ ...DEFAULT_FORM, id: "b2", key: "doha" });
+        await settle();
+        expect(word()).toBe("Work");
+        expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+        const back = liveAnswer("09:04:00");
+        threeHours(back);
+        serve(back);
+        other(DEFAULT_FORM);
+        await stillCalls();
+      });
+
+      it("goes on when somebody sets this device's clock back", async () => {
+        await stopped();
+        vi.setSystemTime(new Date("2025-05-17T08:43:00+04:00"));
+        const right = liveAnswer("09:03:00");
+        threeHours(right);
+        serve(right, 20 * 60_000);
+        await stillCalls();
+        press("Not yet");
+        vi.setSystemTime(new Date("2025-05-17T08:20:00+04:00"));
+        serve(right, 45 * 60_000);
+        await stillCalls();
+      });
+
+      it("does not cut off the signal to work again", async () => {
+        await show("08:59:00", day("work:360:540 stop:540:560:heat work:560:1080 off:1080:1800"));
+        await soundOn();
+        await minutes(20.5);
+        played();
+        await minutes(1);
+        expect(word()).toBe("Work");
+        expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+        const work = played().filter((t) => t.pitch === 660 || t.pitch === 990);
+        expect(work).toHaveLength(4);
+        expect(work.some((t) => t.cut)).toBe(false);
+      });
     });
 
     it("still asks after a reload, a fresh forecast, or when it is turned on later", async () => {
@@ -728,6 +963,19 @@ describe("LiveView", () => {
       expect(word()).toBe("Stop");
       expect(played()).toHaveLength(0);
       expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+    });
+
+    it("calls a stop that begins when the break is over", async () => {
+      await show("11:58:00", (a) => {
+        day("rest:660:720:break stop:720:900:ban work:900:1080 off:1080:1800")(a);
+        a.shift = { ...a.shift, break_start_min: 660, break_min: 60 };
+      });
+      await soundOn();
+      played();
+      await minutes(2.5); // they would go back to work
+      expect(word()).toBe("Stop");
+      expect(played().filter((t) => t.type === "square").length).toBeGreaterThan(0);
+      expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
     });
 
     it("is tried out at the furthest place before the first shift, on record", async () => {

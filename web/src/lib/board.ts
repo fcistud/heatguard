@@ -39,6 +39,18 @@ export function signalAt(lane: LiveLane, minute: number, drinkMinutes: number): 
   return { signal: stretch.signal, stretch, start_min: stretch.start_min, end_min: end };
 }
 
+/** What a crew is at. */
+export type Doing = "work" | "rest" | "break" | "stop" | "off";
+
+/**
+ * On a break nobody is working, so there is nobody to stop. It lasts until its planned end, also when the midday ban
+ * begins in the middle of it: that is when the crew would go back to work.
+ */
+export function doing({ stretch }: Now, minute: number, { break_start_min: from, break_min: long }: TodayHours): Doing {
+  const onBreak = from !== null && minute >= from && minute < from + long;
+  return stretch.reason === "break" || (onBreak && stretch.signal === "stop") ? "break" : stretch.signal;
+}
+
 export interface Coming {
   at_min: number;
   /** "end": the shift is over. */
@@ -179,7 +191,7 @@ export function endAt(lane: LiveLane, minute: number): LiveLane {
   };
 }
 
-function joined(stretches: Stretch[]): Stretch[] {
+export function joined(stretches: Stretch[]): Stretch[] {
   const out: Stretch[] = [];
   for (const s of stretches) {
     const last = out[out.length - 1];
@@ -190,15 +202,17 @@ function joined(stretches: Stretch[]): Stretch[] {
 }
 
 const halfHourUp = (minute: number) => Math.ceil(minute / 30) * 30;
+/** Work that begins up to this long before the usual start is the same shift, begun early. */
+const EARLY_MIN = 120;
 
 /**
- * Hours for a crew that starts this minute. With time left in the usual shift, only the start moves.
+ * Hours for a crew that starts this minute. In the usual shift, or shortly before it, only the start moves.
  * Otherwise they work as long as they usually do, with an hour's break after five.
  */
 export function startNow(form: SiteForm, minute: number): TodayHours {
   const start = Math.floor(minute);
   const rests = form.hasBreak && form.breakEnd > form.breakStart;
-  if (start < form.end - 30) {
+  if (start >= form.start - EARLY_MIN && start < form.end - 30) {
     const ahead = rests && form.breakStart > start && form.breakEnd < form.end;
     return {
       start_min: start,

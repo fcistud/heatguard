@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -140,6 +141,29 @@ def test_qatars_heat_limit_stops_work_outside_the_banned_hours():
     assert day[at(8)] == (STOP, "ban_heat")
 
 
+def test_qatars_heat_limit_is_judged_where_the_crew_works():
+    """A walled yard can be above 32.1 degC while open sun is still below it."""
+    base = made(tdb=34, rh=55, site="doha", month=5)
+    open_sun, yard = (base.load(place).wbgt_c for place in (Exposure.SUN, Exposure.SUN_CALM))
+    assert yard[16] > open_sun[16]
+    grid = HeatGrid(base.slots, meter_offset_c=32.1 - (open_sun + yard) / 2)
+    shift = ShiftPattern(at(7), at(17))
+    assert minutes(one(grid, replace(LIGHT, exposure=Exposure.SUN_CALM), shift))[at(8)] == (STOP, "ban_heat")
+    assert minutes(one(grid, LIGHT, shift))[at(8)][0] == WORK
+
+
+def test_a_reading_above_qatars_limit_stops_outdoor_work_at_that_moment():
+    """Wherever outdoors it was read, and whatever we say about open sun."""
+    shift, read = ShiftPattern(at(6), at(18)), np.full(64, np.nan)
+    read[16] = 32.2
+    for site, signal in (("doha", (STOP, "ban_heat")), ("dubai", (WORK, ""))):
+        slots = made(tdb=28, rh=40, site=site, month=5).slots
+        grid = HeatGrid(slots, read_c=read[:len(slots)])
+        day = minutes(one(grid, LIGHT, shift))
+        assert day[at(8)] == signal and day[at(7)][0] == day[at(9)][0] == WORK
+        assert minutes(one(grid, INSIDE, shift))[at(8)][0] == WORK
+
+
 # --- the limits ----------------------------------------------------------------------
 
 
@@ -276,6 +300,19 @@ def test_new_arrivals_get_a_fifth_more_each_day(day_number, hours):
     assert sum(1 for p in lane.pace if p) == hours * 2
     if day_number < 4:
         assert (STOP, "new") in minutes(lane)
+
+
+@pytest.mark.parametrize("key", ("riyadh", "dubai", "doha"))
+def test_nobody_new_to_the_heat_works_more_than_the_crew_on_the_same_task(grids, key):
+    """Heavy work builds up body heat, and the crew then rests for longer than the table asks."""
+    grid, seen = grids(key), 0
+    for day in grid.days(30 * 60)[::10]:
+        crew, new = board.lanes(grid, day, ShiftPattern(at(5), at(14)), [HEAVY], new_arrival_day=3)
+        for theirs, most in zip(new.pace, crew.pace):
+            if theirs:
+                assert theirs <= most, day
+                seen += 1
+    assert seen
 
 
 def test_new_arrivals_keep_the_hours_they_started_whatever_the_forecast_says_later():
