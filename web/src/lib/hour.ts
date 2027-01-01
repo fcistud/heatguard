@@ -5,7 +5,7 @@
  * an hour anew, which would cut a rest short.
  */
 import type { LiveLane, LiveResponse, Stretch } from "../types";
-import { joined, keepPromise, stretchAt } from "./board";
+import { isPause, joined, keepPromise, stretchAt } from "./board";
 import { laneKey } from "./lane";
 
 const HOUR = 60;
@@ -18,7 +18,7 @@ export const SOME_MIN = 10;
 const slotOf = (minute: number) => Math.floor(minute / SLOT);
 
 /** Work, and the rests that belong to it. */
-const isRun = (s: Stretch) => !s.held && (s.signal === "work" || (s.signal === "rest" && s.reason === "cycle"));
+const isRun = (s: Stretch) => !s.held && (s.signal === "work" || isPause(s));
 
 /** For every minute of work and of the rests in it: when the hour began that it falls in. */
 type Hours = (number | undefined)[];
@@ -90,23 +90,23 @@ function drinksIn(lane: LiveLane, hours: Hours, now: number, given: number[], gi
 
 /**
  * The lane without work from `now` on that would be over again in a few minutes. Where a crew did not begin on the half
- * hour, every break and every stop can have such minutes before it.
+ * hour, every break and every stop can have such minutes before it. They rest instead, and a stop that no work would
+ * follow goes on.
  */
 function worthIt(lane: LiveLane, now: number): LiveLane {
-  const { stretches } = lane;
-  const change = (s: Stretch, i: number): Partial<Stretch> | null => {
-    const [before, next] = [stretches[i - 1], stretches[i + 1]];
-    if (s.signal !== "work" || s.start_min < now || s.end_min - s.start_min >= SOME_MIN || !next) return null;
-    if (before?.signal === "rest") return { signal: "rest", reason: "cycle" };
-    return before?.signal === "stop" && !isRun(next) ? { signal: "stop", reason: before.reason } : null;
-  };
-  const changes = stretches.map(change);
-  if (!changes.some(Boolean)) return lane;
-  const gone = (d: number) => stretches.some((s, i) => changes[i] && s.start_min <= d && d < s.end_min);
-  return {
-    ...lane, drinks: lane.drinks.filter((d) => !gone(d)),
-    stretches: joined(stretches.map((s, i) => ({ ...s, ...changes[i] }))),
-  };
+  const idle = (s?: Stretch) => s?.signal === "rest" || s?.signal === "stop";
+  const few = (s: Stretch, i: number) => s.signal === "work" && s.start_min >= now && s.end_min - s.start_min < SOME_MIN &&
+    idle(lane.stretches[i - 1]) && i + 1 < lane.stretches.length;
+  const gone = lane.stretches.filter(few);
+  const rests = joined(lane.stretches.map((s) => (gone.includes(s) ? { ...s, signal: "rest", reason: "cycle" } : s)));
+  const stretches = rests.map((s, i): Stretch => {
+    const [before, next] = [rests[i - 1], rests[i + 1]];
+    if (!isPause(s) || s.held || s.start_min < now || before?.signal !== "stop") return s;
+    if (next?.signal === "work" && before.reason !== "later") return s;
+    return { ...s, signal: "stop", reason: next?.signal === "stop" ? next.reason : before.reason };
+  });
+  const over = (d: number) => gone.some((s) => s.start_min <= d && d < s.end_min);
+  return { ...lane, drinks: lane.drinks.filter((d) => !over(d)), stretches: joined(stretches) };
 }
 
 /** A timetable that no other came before. */
@@ -133,21 +133,24 @@ export function carryOn(before: LiveResponse, after: LiveResponse, minute: numbe
     const was = before.lanes.find((l) => laneKey(l) === laneKey(lane)) ??
       (before.new_arrivals_as_crew ? crewOf(before, lane) : undefined);
     // They rest and stop when the crew on their task does.
-    const withCrew = (m: number) => {
-      const theirs = crew && stretchAt(crew, m);
-      return theirs && !isRun(theirs) ? theirs : {};
+    const withCrew = (past: LiveLane, next: LiveLane): LiveLane => {
+      const its = (m: number) => (crew && stretchAt(crew, m).signal !== "work" ? stretchAt(crew, m) : {});
+      return { ...next, stretches: joined([...upTo(past, now), ...ahead(next, now, its)]) };
     };
-    const whole = { ...lane, stretches: joined([...upTo(was ?? lane, now), ...ahead(lane, now, withCrew)]) };
+    const lay = (one: LiveLane, hours: Hours, had: Hours) => {
+      const laid = laidOut(one, now, hours, had);
+      return worthIt(withCrew(laid, laid), now);
+    };
+    const whole = withCrew(was ?? lane, lane);
     const server = hoursOf(crewOf(how.lowered ?? after, lane) ?? lane);
     let hours = hoursOf(crew ?? whole);
-    let next = laidOut(whole, now, hours, how.lowered ? [] : server);
+    let next = lay(whole, hours, how.lowered ? [] : server);
     const kept = how.promised && was ? keepPromise(was, next, minute, after.drink_minutes) : next;
     if (kept !== next) {
       const had = hours;
       hours = hoursOf(crew ?? kept);
-      next = laidOut(kept, now, hours, had);
+      next = lay(kept, hours, had);
     }
-    next = worthIt(next, now);
     const past = (was ?? lane).drinks.filter((d) => d < now);
     return { ...next, drinks: [...past, ...drinksIn(next, hours, now, lane.drinks, server, !!how.lowered)] };
   };

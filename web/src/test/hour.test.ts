@@ -45,6 +45,19 @@ const signals = (l: LiveLane, from: number, to: number) => {
   return runs;
 };
 
+/** A crew's day written out, "06:57/work 07:12/rest/cycle 08:00/off", with the same limit all day. */
+function written(crew: string, most = 15): LiveResponse {
+  const l = structuredClone(lane(pace(() => most)));
+  const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  l.stretches = crew.split(" ").map((part, i, all): Stretch => {
+    const [time, signal, reason = ""] = part.split("/");
+    const end_min = i + 1 < all.length ? at(all[i + 1].split("/")[0]) : 1800;
+    return { signal: signal as Stretch["signal"], reason: reason as Stretch["reason"], start_min: at(time), end_min };
+  });
+  l.drinks = [];
+  return answer(l);
+}
+
 /** The same numbers on every run. */
 function dice(seed: number) {
   return () => {
@@ -68,25 +81,41 @@ describe("a crew's hours, when a new answer comes in", () => {
 
   it("call nobody back for a few minutes before a break, a stop or the end of the shift", () => {
     // Work began at 06:57, so every hour is over at three minutes to the hour.
-    const day = (crew: string) => {
-      const l = structuredClone(lane(pace(() => 15)));
-      const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-      l.stretches = crew.split(" ").map((part, i, all): Stretch => {
-        const [time, signal, reason = ""] = part.split("/");
-        const end_min = i + 1 < all.length ? at(all[i + 1].split("/")[0]) : 1800;
-        return { signal: signal as Stretch["signal"], reason: reason as Stretch["reason"], start_min: at(time), end_min };
-      });
-      l.drinks = [];
-      return answer(l);
-    };
-    const raw = day("00:00/off 06:57/work 07:12/rest/cycle 07:57/work 08:00/stop/heat 11:00/rest/break 15:00/work 15:15/rest/cycle 16:00/off");
+    const raw = written("00:00/off 06:57/work 07:12/rest/cycle 07:57/work 08:00/stop/heat 11:00/rest/break 15:00/work 15:15/rest/cycle 16:00/off");
     const shown = ["417 work", "432 rest", "480 stop", "660 rest", "900 work"];
     expect(signals(begun(raw, 420).lanes[0], 417, 905)).toEqual(shown);
     expect(signals(carryOn(begun(raw, 420), raw, 450, { promised: true }).lanes[0], 417, 905)).toEqual(shown);
     expect(signals(carryOn(begun(raw, 420), raw, 478).lanes[0], 417, 905)).toEqual(shown); // in those very minutes
     // Somebody who is at work already goes on until the stop.
-    const working = day("00:00/off 06:57/work 07:12/rest/cycle 07:57/work 09:00/off");
+    const working = written("00:00/off 06:57/work 07:12/rest/cycle 07:57/work 09:00/off");
     expect(signals(carryOn(working, raw, 478).lanes[0], 417, 485)).toEqual(["417 work", "432 rest", "477 work", "480 stop"]);
+  });
+
+  it("call nobody out of a stop for a few minutes before the next rest", () => {
+    const limit = (after: number) => answer(lane(pace((slot) => (slot < 14 ? 60 : after))));
+    const stopped = carryOn(limit(60), limit(0), 421); // a minute into the crew's second hour
+    const eased = carryOn(stopped, limit(15), 432); // the work in that hour would be over at 07:15
+    expect(signals(eased.lanes[0], 360, 500)).toEqual(["360 work", "421 stop", "432 rest", "480 work", "495 rest"]);
+  });
+
+  it("are not moved by the same answer when work began at an odd minute", () => {
+    const raw = written(
+      "00:00/off 06:57/work 07:27/rest/cycle 07:57/work 08:00/rest/break 08:30/rest/cycle 08:57/work 09:27/rest/cycle 09:57/off", 30,
+    );
+    const first = begun(raw, 417);
+    const shown = ["417 work", "447 rest", "537 work", "567 rest"];
+    expect(signals(first.lanes[0], 417, 597)).toEqual(shown);
+    for (const at of [450.5, 478, 490, 520]) {
+      expect(signals(carryOn(first, raw, at, { promised: true }).lanes[0], 417, 597)).toEqual(shown);
+    }
+  });
+
+  it("begin at the time a resting crew was given, also when it has a stop before that", () => {
+    const told = answer(lane(pace((slot) => (slot < 16 || slot >= 30 ? 30 : 0)))); // back at work at 15:00
+    const cooler = answer(lane(pace((slot) => (slot < 16 || slot >= 30 ? 30 : slot >= 21 && slot < 24 ? 15 : 0))));
+    const works = (board: LiveResponse) => signals(board.lanes[0], 466, 960).filter((run) => run.endsWith("work"));
+    expect(works(carryOn(told, cooler, 466))).toEqual(["630 work", "690 work", "900 work"]);
+    expect(works(carryOn(told, cooler, 466, { promised: true }))).toEqual(["900 work"]);
   });
 
   it("go by a new limit from the next minute on", () => {
@@ -126,6 +155,17 @@ describe("a crew's hours, when a new answer comes in", () => {
     expect(signals(row, 360, 680)).toEqual(["360 work", "400 stop", "540 work", "555 rest", "600 work", "615 rest", "660 stop"]);
   });
 
+  it("have new arrivals rest with the crew when they join it in the middle of an hour", () => {
+    const board = (first: number) => {
+      const crew = pace((slot) => (slot === 12 ? first : slot < 16 ? 45 : 60));
+      return answer(lane(crew), lane(crew, pace((slot) => (slot >= 16 && slot < 20 ? 60 : 0)), true));
+    };
+    // The crew's hours on the board begin at half past, in the new answer on the hour.
+    const [crew, row] = carryOn(board(0), board(45), 455, { promised: true }).lanes;
+    expect(signals(crew, 450, 540)).toEqual(["450 work", "495 rest", "510 work"]);
+    expect(signals(row, 450, 540)).toEqual(["450 stop", "480 work", "495 rest", "510 work"]);
+  });
+
   it("never let anybody work more in an hour than the limits on the board, however often it changes", () => {
     const over: string[] = [];
     const dry: string[] = [];
@@ -149,7 +189,7 @@ describe("a crew's hours, when a new answer comes in", () => {
           changes++;
           for (const { stretches } of board.lanes) {
             stretches.forEach((s, i) => {
-              if (s.signal === "work" && s.start_min >= m && s.end_min - s.start_min < SOME_MIN && stretches[i - 1].signal === "rest") {
+              if (s.signal === "work" && s.start_min >= m && s.end_min - s.start_min < SOME_MIN && ["rest", "stop"].includes(stretches[i - 1].signal)) {
                 brief.push(`${n}: called back at ${s.start_min} until ${s.end_min}`);
               }
             });

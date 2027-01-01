@@ -163,6 +163,9 @@ export function lastWork(lane: LiveLane, minute: number): LastWork | null {
   return after?.signal === "stop" ? { finish_min: here.end_min, stop_min: after.start_min } : null;
 }
 
+/** A rest between two stretches of work. */
+export const isPause = ({ signal, reason }: Stretch) => signal === "rest" && reason === "cycle";
+
 /**
  * A crew that has been told to rest or stop until a time is not called back before it because the forecast moved.
  * Anything stricter counts at once.
@@ -173,10 +176,12 @@ export function keepPromise(before: LiveLane, after: LiveLane, minute: number, d
   // New arrivals who have yet to begin are not called back: their hours can move to a better time.
   if ((told.signal !== "rest" && told.signal !== "stop") || told.reason === "later") return after;
   const until = turnAt(before, now, drinkMinutes)?.at_min ?? told.end_min;
+  const soon = (s: Stretch) => s.end_min > minute && s.start_min < until;
   // The rests between work are part of it: a stop that gave way to them would begin again after each.
-  const eases = (s: Stretch) => s.signal === "work" || (told.signal === "stop" && s.signal === "rest" && s.reason === "cycle");
-  const early = (s: Stretch) => eases(s) && s.end_min > minute && s.start_min < until;
-  if (!after.stretches.some(early)) return after;
+  const eases = (s: Stretch) => s.signal === "work" || (told.signal === "stop" && isPause(s));
+  if (!after.stretches.some((s) => soon(s) && eases(s))) return after;
+  // Nor is a later one left standing alone: an hour begins with work. The rest that a crew is in goes on.
+  const early = (s: Stretch) => soon(s) && (eases(s) || (isPause(s) && s.start_min > minute));
   const stretches = joined(after.stretches.flatMap((s): Stretch[] => {
     if (!early(s)) return [s];
     const held = {
