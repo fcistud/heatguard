@@ -16,10 +16,11 @@ from datetime import date
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -34,6 +35,7 @@ from .boundary.session_tokens import SessionAuthRef, load_session_auth
 # OpenAPI-only: responses=model populates required arrays without response_model
 # filtering, which would reorder/drop keys and break golden bytes (WO-012).
 from .contracts import HourAdvisoryPayload, TimelineResponse
+from .headers import HeadersMiddleware
 from .observability import CorrelationMiddleware, configure_logging, get_logger
 from .sites import get_site
 from .types import MetabolicCategory
@@ -169,7 +171,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="HeatGuard API",
     version="0.1.0",
-    description="Adaptive WBGT-driven work-rest-hydration scheduler for Gulf outdoor crews.",
+    description="Tells an outdoor crew when to work, drink, rest and stop, from the heat at the site now.",
     lifespan=lifespan,
 )
 
@@ -226,6 +228,8 @@ except ConfigurationError:
     pass
 # Environment-scoped allowlist (dev → localhost Vite; production requires explicit origins).
 register_cors_middleware(app)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(HeadersMiddleware)
 # Outermost correlation / access log (Starlette runs last-added middleware first).
 app.add_middleware(CorrelationMiddleware)
 
@@ -299,7 +303,7 @@ def _legacy_health_body() -> dict:
     summary="Liveness probe",
     description="Process liveness only. Never touches disk, caches, or the network.",
 )
-def health_live(response: Response) -> dict:
+async def health_live(response: Response) -> dict:
     response.headers["Cache-Control"] = "no-store"
     return health_probes.liveness()
 
@@ -422,28 +426,34 @@ def hour(
         raise HTTPException(404, str(exc).strip('"')) from exc
 
 
-@app.get("/impact/{site_key}")
+def _working_notes() -> None:
+    """Estimates from the hackathon that we no longer stand behind. Kept for the record, and not public."""
+    if os.environ.get("HEATGUARD_ENV") == "production" and os.environ.get("HEATGUARD_WORKING_NOTES") != "1":
+        raise HTTPException(404, "Not Found")
+
+
+@app.get("/impact/{site_key}", dependencies=[Depends(_working_notes)])
 def impact(site_key: str, crew: int = Query(100, ge=1, le=100000)) -> dict:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'.")
     return service.season_impact(site_key, crew)
 
 
-@app.get("/economics/{site_key}")
+@app.get("/economics/{site_key}", dependencies=[Depends(_working_notes)])
 def economics(site_key: str, crew: int = Query(100, ge=1, le=100000)) -> dict:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'.")
     return service.business_case(site_key, crew)
 
 
-@app.get("/sensitivity/{site_key}")
+@app.get("/sensitivity/{site_key}", dependencies=[Depends(_working_notes)])
 def sensitivity(site_key: str, crew: int = Query(100, ge=1, le=100000)) -> list[dict]:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'.")
     return service.impact_sensitivity(site_key, crew)
 
 
-@app.get("/scale/{site_key}")
+@app.get("/scale/{site_key}", dependencies=[Depends(_working_notes)])
 def scale(
     site_key: str,
     workforce: int = Query(5000, ge=1, le=50_000_000, description="workers to project the impact to"),
@@ -487,6 +497,8 @@ def _answer(run, question) -> dict:
         return run(question)
     except planning.PlanningError as exc:
         raise HTTPException(422, str(exc)) from exc
+    except planning.Busy as exc:
+        raise HTTPException(503, str(exc), headers={"Retry-After": "60"}) from exc
     except WeatherUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
 

@@ -21,21 +21,22 @@ function moment(date: string, minute: number) {
   return { date: day, time: hhmm(Math.floor(minute)) };
 }
 
-interface Shown {
-  board: LiveResponse;
+/** One crew's signal on the board. */
+export interface Shown {
   lane: LiveLane;
   now: Now;
-  minute: number;
 }
 
-/** Writes down every signal the board shows. `shown` is null in a replay: that is nobody's working day. */
-export function useRecord(site: string, shown: Shown | null) {
+/**
+ * Writes down every signal the board shows, the crew's first and then that of new arrivals beside it. `board` is
+ * null in a replay: that is nobody's working day.
+ */
+export function useRecord(site: string, board: LiveResponse | null, minute: number, shown: Shown[]) {
   const [entries, setEntries] = useState<Entry[]>(loadRecord);
-  const last = useRef("");
+  const last = useRef(new Map<string, string>());
 
-  const write = useCallback((what: string, wbgt_c: number | null = null, from?: number) => {
-    if (!shown) return;
-    const { board, lane, minute } = shown;
+  const write = useCallback((what: string, lane: LiveLane, wbgt_c: number | null = null, from?: number) => {
+    if (!board) return;
     const entry: Entry = {
       ...moment(board.date, minute), site, task: laneName(lane), what, wbgt_c,
       source: wbgt_c === null ? "" : heatFrom(board),
@@ -45,23 +46,25 @@ export function useRecord(site: string, shown: Shown | null) {
       if (after !== before) saveRecord(after);
       return after;
     });
-  }, [shown, site]);
+  }, [board, minute, site]);
 
-  const today = shown ? entries.filter((e) => e.site === site && e.date >= shown.board.date) : [];
+  const today = board ? entries.filter((e) => e.site === site && e.date >= board.date) : [];
   const begun = today.length > 0;
   useEffect(() => {
-    if (!shown) return;
-    const { board, lane, now, minute } = shown;
-    const key = [site, board.date, laneName(lane), now.signal, now.start_min].join("|");
-    if (key === last.current) return;
-    last.current = key;
-    if (now.signal === "off") {
-      if (begun) write(SIGNAL_NAME.off, null, now.start_min); // an idle board has nothing to put on record
-      return;
+    if (!board) return;
+    for (const { lane, now } of shown) {
+      const crew = `${site}|${laneName(lane)}`;
+      const key = [board.date, now.signal, now.start_min].join("|");
+      if (key === last.current.get(crew)) continue;
+      last.current.set(crew, key);
+      if (now.signal === "off") {
+        if (begun) write(SIGNAL_NAME.off, lane, null, now.start_min); // an idle board has nothing to put on record
+        continue;
+      }
+      const why = now.signal === "drink" ? "" : REASON[now.stretch.reason].toLowerCase();
+      write([SIGNAL_NAME[now.signal], why].filter(Boolean).join(", "), lane, heatAt(lane, minute), now.start_min);
     }
-    const why = now.signal === "drink" ? "" : REASON[now.stretch.reason].toLowerCase();
-    write([SIGNAL_NAME[now.signal], why].filter(Boolean).join(", "), heatAt(lane, minute), now.start_min);
-  }, [shown, site, begun, write]);
+  }, [board, shown, minute, site, begun, write]);
 
   return { today, all: entries, write };
 }

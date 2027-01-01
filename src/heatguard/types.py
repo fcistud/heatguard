@@ -66,13 +66,18 @@ class Posture(str, Enum):
 class Exposure(str, Enum):
     """Where a task is done, which decides the radiant load and what bans cover."""
 
-    SUN = "sun"        # open air, direct sun
-    SHADE = "shade"    # open air under cover: no direct beam, diffuse light remains
-    INDOOR = "indoor"  # inside a building shell, not air-conditioned
+    SUN = "sun"            # open air, direct sun
+    SUN_CALM = "sun_calm"  # direct sun where little wind gets in: a trench, a walled yard, between buildings
+    SHADE = "shade"        # open air under cover: no direct beam, diffuse light remains
+    INDOOR = "indoor"      # inside a building shell, not air-conditioned
 
     @property
     def outdoor(self) -> bool:
         return self is not Exposure.INDOOR
+
+    @property
+    def sunny(self) -> bool:
+        return self in (Exposure.SUN, Exposure.SUN_CALM)
 
 
 class Signal(str, Enum):

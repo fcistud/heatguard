@@ -61,11 +61,12 @@ export function errorDetail(body: unknown): string | null {
   return messages.length ? `${[...new Set(messages)].join(". ")}.` : null;
 }
 
-function post(body: unknown): RequestInit {
+function post(body: unknown, signal?: AbortSignal): RequestInit {
   return {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   };
 }
 
@@ -136,7 +137,7 @@ export const api = {
     getJSON<ImpactReport>(`/impact/${siteKey}?crew=${crew}`),
   forecast: (siteKey: string) => getJSON<ForecastTimeline>(`/forecast/${siteKey}`),
   plan: (question: PlanQuestion) => getJSON<PlanResponse>("/plan", post(question)),
-  live: (question: LiveQuestion) => getJSON<LiveResponse>("/live", post(question)),
+  live: (question: LiveQuestion, signal?: AbortSignal) => getJSON<LiveResponse>("/live", post(question, signal)),
   siteCheck: (question: ShiftQuestion) =>
     getJSON<SiteCheckResponse>("/site-check", post(question)),
   datasets: () => getJSON<DatasetInventory>("/datasets"),

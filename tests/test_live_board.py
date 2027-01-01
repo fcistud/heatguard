@@ -139,12 +139,12 @@ def test_in_singapore_the_sensors_are_the_figure(world):
     assert "National Environment Agency" in near["attribution"]
 
 
-def test_a_site_that_always_reads_higher_is_not_cooled_by_its_neighbours(world):
+def test_a_site_that_always_reads_higher_stays_above_its_neighbours(world):
     without = heat_at(ask(site=SINGAPORE), 14 * 60)
     world.sensors = (Sensor("A", 1.34, 103.72, world.now, without - 1),)
     world.now += timedelta(minutes=6)
     assert heat_at(ask(site=SINGAPORE), 14 * 60) == pytest.approx(without - 1, abs=0.1)
-    assert heat_at(ask(site=SINGAPORE, meter_offset_c=2), 14 * 60) == pytest.approx(without + 2, abs=0.1)
+    assert heat_at(ask(site=SINGAPORE, meter_offset_c=2), 14 * 60) == pytest.approx(without + 1, abs=0.1)
 
 
 def test_no_weather_is_an_honest_503(world):
@@ -167,6 +167,7 @@ def test_a_reading_is_the_figure_for_its_own_half_hour_and_fades(world):
     assert heat_at(answer, 610) == pytest.approx(before + 2, abs=0.05)
     assert answer["reading"] == {
         "wbgt_c": pytest.approx(before + 2), "at": "2026-05-20T10:10+04:00", "place": "sun", "ours_c": before,
+        "above_c": pytest.approx(2, abs=0.06),
     }
     gone = [heat_at(answer, m) - heat_at(plain, m) for m in (690, 780, 900)]
     assert 2 > gone[0] > gone[1] > gone[2] > 0
@@ -177,14 +178,17 @@ def test_a_high_reading_stops_the_work_at_once(world):
     assert signal_at(ask(reading=reading(33))["lanes"][0], 610) == ("stop", "heat")
 
 
-def test_a_reading_replaces_the_sensors(world):
+def test_a_reading_counts_for_more_than_the_sensors(world):
     world.sensors = (Sensor("A", 1.34, 103.72, world.now, 30.0),)
     answer = ask(site=SINGAPORE, reading=reading(27.5))
-    assert heat_at(answer, 14 * 60) == 27.5 and answer["nearby"] is None
+    assert heat_at(answer, 14 * 60) == 27.5 and answer["reading"]["ours_c"] == 30.0
+    alone = ask(site=SINGAPORE)
+    later = [abs(heat_at(answer, m) - heat_at(alone, m)) for m in (15 * 60, 17 * 60, 19 * 60)]
+    assert later[0] > later[1] > later[2], "as it fades, the sensors take over again"
 
 
-def test_a_reading_older_than_three_hours_no_longer_counts(world):
-    old = ask(reading=reading(33, NOW - timedelta(hours=3, minutes=1)))
+def test_a_reading_older_than_six_hours_no_longer_counts(world):
+    old = ask(reading=reading(33, NOW - timedelta(hours=6, minutes=1)))
     assert old["reading"] is None and heat_at(old, 610) == heat_at(ask(), 610)
 
 
@@ -274,3 +278,126 @@ def test_the_signal_is_spelled_out_in_every_language_of_the_notice():
     assert [w["code"] for w in words] == ["en", "ar", "hi", "ur", "bn", "ne"]
     assert all(w[s] for w in words for s in ("work", "rest", "drink", "stop"))
     assert [w["code"] for w in words if w["reviewed"]] == ["en"]
+
+
+# --- what the site's meter has shown on other days --------------------------------------------
+
+
+def days_ago(above_c: float, *days: int, place: str = "sun") -> list[dict]:
+    return [{"at": (NOW - timedelta(days=d)).isoformat(), "above_c": above_c, "place": place} for d in days]
+
+
+def test_a_site_that_kept_reading_higher_is_taken_to_be_hotter(world):
+    plain = ask()
+    answer = ask(past_readings=days_ago(2, 1, 2, 3))
+    assert plain["learned"] is None
+    assert answer["learned"] == {"days": 3, "adds_c": pytest.approx(heat_at(answer, 610) - heat_at(plain, 610), abs=0.11)}
+    assert 1 < answer["learned"]["adds_c"] < 2
+
+
+def test_readings_below_our_figure_never_give_work_back(world):
+    plain, answer = ask(), ask(past_readings=days_ago(-3, 1, 2, 3))
+    assert [x["wbgt_c"] for x in answer["slots"]] == [x["wbgt_c"] for x in plain["slots"]]
+    assert answer["learned"] == {"days": 3, "adds_c": 0}
+
+
+def test_what_a_reading_teaches_leaves_out_what_was_already_learned(world):
+    """``above_c`` is what the browser keeps, so it must not grow by feeding on itself."""
+    first = ask(reading=reading(33))
+    again = ask(reading=reading(33), past_readings=days_ago(2, 1, 2, 3))
+    assert again["reading"]["above_c"] == first["reading"]["above_c"]
+    assert again["reading"]["ours_c"] > first["reading"]["ours_c"]
+
+
+def test_a_difference_the_site_states_is_not_learned_a_second_time(world):
+    stated = ask(meter_offset_c=2)
+    both = ask(meter_offset_c=2, past_readings=days_ago(2, 1, 2, 3))
+    assert heat_at(both, 610) == heat_at(stated, 610)
+
+
+def test_too_many_readings_are_refused(world):
+    assert refused(past_readings=days_ago(1, 1) * 401)
+
+
+# --- acting early on an estimate ---------------------------------------------------------------
+
+
+def early(answer: dict, minute: int) -> float:
+    return answer["slots"][minute // 30]["early_c"]
+
+
+def test_on_an_estimate_the_board_acts_half_a_degree_early(world):
+    assert {x["early_c"] for x in ask()["slots"]} == {0.5}
+    lane = ask()["lanes"][0]
+    assert lane["stricter"][20] in ("early", "body")
+
+
+def test_a_reading_takes_the_margin_away_for_the_moment(world):
+    answer = ask(reading=reading(28))
+    assert early(answer, 610) == 0 and 0 < early(answer, 645) < 0.5 and early(answer, 720) == 0.5
+
+
+def test_recorded_weather_needs_no_margin(world):
+    assert {x["early_c"] for x in ask(replay=True)["slots"]} == {0}
+
+
+def test_the_margin_is_not_shown_as_heat(world, monkeypatch):
+    with_margin = [x["wbgt_c"] for x in ask()["slots"]]
+    monkeypatch.setattr(planning, "EARLY_C", 0.0)
+    assert [x["wbgt_c"] for x in ask()["slots"]] == with_margin
+
+
+# --- an airport that says something else altogether ----------------------------------------------
+
+
+def test_when_the_airport_is_far_hotter_than_the_forecast_the_airport_stands(world):
+    world.air_c = 24.0
+    plain = ask()
+    world.airport_warmer_c, world.now = 17.0, NOW + timedelta(minutes=11)
+    answer = ask()
+    assert answer["nearby"]["apart_c"] == 17 and plain["nearby"]["apart_c"] is None
+    assert heat_at(answer, 610) > heat_at(plain, 610) + 5
+
+
+def test_when_the_airport_is_far_cooler_the_forecast_stands(world):
+    plain = ask()
+    world.airport_warmer_c, world.now = -17.0, NOW + timedelta(minutes=11)
+    answer = ask()
+    assert answer["nearby"]["apart_c"] == -17
+    assert heat_at(answer, 610) == pytest.approx(heat_at(plain, 610), abs=0.1)
+
+
+# --- clothes, and places with little wind ---------------------------------------------------------
+
+
+def test_two_layers_bring_every_limit_down_and_leave_the_heat_as_it_is(world):
+    plain, answer = ask(), ask(clothing="double")
+    assert [x["wbgt_c"] for x in answer["slots"]] == [x["wbgt_c"] for x in plain["slots"]]
+    for thick, thin in zip(answer["lanes"][0]["limits"], plain["lanes"][0]["limits"]):
+        assert thick["up_to_c"] == pytest.approx(thin["up_to_c"] - 3)
+    assert sum(filter(None, answer["lanes"][0]["work_min"])) < sum(filter(None, plain["lanes"][0]["work_min"]))
+
+
+def test_a_sealed_suit_is_not_covered(world):
+    assert "sealed suits" in refused(clothing="sealed")
+
+
+def test_where_little_wind_gets_in_it_is_hotter(world):
+    task = {"name": "Trench", "intensity": "moderate", "hours": 3}
+    calm, open_air = ask(tasks=[task | {"place": "sun_calm"}, task | {"place": "sun"}])["lanes"][:2]
+    assert 0.3 < calm["wbgt_c"][20] - open_air["wbgt_c"][20] < 2
+    assert calm["work_min"][20] <= open_air["work_min"][20]
+
+
+# --- asking about another day, and starting at any minute --------------------------------------------
+
+
+def test_tomorrow_can_be_asked_for_before_the_connection_goes(world):
+    today, tomorrow = ask(), ask(days_ahead=1)
+    assert (today["date"], tomorrow["date"]) == ("2026-05-20", "2026-05-21")
+    assert tomorrow["lanes"][-1]["new_arrival_day"] == today["lanes"][-1]["new_arrival_day"] + 1
+
+
+def test_new_arrivals_can_begin_at_any_minute(world):
+    lane = ask(new_arrivals_from=417)["lanes"][-1]
+    assert lane["new_arrivals"] and signal_at(lane, 425)[0] in ("work", "rest")

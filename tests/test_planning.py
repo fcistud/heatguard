@@ -267,7 +267,7 @@ def test_repeat_questions_reuse_the_heat_grid():
 
 
 def test_answers_are_worked_out_one_at_a_time_and_the_weather_is_fetched_before(monkeypatch):
-    everyone_is_fetching = threading.Barrier(6)
+    everyone_is_fetching = threading.Barrier(5)
     working, most = [], []
 
     def work(*_):
@@ -285,9 +285,34 @@ def test_answers_are_worked_out_one_at_a_time_and_the_weather_is_fetched_before(
         (planning.plan, planning.PlanQuestion.model_validate(QUESTION)),
         (planning.site_check, planning.ShiftQuestion.model_validate(QUESTION)),
     ] * 3
-    with ThreadPoolExecutor(6) as people:
-        assert list(people.map(lambda a: a[0](a[1]), asked)) == [{}] * 6
+    with ThreadPoolExecutor(5) as people:
+        assert list(people.map(lambda a: a[0](a[1]), asked[:5])) == [{}] * 5
     assert max(most) == 1
+
+
+def test_the_live_board_never_waits_for_a_report_and_a_long_line_is_turned_away(monkeypatch):
+    done, started = threading.Event(), threading.Event()
+
+    def long_report(*_):
+        started.set()
+        assert done.wait(timeout=20)
+        return {}
+
+    monkeypatch.setattr(planning, "_site_check", long_report)
+    ask = planning.ShiftQuestion.model_validate(QUESTION)
+    with ThreadPoolExecutor(5) as people:
+        waiting = [people.submit(planning.site_check, ask) for _ in range(5)]
+        try:
+            assert started.wait(timeout=20)
+            while planning._ROOM._value:
+                time.sleep(0.01)
+            busy = client.post("/plan", json=QUESTION)
+            assert busy.status_code == 503 and busy.headers["retry-after"] == "60" and "busy" in busy.json()["detail"]
+            live = client.post("/live", json={k: v for k, v in QUESTION.items() if k != "replay_from"})
+            assert live.status_code == 200
+        finally:
+            done.set()
+        assert [x.result(timeout=20) for x in waiting] == [{}] * 5
 
 
 @pytest.mark.parametrize("path", ["/plan", "/site-check"])

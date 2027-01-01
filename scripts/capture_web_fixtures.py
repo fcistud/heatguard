@@ -36,7 +36,8 @@ QUESTIONS = {
     "site_check": ("/site-check", SHIFT),
     # A day in May, before the midday ban begins, on which the board shows every signal.
     "live": ("/live", SHIFT | {
-        "today": None, "reading": None, "new_arrivals_from": None, "replay": True, "replay_on": "2025-05-17",
+        "today": None, "reading": None, "new_arrivals_from": None, "days_ahead": 0,
+        "replay": True, "replay_on": "2025-05-17",
     }),
 }
 

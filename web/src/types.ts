@@ -590,6 +590,8 @@ export interface LiveQuestion extends ShiftQuestion {
   reading: MeterReading | null;
   /** When new arrivals began their hours today, once they have. */
   new_arrivals_from: number | null;
+  /** 1 for tomorrow's timetable. */
+  days_ahead: number;
   replay: boolean;
   replay_on: string | null;
 }

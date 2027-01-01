@@ -248,11 +248,19 @@ class HeatGrid:
     def __init__(
         self, slots: SlotSeries, *,
         meter_offset_c: float | Mapping[Exposure, np.ndarray] = 0.0,
+        early_c: float | np.ndarray = 0.0,
+        clothing_c: float = 0.0,
     ) -> None:
-        """``meter_offset_c`` is what a meter reads above our WBGT: one figure, or one a slot for each place."""
+        """``meter_offset_c`` is what a meter reads above our WBGT: one figure, or one a slot for each place.
+
+        Two more are added before the heat is held against a limit, and never shown as the heat itself.
+        ``early_c`` is there because an estimate can be too low: one figure, or one a slot. ``clothing_c`` is
+        what the crew's clothes add, and the law takes no notice of it.
+        """
         self.slots = slots
         self.meter_offset_c = meter_offset_c
-        self._loads: dict[Exposure, HeatLoad] = {}
+        self.early_c, self.clothing_c = early_c, clothing_c
+        self._loads: dict[tuple[Exposure, str], HeatLoad] = {}
         self._minutes: dict[tuple[Exposure, MetabolicCategory, bool], np.ndarray] = {}
         self._banned: np.ndarray | None = None
         self._first: dict[date, int] = {}
@@ -260,18 +268,26 @@ class HeatGrid:
             self._first.setdefault(start.date(), i)
 
     def load(self, exposure: Exposure) -> HeatLoad:
-        if exposure not in self._loads:
+        """The heat where this work is done, as we show it."""
+        return self._load(exposure, "shown", 0.0)
+
+    def judged(self, exposure: Exposure) -> HeatLoad:
+        """The heat that is held against the limits."""
+        return self._load(exposure, "judged", self.early_c + self.clothing_c)
+
+    def _load(self, exposure: Exposure, use: str, extra_c: float | np.ndarray) -> HeatLoad:
+        key = (exposure, use if np.any(extra_c) else "shown")
+        if key not in self._loads:
             offset = self.meter_offset_c
-            self._loads[exposure] = heat_load(
-                self.slots, exposure,
-                meter_offset_c=offset[exposure] if isinstance(offset, Mapping) else offset,
-            )
-        return self._loads[exposure]
+            if isinstance(offset, Mapping):
+                offset = offset[exposure]
+            self._loads[key] = heat_load(self.slots, exposure, meter_offset_c=offset + extra_c)
+        return self._loads[key]
 
     @property
     def banned(self) -> np.ndarray:
         if self._banned is None:
-            self._banned = banned_mask(self.slots, self.load(Exposure.SUN))
+            self._banned = banned_mask(self.slots, self._load(Exposure.SUN, "legal", self.early_c))
         return self._banned
 
     def limit(self, task: Task, *, new_arrival: bool = False) -> np.ndarray:
@@ -279,7 +295,7 @@ class HeatGrid:
         key = (task.exposure, task.category, new_arrival)
         if key not in self._minutes:
             self._minutes[key] = work_minutes_per_hour(
-                self.load(task.exposure), task.category, _NEW_ARRIVAL if new_arrival else _VETERAN
+                self.judged(task.exposure), task.category, _NEW_ARRIVAL if new_arrival else _VETERAN
             )
         return self._minutes[key]
 
@@ -601,12 +617,13 @@ class Strain:
 def fit_to_strain(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> Strain:
     """Walk the shift once, easing any task during which strain would build up too far.
 
-    A task is eased to one slower pace for its whole length unless easing only its later
+    The work of an hour is spread evenly over it here. The crew does it in one go and then rests, so within an
+    hour the body can be about 0.2 degC warmer than this shows (``tests/test_board.py``). A task is eased to one slower pace for its whole length unless easing only its later
     hours keeps more work. Rest is taken in shade; time off site is taken in an
     air-conditioned room. Core temperature is checked after the rest as well as after the
     work, because it keeps rising for a few minutes once work stops.
     """
-    shade = grid.load(Exposure.SHADE)
+    shade = grid.judged(Exposure.SHADE)
     limit = [int(grid.lawful(t)[i]) for i, t in zip(slots, tasks)]
     Row = tuple[int, float, float]  # work minutes per hour, core temperature, sweat
 
@@ -619,7 +636,7 @@ def fit_to_strain(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -
         for part, cycle in parts:
             owed = 0.0
             for j in part:
-                i, load, before = slots[j], grid.load(tasks[j].exposure), hydration.sweat_l(state)
+                i, load, before = slots[j], grid.judged(tasks[j].exposure), hydration.sweat_l(state)
                 exact = cycle * SLOT_MINUTES / 60 + owed
                 work = int(exact)
                 owed = exact - work
@@ -787,7 +804,7 @@ def new_arrival_minutes(
     take = min(len(slots), max(1, int(ramp * len(slots) + 1e-9)))  # round down: never over
     if grid.slots.site.country == "SG":
         take = min(take, singapore.hours_for_new_arrivals(days_in) * SLOTS_PER_HOUR)
-        if task.exposure is Exposure.SUN:
+        if task.exposure.sunny:
             allowed = [
                 0 if singapore.too_soon_for_midday_sun(days_in, grid.slots.starts[i]) else m
                 for i, m in zip(slots, allowed)
@@ -1065,7 +1082,7 @@ def levers(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> list[L
         "shade_tasks": replace(
             request,
             tasks=tuple(
-                replace(t, exposure=Exposure.SHADE) if t.exposure is Exposure.SUN else t
+                replace(t, exposure=Exposure.SHADE) if t.exposure.sunny else t
                 for t in request.tasks
             ),
         ),

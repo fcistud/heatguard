@@ -24,6 +24,7 @@ from .wbgt import estimate_wbgt_arrays, stull_wet_bulb
 
 SLOT_MINUTES = 30
 _INDOOR_AIR_SPEED_MS = 0.3  # still air inside a building shell
+_CALM_SHARE_OF_WIND = 0.5   # in a trench, a walled yard or between buildings
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +126,8 @@ def heat_load(
     """WBGT and radiant load per slot for work in the sun, in shade, or indoors.
 
     Shade removes the direct beam and keeps diffuse light, so it is a cautious estimate
-    for a proper canopy. ``meter_offset_c`` shifts WBGT by what the site's own meter reads
+    for a proper canopy. Where little wind gets in we count half of the forecast's, which adds
+    about 1 degC of WBGT in strong sun. ``meter_offset_c`` shifts WBGT by what the site's own meter reads
     above (or below) this estimate: one figure for every slot, or a figure for each.
     """
     valid = slots.valid
@@ -136,6 +138,8 @@ def heat_load(
     elif exposure is Exposure.INDOOR:
         shortwave, direct = np.zeros_like(shortwave), np.zeros_like(direct)
         wind = np.full_like(wind, _INDOOR_AIR_SPEED_MS)
+    elif exposure is Exposure.SUN_CALM:
+        wind = wind * _CALM_SHARE_OF_WIND
 
     wbgt = np.full(len(slots), np.nan)
     globe = np.full(len(slots), np.nan)

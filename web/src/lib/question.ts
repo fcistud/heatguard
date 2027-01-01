@@ -211,6 +211,7 @@ export function liveQuestion(form: SiteForm, extras: LiveExtras = {}, replayOn: 
     today: extras.today ?? null,
     reading: (live && extras.reading) || null,
     new_arrivals_from: (live ? extras.newArrivalsFrom : null) ?? null,
+    days_ahead: 0,
     replay: !live,
     replay_on: replayOn || null,
   };

@@ -46,14 +46,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# GCP project IDs are never bare display names — e.g. use heatguard-500111 not "heatguard".
-if [[ "${PROJECT}" == "heatguard" ]]; then
-  echo "Note: GCP project ID is likely heatguard-500111 (not 'heatguard'). Trying to detect…" >&2
-  if gcloud projects describe heatguard-500111 --format='value(projectId)' >/dev/null 2>&1; then
-    PROJECT=heatguard-500111
-  fi
-fi
-
 if [[ -z "${PROJECT}" || "${PROJECT}" == "(unset)" ]]; then
   echo "Set GCP project: gcloud config set project YOUR_ID  or  GCP_PROJECT=... $0" >&2
   exit 1

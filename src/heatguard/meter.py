@@ -61,7 +61,7 @@ def _check(
     hottest = float(grid.load(task.exposure).wbgt_c[at:at + len(run)].max())
 
     up_to = highest(grid, task, work, new_arrivals)
-    if work < 60 * worktables.work_fraction(hottest, task.category, not new_arrivals)[0]:
+    if work < 60 * worktables.work_fraction(hottest + grid.clothing_c, task.category, not new_arrivals)[0]:
         # The table would allow more. Body heat set this pace, and we only checked it at the heat
         # we expect.
         up_to = min(up_to, round(hottest, 1))
@@ -75,7 +75,7 @@ def _check(
 
 def highest(grid: HeatGrid, task: Task, work_min: int, new_arrivals: bool) -> float:
     """The highest reading that allows this much work, by the published table and by law."""
-    limit = worktables.highest_wbgt(work_min, task.category, acclimatized=not new_arrivals)
+    limit = worktables.highest_wbgt(work_min, task.category, acclimatized=not new_arrivals) - grid.clothing_c
     rule = calendar_ban.GCC_BANS.get(grid.slots.site.country)
     if task.exposure.outdoor and rule and rule.wbgt_cutoff_c is not None:
         return min(limit, rule.wbgt_cutoff_c)

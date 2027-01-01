@@ -2,7 +2,8 @@
 
 The shift plan speaks in half hours and in minutes of work an hour. A crew needs one word: work, drink, rest
 or stop. This module turns the first into the second for one day. It uses the plan's own grid, limits and walk
-through the shift (``planner.fit_to_strain``), so the board and the plan cannot disagree.
+through the shift (``planner.fit_to_strain``). The plan has the crew do its tasks in turn, and the board
+gives every task the whole shift, so for the same half hour the two can differ by one step.
 
 * **Law first.** Outdoor work stops for a ban, whatever the heat.
 * **Then the limits.** Where they allow no work, or body heat has built up too far, the signal is stop.
@@ -17,22 +18,18 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import date
 from itertools import groupby
-
-import numpy as np
 
 from . import calendar_ban, crew_card, planner
 from .planner import HORIZON_SLOTS, HeatGrid, ShiftPattern, Task
-from .slots import SLOT_MINUTES, SlotSeries
-from .types import Exposure
-from .weather.nearby import fade
+from .slots import SLOT_MINUTES
 
 WORK, REST, STOP, OFF = "work", "rest", "stop", "off"
 
 HORIZON_MIN = HORIZON_SLOTS * SLOT_MINUTES
 HOUR = 60
-# Two minutes to drink, ending 20, 40 and 60 minutes into each hour of work.
+# Two minutes to drink, ending 20, 40 and 60 minutes into each hour of work. A crew at rest drinks as it rests.
 DRINK_MINUTES, DRINK_AT = 2, (18, 38, 58)
 COOL_L_PER_H, COOL_DRINK_ML = 0.3, 250  # up to this need, one drink an hour is enough
 # Stops that come and go with the weather. A half hour of work squeezed between them helps nobody.
@@ -56,6 +53,7 @@ class Stretch:
 
 @dataclass(frozen=True, slots=True)
 class Lane:
+    day: date
     task: Task
     new_arrivals: bool
     stretches: tuple[Stretch, ...]     # from midnight to 06:00 the next morning, with no gaps
@@ -63,35 +61,6 @@ class Lane:
     drink_ml: int
     pace: tuple[int | None, ...]       # minutes of work an hour in each half hour, None off shift
     wbgt_c: tuple[float | None, ...]   # where this task is done
-
-
-def offsets(
-    slots: SlotSeries, place: Exposure, estimate_c: np.ndarray, measured_c: float, at: datetime,
-    standing_c: float = 0.0,
-) -> dict[Exposure, np.ndarray] | None:
-    """What to add to our WBGT in every slot once somebody has measured it: all of the difference in that
-    half hour, and less the further away in time.
-
-    ``estimate_c`` is our figure for the kind of place it was measured in, without ``standing_c``, the
-    difference this site always has. A reading above our figure raises it everywhere. One below only counts
-    for the same kind of place: a cloud over the meter cools nobody who was in the shade already.
-    None when we have no figure for that half hour.
-    """
-    here = slot_at(slots, at)
-    if here is None or not np.isfinite(estimate_c[here]):
-        return None
-    step = timedelta(minutes=slots.minutes)
-    away = [max(start - at, at - start - step, timedelta(0)) for start in slots.starts]
-    extra = (measured_c - estimate_c[here] - standing_c) * np.array([fade(x) for x in away])
-    return {
-        where: standing_c + (extra if where is place else np.maximum(extra, 0.0)) for where in Exposure
-    }
-
-
-def slot_at(slots: SlotSeries, at: datetime) -> int | None:
-    """The slot a moment falls in."""
-    step = timedelta(minutes=slots.minutes)
-    return next((i for i, start in enumerate(slots.starts) if start <= at < start + step), None)
 
 
 def lanes(
@@ -199,7 +168,7 @@ def _lane(
                 minute[m] = (REST, "cycle") if resting else (WORK, "")
             drinks += [
                 hour + at for at in DRINK_AT
-                if hour + at + DRINK_MINUTES <= finish
+                if hour + at + DRINK_MINUTES <= finish and minute[hour + at][0] == WORK
                 and (at == DRINK_AT[-1] or need[(hour + at) // SLOT_MINUTES] > COOL_L_PER_H)
             ]
     stretches, m = [], 0
@@ -211,6 +180,7 @@ def _lane(
     most = max((need[s] for s, minutes in pace.items() if minutes), default=0.0)
     heat = grid.load(task.exposure).wbgt_c[base:base + HORIZON_SLOTS]
     return Lane(
+        day=grid.slots.starts[base].date(),
         task=task,
         new_arrivals=new_arrivals,
         stretches=tuple(stretches),

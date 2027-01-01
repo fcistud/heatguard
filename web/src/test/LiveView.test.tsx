@@ -47,13 +47,17 @@ async function minutes(n: number) {
 async function settle() {
   for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(500));
 }
-/** The server answers with the time at the site, which moves on with the test's clock. */
+/** The server answers with the time at the site, which moves on with the test's clock, and for tomorrow when asked. */
 function serve(answer: LiveResponse) {
-  live.mockImplementation(async () => {
+  live.mockImplementation(async ({ days_ahead }) => {
     const at = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 19);
-    return structuredClone(answer.now ? { ...answer, now: `${at}+04:00` } : answer);
+    const date = new Date(Date.parse(answer.date) + days_ahead * 864e5).toISOString().slice(0, 10);
+    return structuredClone(answer.now ? { ...answer, date, now: `${at}+04:00` } : answer);
   });
 }
+const offline = () => live.mockRejectedValue(new ApiError("Could not reach the HeatGuard API.", 0));
+/** The questions about today, the last one first. */
+const asked = () => live.mock.calls.map(([question]) => question).filter((q) => !q.days_ahead).reverse();
 const heat = () => screen.getByRole("region", { name: "Heat at the site" }).textContent?.replaceAll("\u00a0", " ");
 const word = () => document.querySelector(".board-word")?.textContent;
 const tile = (name: string) =>
@@ -143,16 +147,137 @@ describe("LiveView", () => {
 
   it("carries on without a connection, and says so", async () => {
     await show("06:10:00");
-    live.mockRejectedValue(new ApiError("Could not reach the HeatGuard API.", 0));
+    offline();
     await minutes(5);
-    expect(live).toHaveBeenCalledTimes(2);
+    expect(asked()).toHaveLength(2);
     expect(screen.getByText(/No connection since 06:10/)).toBeInTheDocument();
     await minutes(4);
     expect(word()).toBe("Drink");
   });
 
+  it("never takes the board down because a reading ran out without a connection", async () => {
+    vi.setSystemTime(new Date("2025-05-17T06:10:00+04:00"));
+    const at = new Date("2025-05-17T03:12:00+04:00").toISOString();
+    localStorage.setItem("heatguard-board", JSON.stringify({ place: "dubai", reading: { wbgt_c: 26, at, place: "sun" } }));
+    await show("06:10:00");
+    expect(asked()[0].reading).toMatchObject({ wbgt_c: 26 });
+    offline();
+    await minutes(4);
+    expect(asked()[0].reading).toBeNull();
+    expect(word()).toBe("Work");
+    expect(screen.getByText(/No connection since 06:10/)).toBeInTheDocument();
+  });
+
+  it("opens without a connection, the same day and the next morning", async () => {
+    const open = async (time: string) => {
+      vi.setSystemTime(new Date(`${time}+04:00`));
+      const view = render(<LiveView form={DEFAULT_FORM} onChange={vi.fn()} replay={null} onReplay={vi.fn()} />);
+      await settle();
+      return view;
+    };
+    const first = await show("06:10:00");
+    first.unmount();
+    offline();
+    const again = await open("2025-05-17T06:50:00");
+    expect(word()).toBe("Rest");
+    expect(screen.getByText(/No connection since 06:10/)).toBeInTheDocument();
+    again.unmount();
+    const next = await open("2025-05-18T07:10:00");
+    expect(word()).toBe("Work");
+    expect(screen.getByText(/No connection since yesterday at 06:10/)).toBeInTheDocument();
+    next.unmount();
+    await open("2025-05-19T07:10:00"); // a forecast that never saw this day
+    expect(word()).toBeUndefined();
+    expect(screen.getByRole("alert")).toHaveTextContent(/cannot reach HeatGuard/);
+  });
+
+  it("uses the timetable it kept while a weak connection takes its time", async () => {
+    (await show("06:10:00")).unmount();
+    live.mockImplementation(() => new Promise(() => undefined));
+    render(<LiveView form={DEFAULT_FORM} onChange={vi.fn()} replay={null} onReplay={vi.fn()} />);
+    await settle();
+    expect(word()).toBeUndefined();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(word()).toBe("Work");
+  });
+
+  it("says so when new hours need a connection", async () => {
+    await show("04:40:00");
+    offline();
+    fireEvent.click(screen.getByRole("button", { name: "Start work now" }));
+    await settle();
+    expect(screen.getByText(/06:00–18:00: other hours need a connection/)).toBeInTheDocument();
+    expect(word()).toBe("Off shift");
+  });
+
+  it("shows tomorrow once today's shift is over", async () => {
+    await show("17:58:00");
+    expect(screen.queryByRole("heading", { name: "Tomorrow’s shift" })).not.toBeInTheDocument();
+    await minutes(3);
+    expect(word()).toBe("Off shift");
+    expect(screen.getByRole("heading", { name: "Tomorrow’s shift" })).toBeInTheDocument();
+  });
+
+  describe("with new arrivals beside the crew", () => {
+    const strip = () => screen.queryByRole("region", { name: "New arrivals" });
+    const withArrivals = ({ lanes }: LiveResponse) => {
+      lanes[0].stretches = [
+        { signal: "work", reason: "", start_min: 360, end_min: 560 }, { signal: "stop", reason: "heat", start_min: 560, end_min: 1080 },
+        { signal: "off", reason: "", start_min: 1080, end_min: 1800 },
+      ];
+      lanes[0].drinks = [];
+      lanes.push({
+        ...structuredClone(lanes[2]), new_arrivals: true, new_arrival_day: 1, drinks: [], stretches: [
+          { signal: "work", reason: "", start_min: 360, end_min: 540 }, { signal: "stop", reason: "new", start_min: 540, end_min: 1080 },
+          { signal: "off", reason: "", start_min: 1080, end_min: 1800 },
+        ],
+      });
+    };
+
+    it("stops them while the crew goes on, with a sound of its own, until somebody answers", async () => {
+      await show("08:58:00", withArrivals);
+      fireEvent.click(screen.getByRole("button", { name: "Turn on the alarm" }));
+      await act(() => vi.advanceTimersByTimeAsync(50));
+      played();
+      expect(strip()).toHaveTextContent(/New arrivalsSnagging, day 2 in the heatWork/);
+      await minutes(2.5);
+      expect(word()).toBe("Work");
+      expect(strip()).toHaveTextContent("New arrivals have done their hours in the heat for today.");
+      expect(played().every((t) => t.type === "triangle")).toBe(true); // not the crew's own stop
+      await minutes(3);
+      expect(played().length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole("button", { name: "New arrivals have stopped" }));
+      await minutes(3);
+      expect(played()).toHaveLength(0);
+      const kept = JSON.parse(localStorage.getItem("heatguard-record") ?? "[]") as { what: string; task: string }[];
+      expect(kept.filter((e) => e.task === "New arrivals: Snagging").map((e) => e.what)).toEqual([
+        "Work", "Stop, hours done", "New arrivals have stopped",
+      ]);
+    });
+
+    it("lets the crew's own stop speak for everyone", async () => {
+      await show("09:18:00", (a) => {
+        withArrivals(a);
+        a.lanes[3].stretches[0].end_min = 560;
+        a.lanes[3].stretches[1].start_min = 560;
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Turn on the alarm" }));
+      await minutes(2.5);
+      expect(word()).toBe("Stop");
+      expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "New arrivals have stopped" })).not.toBeInTheDocument();
+    });
+
+    it("leaves the strip out when theirs is the signal on the board", async () => {
+      await show("09:10:00", withArrivals);
+      fireEvent.click(screen.getByRole("button", { name: /^New arrivals: Snagging/ }));
+      expect(word()).toBe("Stop");
+      expect(strip()).not.toBeInTheDocument();
+    });
+  });
+
   it("offers to try again when there is no answer at all", async () => {
-    live.mockRejectedValue(new ApiError("Could not reach the HeatGuard API.", 0));
+    offline();
     vi.setSystemTime(new Date("2025-05-17T06:10:00+04:00"));
     render(<LiveView form={DEFAULT_FORM} onChange={vi.fn()} replay={null} onReplay={vi.fn()} />);
     await settle();
@@ -185,14 +310,14 @@ describe("LiveView", () => {
     serve(answer);
     fireEvent.click(screen.getByRole("button", { name: "Use this reading" }));
     await settle();
-    expect(live.mock.lastCall?.[0].reading).toMatchObject({ wbgt_c: 33.5, place: "sun" });
+    expect(asked()[0].reading).toMatchObject({ wbgt_c: 33.5, place: "sun" });
     expect(heat()).toMatch(
       /Your meter read 33\.5 °C in the sun at 09:40, 3\.4 °C above our figure.*next one by 10:40/,
     );
     expect(heat()).not.toMatch(/not air temperature/);
     fireEvent.click(screen.getByRole("button", { name: "Remove the last reading" }));
     await settle();
-    expect(live.mock.lastCall?.[0].reading).toBeNull();
+    expect(asked()[0].reading).toBeNull();
   });
 
   it("asks whether a very high reading is the air temperature", async () => {
@@ -225,7 +350,7 @@ describe("LiveView", () => {
     expect(rest).toHaveLength(4);
     expect(rest.every((t) => t.type === "triangle")).toBe(true);
     await minutes(5); // a fresh forecast in between changes nothing
-    expect(live).toHaveBeenCalledTimes(2);
+    expect(asked()).toHaveLength(2);
     expect(played()).toHaveLength(0);
   });
 
@@ -380,7 +505,7 @@ describe("LiveView", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Start work now" }));
     await settle();
-    expect(live.mock.lastCall?.[0].today).toEqual({ start_min: 280, end_min: 1080, break_start_min: 660, break_min: 240 });
+    expect(asked()[0].today).toEqual({ start_min: 280, end_min: 1080, break_start_min: 660, break_min: 240 });
     expect(word()).toBe("Work");
     fireEvent.click(screen.getByRole("button", { name: "End the shift" }));
     expect(word()).toBe("Off shift");
@@ -391,7 +516,7 @@ describe("LiveView", () => {
   it("plays a past day, labelled as one, and goes straight to any signal", async () => {
     const { onReplay } = await show(null);
     expect(screen.getByText("Replay of Saturday 17 May 2025.")).toBeInTheDocument();
-    expect(live.mock.lastCall?.[0]).toMatchObject({ replay: true, replay_on: "2025-05-17", today: null, reading: null });
+    expect(asked()[0]).toMatchObject({ replay: true, replay_on: "2025-05-17", today: null, reading: null });
     expect(word()).toBe("Work");
     fireEvent.click(within(tile("Stop")).getByRole("button"));
     expect(word()).toBe("Stop");

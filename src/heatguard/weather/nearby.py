@@ -213,16 +213,43 @@ def corrected(
 
     ``at_airport`` is our forecast for the airport.
     """
+    apart = _apart(report, at_airport)
+    if apart is None or abs(apart[0]) > MOST_AIR_C or abs(apart[1]) > MOST_DEW_POINT_C:
+        return None
+    return _moved(samples, report.at, apart, weight(km))
+
+
+def contradicted(
+    samples: Sequence[Weather], report: Report, at_airport: Sequence[Weather]
+) -> tuple[tuple[Weather, ...], float] | None:
+    """What to go by when an airport is so far from our forecast for it that one of the two must be wrong.
+
+    We can't tell which one it is, so the hotter of them stands. Gives the weather, and how many degrees the
+    airport reports above our forecast. None when the two are close enough to be weather.
+    """
+    apart = _apart(report, at_airport)
+    if apart is None or abs(apart[0]) <= MOST_AIR_C:
+        return None
+    return (_moved(samples, report.at, apart, 1.0) if apart[0] > 0 else tuple(samples)), apart[0]
+
+
+def _apart(report: Report, at_airport: Sequence[Weather]) -> tuple[float, float, float] | None:
+    """Air temperature, dew point and wind: the airport's report, less our forecast for it."""
     had = _at(at_airport, report.at)
     if had is None or not all(map(math.isfinite, had)):
         return None
-    air, dew = report.tdb_c - had[0], report.dew_point_c - had[1]
     wind = 0.0 if report.wind_ms is None else report.wind_ms - had[2]
-    if abs(air) > MOST_AIR_C or abs(dew) > MOST_DEW_POINT_C:
-        return None
+    return report.tdb_c - had[0], report.dew_point_c - had[1], wind
+
+
+def _moved(
+    samples: Sequence[Weather], at: datetime, apart: tuple[float, float, float], share: float
+) -> tuple[Weather, ...]:
+    """The forecast with this share of a difference added, less and less of it away from ``at``."""
+    air, dew, wind = apart
     out = []
     for w in samples:
-        k = weight(km) * fade(w.timestamp - report.at)
+        k = share * fade(w.timestamp - at)
         tdb = w.tdb_c + k * air
         damp = min(tdb, dew_point_c(w.tdb_c, w.rh_pct) + k * dew)
         out.append(replace(

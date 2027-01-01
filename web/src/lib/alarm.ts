@@ -6,7 +6,7 @@
  */
 import type { Signal } from "./board";
 
-export type Cue = Exclude<Signal, "off"> | "soon";
+export type Cue = Exclude<Signal, "off"> | "soon" | "arrivals";
 
 /** Pitch in Hz, when it starts and how long it lasts, in seconds. */
 type Note = [pitch: number, at: number, length: number];
@@ -30,6 +30,11 @@ const TUNES: Record<Cue, { notes: Note[]; wave: OscillatorType; loudness: number
     notes: Array.from({ length: 12 }, (_, i): Note => [i % 2 ? 750 : 1000, i * 0.5, 0.48]),
     wave: "square", loudness: 0.8, buzz: [500, 100, 500, 100, 500, 100, 500],
   },
+  // One long and two short: new arrivals rest or stop, and the rest of the crew goes on.
+  arrivals: {
+    notes: twice([[784, 0, 0.5], [988, 0.56, 0.16], [988, 0.82, 0.16]], 1.5), wave: "triangle", loudness: 1,
+    buzz: [500, 100, 150, 100, 150],
+  },
   // Five minutes to a stop.
   soon: { notes: [[587, 0, 0.35], [587, 0.6, 0.35]], wave: "triangle", loudness: 0.6, buzz: [200, 200, 200] },
 };
@@ -38,6 +43,7 @@ export class Alarm {
   private context: AudioContext | null = null;
   private out: AudioNode | null = null;
   private playing: OscillatorNode[] = [];
+  private until = 0;
 
   /** Must be called from a tap: browsers keep a page silent until someone touches it. */
   async wake(): Promise<boolean> {
@@ -61,15 +67,25 @@ export class Alarm {
     return this.awake;
   }
 
-  /** Cuts off whatever was sounding. */
-  play(cue: Cue): void {
+  /** Cuts off whatever was sounding. Two cues sound one after the other. */
+  play(...cues: Cue[]): void {
     this.hush();
-    const { notes, wave, loudness, buzz } = TUNES[cue];
-    navigator.vibrate?.(buzz);
+    if (!cues.length) return;
+    navigator.vibrate?.(TUNES[cues[0]].buzz);
+    if (!this.context) return;
+    let begin = this.context.currentTime + 0.03;
+    for (const cue of cues) {
+      this.playing.push(...this.sound(cue, begin));
+      begin += Math.max(...TUNES[cue].notes.map(([, at, length]) => at + length)) + 0.6;
+    }
+    this.until = begin;
+  }
+
+  private sound(cue: Cue, begin: number): OscillatorNode[] {
     const { context, out } = this;
-    if (!context || !out) return;
-    const begin = context.currentTime + 0.03;
-    this.playing = notes.map(([pitch, at, length]) => {
+    const { notes, wave, loudness } = TUNES[cue];
+    if (!context || !out) return [];
+    return notes.map(([pitch, at, length]) => {
       const tone = context.createOscillator();
       const volume = context.createGain();
       tone.type = wave;
@@ -95,7 +111,12 @@ export class Alarm {
       }
     }
     this.playing = [];
+    this.until = 0;
     navigator.vibrate?.(0);
+  }
+
+  get busy(): boolean {
+    return this.context !== null && this.context.currentTime < this.until;
   }
 
   /** A phone call or a locked screen can put the sound to sleep. */

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pytest
 
-from heatguard import board, calendar_ban, planner
+from heatguard import board, calendar_ban, hydration, planner
 from heatguard.board import OFF, REST, STOP, WORK
 from heatguard.planner import HeatGrid, ShiftPattern, Task
 from heatguard.sites import get_site
@@ -218,10 +218,12 @@ def test_the_board_and_the_plan_agree_on_a_day_of_one_task(grids):
 # --- drinking -----------------------------------------------------------------------------
 
 
-def test_in_the_heat_there_is_a_drink_every_twenty_minutes_of_the_shift():
-    lane = one(made(tdb=33, rh=35, sun=700), HEAVY, ShiftPattern(at(6), at(12)))
+def test_in_the_heat_there_is_a_drink_every_twenty_minutes_of_work():
+    lane = one(made(tdb=30, rh=35, sun=500), HEAVY, ShiftPattern(at(6), at(12)))
+    day = minutes(lane)
     drinks = [m for m in lane.drinks if m >= at(7)]
-    assert drinks == list(range(at(7) + 18, at(12), 20))
+    assert drinks == [m for m in range(at(7) + 18, at(12), 20) if day[m][0] == WORK]
+    assert len(drinks) >= 5 and any(day[m][0] == REST for m in range(at(7) + 18, at(12), 20))
     assert 200 <= lane.drink_ml <= 450
 
 
@@ -245,7 +247,7 @@ def test_a_drink_is_never_called_during_a_stop_a_break_or_off_shift(boards, key)
 
 def test_a_shift_that_starts_late_counts_its_hours_from_then():
     grid = made(tdb=33, rh=35, sun=700)
-    lane = one(grid, HEAVY, ShiftPattern(at(7, 7), at(12)))
+    lane = one(grid, MODERATE, ShiftPattern(at(7, 7), at(12)))
     day, pace = minutes(lane), lane.pace[15]
     assert day[at(7, 6)] == (OFF, "") and day[at(7, 7)][0] == WORK
     assert day[at(7, 7) + pace - 1][0] == WORK and day[at(7, 7) + pace] == (REST, "cycle")
@@ -298,35 +300,30 @@ def test_a_day_without_a_midnight_is_refused(grids):
         board.lanes(grids("dubai"), date(2020, 1, 1), STRAIGHT, [LIGHT])
 
 
-# --- a reading at the site ------------------------------------------------------------
-
-
-@pytest.fixture(scope="module")
-def day():
-    return made(tdb=38, rh=40, site="dubai").slots
-
-
-def test_a_reading_replaces_our_figure_then_fades(day):
-    ours, at = np.full(len(day), 30.0), day.starts[20] + timedelta(minutes=5)
-    extra = board.offsets(day, Exposure.SUN, ours, 32.0, at)[Exposure.SUN]
-    assert extra[20] == 2.0, "in its own half hour the board shows what the meter showed"
-    assert 1.6 < extra[21] < 1.8 and 0.7 < extra[26] < 0.8
-    assert (np.diff(extra[20:]) < 0).all()
-
-
-def test_a_low_reading_in_the_sun_does_not_cool_the_shade(day):
-    ours, at = np.full(len(day), 30.0), day.starts[20]
-    low = board.offsets(day, Exposure.SUN, ours, 28.0, at)
-    assert low[Exposure.SUN][20] == -2 and not low[Exposure.SHADE].any() and not low[Exposure.INDOOR].any()
-    high = board.offsets(day, Exposure.SHADE, ours, 32.0, at)
-    assert all(high[where][20] == 2 for where in Exposure)
-
-
-def test_a_reading_comes_on_top_of_the_difference_a_site_always_has(day):
-    ours, at = np.full(len(day), 30.0), day.starts[20]
-    got = board.offsets(day, Exposure.SUN, ours, 32.0, at, standing_c=1.0)[Exposure.SUN]
-    assert got[20] == 2.0 and got[-1] == pytest.approx(1.0, abs=0.05)
-
-
-def test_a_reading_from_another_day_has_nothing_to_say(day):
-    assert board.offsets(day, Exposure.SUN, np.full(len(day), 30.0), 32.0, day.starts[0] - timedelta(days=3)) is None
+@pytest.mark.parametrize("key", CITIES)
+def test_body_heat_stays_close_to_its_limit_on_the_minutes_the_board_shows(grids, key):
+    """The walk spreads an hour's work evenly. The board has it done in one go, which is a little hotter."""
+    grid = grids(key)
+    for day in sorted(grid.days(at(18)), key=lambda d: -np.nanmax(
+        grid.load(Exposure.SUN).wbgt_c[(i := grid.day_start(d)):i + 48]
+    ))[::30]:
+        base, state, highest = grid.day_start(day), None, 0.0
+        lane = board.lanes(grid, day, ShiftPattern(at(5), at(18), at(11), 240), [HEAVY])[0]
+        shade, sun = grid.load(Exposure.SHADE), grid.load(Exposure.SUN)
+        for x in lane.stretches:
+            if x.signal == OFF:
+                continue
+            for begin in range(x.start_min, x.end_min, 15):
+                i, work = base + begin // 30, x.signal == WORK
+                load = sun if work else shade
+                air = planner._BREAK_ROOM if x.reason == "break" else {
+                    "tdb_c": float(load.tdb_c[i]), "globe_c": float(load.globe_c[i]),
+                    "wind_ms": float(load.wind_ms[i]), "rh_pct": float(load.rh_pct[i]),
+                }
+                effort = HEAVY.category if work else MetabolicCategory.REST
+                state = hydration.advance(
+                    hydration.ShiftSegment(min(15, x.end_min - begin), effort.met, **air), state
+                )
+                if work or x.reason == "cycle":
+                    highest = max(highest, hydration.core_c(state))
+        assert highest <= hydration.CORE_TEMP_LIMIT_C + 0.25, (key, day, highest)

@@ -9,6 +9,7 @@ import math
 import threading
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
@@ -18,7 +19,7 @@ import numpy as np
 import tzfpy
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from . import board, borders, calendar_ban, crew_card, meter, planner, season_check, singapore
+from . import board, borders, calendar_ban, crew_card, meter, planner, season_check, singapore, site_meter, worktables
 from .sites import get_site
 from .slots import SLOT_MINUTES, build_slots
 from .types import Exposure, MetabolicCategory, Site
@@ -27,6 +28,14 @@ from .weather.live import ATTRIBUTION, LIVE, WeatherFeed, WeatherUnavailable, en
 
 PLAN_DAYS = 4
 MAX_TASKS = 4  # the task-order search grows with every extra task
+
+# An estimate can be too low, so the board and the plan act as if it were this much hotter. What that saves and
+# what it costs is in docs/ROI_AND_CLAIMS.md. After a reading at the site it starts from nothing and comes back
+# over an hour.
+EARLY_C = 0.5
+
+# What clothes add to the heat (ISO 7243:2017, annex F). No such figure makes a sealed suit safe to plan for.
+CLOTHING_C = {"normal": 0.0, "double": 3.0}
 
 COUNTRIES: dict[str, tuple[str, str | None]] = {  # name, time zone (None: look it up)
     "AE": ("United Arab Emirates", "Asia/Dubai"),
@@ -47,6 +56,10 @@ class PlanningError(ValueError):
     """The request cannot be planned as asked. The message is written for the user."""
 
 
+class Busy(RuntimeError):
+    """Too many plans and reports are being worked out at once."""
+
+
 def _on_the_half_hour(value: int) -> int:
     if value % SLOT_MINUTES:
         raise ValueError("times must be on the hour or half hour")
@@ -60,6 +73,7 @@ def _one_line(value: str) -> str:
 
 Minute = Annotated[int, AfterValidator(_on_the_half_hour)]
 Line = Annotated[str, AfterValidator(_one_line)]
+Place = Literal["sun", "sun_calm", "shade", "indoor"]
 
 
 class _Input(BaseModel):
@@ -114,7 +128,7 @@ class LimitsInput(_Input):
 class TaskInput(_Input):
     name: Line = Field(..., min_length=1, max_length=40)
     intensity: Literal["light", "moderate", "heavy", "very_heavy"]
-    place: Literal["sun", "shade", "indoor"]
+    place: Place
     hours: float = Field(..., gt=0, le=12)
     critical: bool = Field(False, description="the programme waits for it: gets the best hours")
 
@@ -144,6 +158,18 @@ class ShiftQuestion(_Input):
     meter_offset_c: float = Field(
         0.0, ge=-5, le=8, description="site WBGT meter reading minus our estimate, degC"
     )
+    clothing: Literal["normal", "double", "sealed"] = Field("normal", description=(
+        "work clothes or one layer of coveralls, coveralls over other clothes, or a waterproof or chemical suit"
+    ))
+
+    @model_validator(mode="after")
+    def _has_limits(self) -> "ShiftQuestion":
+        if self.clothing not in CLOTHING_C:
+            raise ValueError(
+                "these limits don't cover waterproof, chemical or other sealed suits. Ask an occupational "
+                "hygienist how long the crew can work in them"
+            )
+        return self
 
     def to_request(self) -> planner.PlanRequest:
         return planner.PlanRequest(
@@ -161,7 +187,29 @@ class ShiftQuestion(_Input):
         )
 
 
-class PlanQuestion(ShiftQuestion):
+class PastReadingInput(_Input):
+    """An earlier reading at the site, as what it added to our figure then: ``above_c`` in its answer."""
+
+    at: AwareDatetime
+    above_c: float = Field(..., ge=-45, le=45)
+    place: Place = "sun"
+
+
+class ForecastQuestion(ShiftQuestion):
+    """About days still to come, which the site's own readings so far have something to say about."""
+
+    past_readings: list[PastReadingInput] = Field([], max_length=400)
+
+    def learned(self, site: Site) -> tuple[site_meter.PastReading, ...]:
+        """What the readings showed beyond the difference that the site says it always has."""
+        tz = ZoneInfo(site.tz)
+        return tuple(
+            site_meter.PastReading(r.at.astimezone(tz), r.above_c - self.meter_offset_c, Exposure(r.place))
+            for r in self.past_readings
+        )
+
+
+class PlanQuestion(ForecastQuestion):
     replay_from: date | None = Field(
         None, description="plan past days starting here instead of the coming days"
     )
@@ -194,15 +242,16 @@ class ReadingInput(_Input):
 
     wbgt_c: float = Field(..., ge=5, le=50)
     at: AwareDatetime
-    place: Literal["sun", "shade", "indoor"] = "sun"
+    place: Place = "sun"
 
 
-class LiveQuestion(ShiftQuestion):
+class LiveQuestion(ForecastQuestion):
     today: TodayInput | None = Field(None, description="hours for today, when they are not the usual ones")
     reading: ReadingInput | None = None
-    new_arrivals_from: Minute | None = Field(
+    new_arrivals_from: int | None = Field(
         None, ge=0, le=1800, description="when new arrivals began their hours today, once they have"
     )
+    days_ahead: int = Field(0, ge=0, le=2, description="1 for tomorrow's timetable, 0 for today's")
     replay: bool = Field(False, description="run a day of last summer instead of today")
     replay_on: date | None = Field(None, description="which day. Left out: one with the most to show")
 
@@ -250,20 +299,54 @@ def resolve_site(spec: SiteInput) -> Site:
 _MAX_GRIDS = 16
 _grids: OrderedDict[tuple, planner.HeatGrid] = OrderedDict()
 
-# One answer is worked out at a time, and the weather for it is fetched before its turn. Python's
+_grids_lock = threading.Lock()
+
+# One plan or report is worked out at a time, and the weather for it is fetched before its turn. Python's
 # threads can't compute side by side, and six at once took five times as long as one by one.
 _TURN = threading.Lock()
+# The live board has a turn of its own, so that it never waits for somebody's season report.
+_LIVE_TURN = threading.Lock()
+# One at work and four in line. More than that would be given up on before their turn came.
+_ROOM = threading.BoundedSemaphore(5)
 
 
-def _grid(site: Site, feed: WeatherFeed, meter_offset_c: float) -> planner.HeatGrid:
-    """Heat limits for a site's weather, shared by requests that only differ in the shift."""
-    key = (site.lat, site.lon, site.country, feed.source, feed.as_of, meter_offset_c)
-    if key not in _grids:
-        _grids[key] = planner.HeatGrid(build_slots(feed.samples, site), meter_offset_c=meter_offset_c)
+@contextmanager
+def _turn():
+    """A turn to work out a plan or a report."""
+    if not _ROOM.acquire(blocking=False):
+        raise Busy("HeatGuard is busy with other plans. Try again in a minute.")
+    try:
+        with _TURN:
+            yield
+    finally:
+        _ROOM.release()
+
+
+def _grid(
+    site: Site, feed: WeatherFeed, q: ShiftQuestion, past: tuple[site_meter.PastReading, ...] | None = None
+) -> planner.HeatGrid:
+    """Heat limits for a site's weather, shared by requests that only differ in the shift.
+
+    ``past`` is given for days still to come: what the site's readings showed so far. Weather that has been
+    recorded needs no correction, and no margin.
+    """
+    key = (site.lat, site.lon, site.country, feed.source, feed.as_of, q.meter_offset_c, q.clothing, past)
+    with _grids_lock:
+        if key in _grids:
+            _grids.move_to_end(key)
+            return _grids[key]
+    slots = build_slots(feed.samples, site)
+    offset = q.meter_offset_c
+    if past:
+        offset = dict.fromkeys(Exposure, offset + site_meter.usually_above(past, slots.starts))
+    grid = planner.HeatGrid(
+        slots, meter_offset_c=offset, early_c=0.0 if past is None else EARLY_C, clothing_c=CLOTHING_C[q.clothing]
+    )
+    with _grids_lock:
+        _grids[key] = grid
         if len(_grids) > _MAX_GRIDS:
             _grids.popitem(last=False)
-    _grids.move_to_end(key)
-    return _grids[key]
+    return grid
 
 
 # --- plan -----------------------------------------------------------------------
@@ -466,12 +549,12 @@ def plan(q: PlanQuestion) -> dict:
     site = resolve_site(q.site)
     past = q.replay or q.replay_from is not None
     feed = LIVE.last_summer(site) if past else LIVE.forecast(site)
-    with _TURN:
+    with _turn():
         return _plan(q, site, feed, past)
 
 
 def _plan(q: PlanQuestion, site: Site, feed: WeatherFeed, past: bool) -> dict:
-    grid = _grid(site, feed, q.meter_offset_c)
+    grid = _grid(site, feed, q, None if past else q.learned(site))
     request = q.to_request()
     if past and q.crew.new_arrival_day < 0:  # "from tomorrow" means nothing for days gone by
         request = replace(request, crew=replace(request.crew, new_arrival_day=0))
@@ -501,12 +584,12 @@ def site_check(q: ShiftQuestion) -> dict:
     """Replay last summer against the site's usual shift."""
     site = resolve_site(q.site)
     feed = LIVE.last_summer(site)
-    with _TURN:
+    with _turn():
         return _site_check(q, site, feed)
 
 
 def _site_check(q: ShiftQuestion, site: Site, feed: WeatherFeed) -> dict:
-    grid = _grid(site, feed, q.meter_offset_c)
+    grid = _grid(site, feed, q)
     c = season_check.check_season(grid, q.to_request())
     rule = calendar_ban.GCC_BANS.get(site.country)
     return {
@@ -613,31 +696,31 @@ def live(q: LiveQuestion) -> dict:
             asked = pool.submit(_airport_near, site), pool.submit(nearby.NEARBY.heat, site)
             feed = LIVE.forecast(site)
             airport, heat = (a.result() for a in asked)
-    with _TURN:
+    with _LIVE_TURN:
         return _live(q, site, feed, airport, heat)
 
 
 def _live(q: LiveQuestion, site: Site, feed: WeatherFeed, airport, heat: nearby.Sensed | None) -> dict:
     shift = (q.today or q.usual).pattern()
     request = q.to_request()
-    now = near = reading = None
+    now, measured = None, {"nearby": None, "reading": None, "learned": None}
     if q.replay:
-        grid = _grid(site, feed, q.meter_offset_c)
+        grid = _grid(site, feed, q)
         day = _day_to_replay(q, grid, shift, request.tasks)
     else:
         now = _local_now(site, feed)
         # After midnight, a night shift still belongs to the day it began.
         late = shift.end_min > 1440 and now.hour * 60 + now.minute < shift.end_min - 1440
-        day = now.date() - timedelta(days=1) if late else now.date()
-        grid, near, reading = _grid_now(q, site, feed, day, now, airport, heat)
+        day = now.date() + timedelta(days=q.days_ahead - late)
+        grid, measured = _grid_now(q, site, feed, day, now, airport, heat)
         if grid.day_start(day) is None:
             raise WeatherUnavailable("No forecast covers this shift yet. Try again in a few minutes.")
 
     crew = request.crew
     arrival_day = None
     if crew.new_arrivals:
-        # Asked for today. A night shift that began yesterday still counts as yesterday.
-        arrival_day = max(crew.new_arrival_day, 0) if q.replay else crew.new_arrival_day - (day < now.date())
+        # Asked for today. A night shift that began yesterday still counts as yesterday, and tomorrow is a day more.
+        arrival_day = max(crew.new_arrival_day, 0) if q.replay else crew.new_arrival_day + (day - now.date()).days
     lanes = board.lanes(
         grid, day, shift, request.tasks,
         new_arrival_day=arrival_day, new_arrivals_from=q.new_arrivals_from,
@@ -652,8 +735,7 @@ def _live(q: LiveQuestion, site: Site, feed: WeatherFeed, airport, heat: nearby.
         "date": day.isoformat(),
         "now": now.isoformat(timespec="seconds") if now else None,
         "replay_days": {"first": days[0].isoformat(), "last": days[-1].isoformat()} if days else None,
-        "nearby": near,
-        "reading": reading,
+        **measured,
         "shift": {
             "start_min": shift.start_min, "end_min": min(shift.end_min, board.HORIZON_MIN),
             "break_start_min": shift.break_start_min if shift.break_min else None,
@@ -702,64 +784,93 @@ def _day_to_replay(
 def _grid_now(
     q: LiveQuestion, site: Site, feed: WeatherFeed, day: date, now: datetime, airport,
     heat: nearby.Sensed | None,
-) -> tuple[planner.HeatGrid, dict | None, dict | None]:
-    """Heat limits from midnight to 06:00 the next day, with what has been measured worked in."""
+) -> tuple[planner.HeatGrid, dict]:
+    """Heat limits from midnight to 06:00 the next day, and what has been measured that they stand on."""
     samples, near = feed.samples, None
     if airport:
-        port, report, km, at_airport = airport
-        better = nearby.corrected(samples, report, at_airport, km)
-        if better:
-            samples, near = better, {
-                "kind": "airport", "name": port.name, "km": round(km),
-                "at": report.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
-                "count": 1, "tdb_c": report.tdb_c, "dew_point_c": report.dew_point_c, "wbgt_c": None,
-                "attribution": nearby.METAR_ATTRIBUTION,
-            }
+        samples, near = _with_airport(samples, now, *airport)
     until = day + timedelta(days=1)
     slots = build_slots([
         w for w in samples
         if day <= (w.timestamp + timedelta(hours=1)).date() and w.timestamp.date() <= until
         and (w.timestamp.date() == day or w.timestamp.hour <= 7)
     ], site)
-    plain = planner.HeatGrid(slots, meter_offset_c=q.meter_offset_c)
+    ours, none = planner.HeatGrid(slots), np.zeros(len(slots))
+    offset, early = dict.fromkeys(Exposure, none), np.full(len(slots), EARLY_C)
 
-    reading = q.reading
-    if reading and now - reading.at < nearby.OLDEST_REPORT:
-        place, at = Exposure(reading.place), min(reading.at, now)
-        ours = planner.HeatGrid(slots).load(place).wbgt_c
-        offset = board.offsets(slots, place, ours, reading.wbgt_c, at, q.meter_offset_c)
-        if offset:
-            before = float(plain.load(place).wbgt_c[board.slot_at(slots, at)])
-            if reading.wbgt_c < before - _READING_TOO_LOW_C:
-                raise PlanningError(
-                    f"{reading.wbgt_c:.1f} °C is far below our figure of {before:.1f} °C. Check that the meter "
-                    "is showing WBGT and has had 15 minutes to settle."
-                )
-            return planner.HeatGrid(slots, meter_offset_c=offset), near, {
-                "wbgt_c": reading.wbgt_c, "at": at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
-                "place": reading.place, "ours_c": round(before, 1),
-            }
     if heat:
-        ours = planner.HeatGrid(slots).load(Exposure.SUN).wbgt_c
-        measured = heat.wbgt_c
-        if q.meter_offset_c and (i := board.slot_at(slots, heat.at)) is not None:
-            # A site that always reads higher than we say is not cooler because its neighbours are.
-            measured = max(measured, float(ours[i]) + q.meter_offset_c)
-        offset = board.offsets(slots, Exposure.SUN, ours, measured, heat.at, q.meter_offset_c)
-        if offset:
-            return planner.HeatGrid(slots, meter_offset_c=offset), {
+        sensed = site_meter.spread(
+            slots, Exposure.SUN, ours.load(Exposure.SUN).wbgt_c, heat.wbgt_c, heat.at, nearby.fade
+        )
+        if sensed:
+            offset, near = sensed, {
                 "kind": "sensors", "name": heat.name, "km": round(heat.km),
                 "at": heat.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
                 "count": heat.count, "tdb_c": None, "dew_point_c": None, "wbgt_c": round(heat.wbgt_c, 1),
-                "attribution": nearby.SENSOR_ATTRIBUTION,
-            }, None
-    return plain, near, None
+                "apart_c": None, "attribution": nearby.SENSOR_ATTRIBUTION,
+            }
+
+    past = q.learned(site)
+    learned = site_meter.usually_above(past, slots.starts)
+    standing = q.meter_offset_c + learned
+    reading, used = None, q.reading
+    at = min(used.at, now) if used else now
+    here = site_meter.slot_at(slots, at)
+    if used and here is not None and now - used.at < site_meter.OLDEST:
+        place = Exposure(used.place)
+        before = ours.load(place).wbgt_c + offset[place] + standing
+        extra = site_meter.spread(slots, place, before, used.wbgt_c, at)
+        if extra:
+            if used.wbgt_c < before[here] - _READING_TOO_LOW_C:
+                raise PlanningError(
+                    f"{used.wbgt_c:.1f} °C is far below our figure of {before[here]:.1f} °C. Check that the "
+                    "meter is showing WBGT and has had 15 minutes to settle."
+                )
+            offset = {where: offset[where] + extra[where] for where in Exposure}
+            away = [abs((start - at).total_seconds()) / 3600 for start in slots.starts]
+            early = EARLY_C * np.minimum(1.0, np.where(np.arange(len(slots)) == here, 0.0, away))
+            reading = {
+                "wbgt_c": used.wbgt_c, "at": at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
+                "place": used.place, "ours_c": round(float(before[here]), 1),
+                "above_c": round(float(used.wbgt_c - before[here] + standing[here]), 2),
+            }
+    first = now.date() - timedelta(days=site_meter.KEEP_DAYS)
+    days = {r.at.date() for r in past if first <= r.at.date() < day}
+    soon = site_meter.slot_at(slots, now)
+    grid = planner.HeatGrid(
+        slots, meter_offset_c={where: x + standing for where, x in offset.items()}, early_c=early,
+        clothing_c=CLOTHING_C[q.clothing],
+    )
+    return grid, {
+        "nearby": near,
+        "reading": reading,
+        "learned": {
+            "days": len(days), "adds_c": round(float(learned.max() if soon is None else learned[soon]), 1),
+        } if days else None,
+    }
+
+
+def _with_airport(samples, now: datetime, port, report: nearby.Report, km: float, at_airport):
+    """The forecast with the nearest airport's report worked in, and what the board says about it."""
+    better, apart = nearby.corrected(samples, report, at_airport, km), None
+    if better is None:
+        odd = nearby.contradicted(samples, report, at_airport)
+        if odd is None:
+            return samples, None
+        better, apart = odd
+    return better, {
+        "kind": "airport", "name": port.name, "km": round(km),
+        "at": report.at.astimezone(now.tzinfo).isoformat(timespec="minutes"),
+        "count": 1, "tdb_c": report.tdb_c, "dew_point_c": report.dew_point_c, "wbgt_c": None,
+        "apart_c": None if apart is None else round(apart, 1), "attribution": nearby.METAR_ATTRIBUTION,
+    }
 
 
 def _conditions(grid: planner.HeatGrid, day: date) -> list[dict]:
     """The weather behind the board, in half hours from midnight."""
     base = grid.day_start(day)
     slots, wbgt = grid.slots, grid.load(Exposure.SUN).wbgt_c
+    early = np.broadcast_to(grid.early_c, len(slots))
 
     def figure(column: np.ndarray, i: int, digits: int) -> float | None:
         value = float(column[i])
@@ -773,9 +884,33 @@ def _conditions(grid: planner.HeatGrid, day: date) -> list[dict]:
             "rh_pct": figure(slots.rh_pct, base + s, 0),
             "wind_ms": figure(slots.wind_ms, base + s, 1),
             "banned": bool(grid.banned[base + s]),
+            "early_c": round(float(early[base + s]), 2),
         }
         for s in range(min(planner.HORIZON_SLOTS, len(slots) - base))
     ]
+
+
+def _stricter(grid: planner.HeatGrid, lane: board.Lane) -> list[str | None]:
+    """Why a half hour allows less work than the table does at the figure shown.
+
+    ``early``: we act early on an estimate. ``body``: the body heat check asks for more rest than the table.
+    ``new``: new arrivals have a share of the day.
+    """
+    base = np.broadcast_to(grid.early_c, len(grid.slots))
+    start = grid.day_start(lane.day)
+
+    def table(wbgt_c: float) -> float:
+        return 60 * worktables.work_fraction(wbgt_c + grid.clothing_c, lane.task.category, not lane.new_arrivals)[0]
+
+    out: list[str | None] = []
+    for s, (pace, wbgt) in enumerate(zip(lane.pace, lane.wbgt_c)):
+        if pace is None or wbgt is None or pace >= table(wbgt) or lane.task.exposure.outdoor and grid.banned[start + s]:
+            out.append(None)
+        elif lane.new_arrivals:
+            out.append("new")
+        else:
+            out.append("early" if pace >= table(wbgt + base[start + s]) else "body")
+    return out
 
 
 def _lane_payload(grid: planner.HeatGrid, lane: board.Lane) -> dict:
@@ -797,6 +932,7 @@ def _lane_payload(grid: planner.HeatGrid, lane: board.Lane) -> dict:
         "drinks": list(lane.drinks),
         "drink_ml": lane.drink_ml,
         "work_min": list(lane.pace),
+        "stricter": _stricter(grid, lane),
         "wbgt_c": [None if x is None else round(x, 1) for x in lane.wbgt_c],
         "limits": limits,
     }

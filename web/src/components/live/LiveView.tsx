@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { LiveLane, LiveResponse, MeterReading } from "../../types";
 import { api, ApiError } from "../../api";
 import {
-  boardMinute, coming, endAt, hardest, lasting, localTime, lostToHeat, signalAt, SIGNALS, startNow, stretchAt,
+  boardMinute, coming, DAY, endAt, hardest, lasting, localTime, lostToHeat, signalAt, SIGNALS, startNow, stretchAt,
 } from "../../lib/board";
 import type { Now } from "../../lib/board";
 import { hoursNow, placeOf, readingNow, recall, remember } from "../../lib/boardMemory";
@@ -14,14 +14,17 @@ import { laneKey, laneName, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
 import { ticking } from "../../lib/ticking";
 import { hhmm, spans } from "../../lib/time";
 import { useAlarm } from "../../lib/useAlarm";
+import type { Watched } from "../../lib/useAlarm";
 import { useFullScreen } from "../../lib/useFullScreen";
 import { useLive } from "../../lib/useLive";
 import { download, toCsv } from "../../lib/record";
 import { useRecord } from "../../lib/useRecord";
+import type { Shown } from "../../lib/useRecord";
 import { shareLink } from "../../lib/view";
 import { SiteFormPanel } from "../plan/SiteFormPanel";
 import { Notice } from "../ui/Notice";
 import { Table } from "../ui/Table";
+import { Arrivals } from "./Arrivals";
 import { HeatBar, Limits, Meter } from "./Conditions";
 import { signIcon } from "../../lib/sign";
 import { DayLanes } from "./DayLanes";
@@ -201,6 +204,9 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
   const board: LiveResponse | null = answer && { ...answer, lanes };
   const started = !playing || tape !== null; // a replay's clock starts one redraw later
   const signal = board && lane && started ? signalAt(lane, minute, board.drink_minutes) : null;
+  // New arrivals have their own signal beside the crew's, unless theirs is the one on the board.
+  const beside = signal ? lanes.find((l) => l.new_arrivals && l !== lane) : undefined;
+  const besideNow = board && beside ? signalAt(beside, minute, board.drink_minutes) : null;
 
   // New arrivals have so many hours a day: a fresh forecast must not hand them out twice.
   const arrivals = playing ? undefined : lanes.find((l) => l.new_arrivals);
@@ -215,17 +221,27 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
 
   useTab(signal, playing);
 
+  const over = !playing && signal?.signal === "off" && !lanes.some((l) => l.stretches.some(
+    (s) => s.signal !== "off" && s.end_min > minute,
+  ));
   const stop = lane && coming(lane, minute).stop;
   const soon = stop && stop.reason !== "end" && stop.at_min - minute <= SOON_MIN ? stop.at_min : null;
   const working = lane ? stretchAt(lane, minute).signal === "work" : false;
+  const had = localTime(answer?.tz ?? "UTC", at);
   const city = CITIES.find((c) => c.key === form.key)?.name;
   const where = [form.name.trim(), city].filter(Boolean).join(", ") || answer?.site.name || "Your site";
-  const alarm = useAlarm(
-    signal, working && soon !== null ? String(soon) : null, now, lane ? `${laneName(lane)}, ${where}` : where,
-  );
-  const crew = lane && signal ? `${place} ${replay} ${laneKey(lane)}` : null;
-  const changed = useJustChanged(signal?.signal ?? null, crew, now);
-  const record = useRecord(where, !playing && board && lane && signal ? { board, lane, now: signal, minute } : null);
+  const shown: Shown[] = [];
+  if (lane && signal) shown.push({ lane, now: signal });
+  if (beside && besideNow) shown.push({ lane: beside, now: besideNow });
+  const keyOf = (l: LiveLane | undefined) => (l && signal ? `${place} ${replay} ${laneKey(l)}` : "");
+  const alarm = useAlarm(shown.map(({ lane: l, now: its }, i): Watched => ({
+    key: keyOf(l), now: its, stopSoon: i === 0 && working && soon !== null ? String(soon) : null,
+    about: `${laneName(l)}, ${where}`, aside: i > 0,
+  })), now);
+  const calling = alarm.calling.includes(keyOf(lane));
+  const changed = useJustChanged(signal?.signal ?? null, keyOf(lane) || null, now);
+  const besideChanged = useJustChanged(besideNow?.signal ?? null, keyOf(beside) || null, now);
+  const record = useRecord(where, playing ? null : board, minute, shown);
 
   const meter = useRef<HTMLInputElement>(null);
   const pick = (i: number) => setTask(laneKey(lanes[i]));
@@ -236,7 +252,7 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
       // Asked for first, so that a slip of the finger never takes the board down.
       await api.live(liveQuestion(form, { ...extras, reading }));
       save({ reading });
-      record.write(`Meter reading ${reading.wbgt_c.toFixed(1)} °C ${WHERE[reading.place]}`);
+      if (lane) record.write(`Meter reading ${reading.wbgt_c.toFixed(1)} °C ${WHERE[reading.place]}`, lane);
     } catch (e) {
       setMeterProblem(e instanceof Error ? e.message : "That reading could not be used.");
     } finally {
@@ -250,14 +266,14 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
     save({ hours: { date: t.date, tz: answer.tz, today: startNow(form, t.minute) }, ended: null });
   };
 
-  const buttons = board && signal && (
+  const buttons = board && lane && signal && (
     <>
-      {alarm.calling && (
+      {calling && (
         <button
           type="button" className="board-btn board-btn-answer"
           onClick={() => {
-            alarm.answer();
-            record.write("Everyone has stopped");
+            alarm.answer(keyOf(lane));
+            record.write("Everyone has stopped", lane);
           }}
         >
           Everyone has stopped
@@ -339,8 +355,9 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
           {live.missed && (
             <div className="mb-4">
               <Notice tone="warn" action={{ label: "Try again", onClick: live.retry }}>
-                No connection since {hhmm(Math.floor(boardMinute(board.date, board.now ?? `${board.date}T00:00:00`)))}. The
-                board carries on with the timetable it had then.
+                No connection since {had.date === board.date ? "" : "yesterday at "}{hhmm(had.minute)}. The board carries
+                on with the timetable it had then
+                {live.otherHours && `, ${hhmm(start)}–${hhmm(end)}: other hours need a connection`}.
               </Notice>
             </div>
           )}
@@ -357,7 +374,7 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
               answer={board} lane={lane} index={index}
               onPick={pick}
               now={signal} minute={minute} tomorrow={playing ? null : form.start}
-              blink={changed || alarm.calling}
+              blink={changed || calling}
             >
               {buttons}
             </Panel>
@@ -370,6 +387,17 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
               <p role="status" className="board-soon">
                 Stop at {hhmm(soon)}. Make the work safe now.
               </p>
+            )}
+            {beside && besideNow && (
+              <Arrivals
+                answer={board} lane={beside} now={besideNow} minute={minute}
+                blink={besideChanged || alarm.calling.includes(keyOf(beside))}
+                calling={alarm.calling.includes(keyOf(beside))}
+                onAnswer={() => {
+                  alarm.answer(keyOf(beside));
+                  record.write("New arrivals have stopped", beside);
+                }}
+              />
             )}
             <Tiles
               lane={lane} now={signal} minute={minute}
@@ -393,6 +421,11 @@ export function LiveView({ form, onChange, replay, onReplay }: Props) {
             title={playing ? "The whole shift" : "Today’s shift"} answer={board} picked={index} onPick={pick}
             minute={minute} onJump={playing ? jump : undefined}
           />
+          {over && live.tomorrow && (
+            <DayLanes
+              title="Tomorrow’s shift" answer={live.tomorrow} picked={index} onPick={pick} minute={minute - DAY}
+            />
+          )}
           {board.new_arrivals_as_crew && (
             <p className="mt-3 text-sm">It is cool enough for new arrivals to work as the crew does.</p>
           )}

@@ -177,12 +177,15 @@
 
 .board {
   /* What every size is counted in: a hundredth of the width, or less if that would push the heat below the first view. */
-  --u: min(1cqw, max(7px, (100vh - var(--around, 440px)) / 30));
+  --u: min(1cqw, max(7px, (100vh - var(--around, 440px) - var(--beside, 0px)) / 30));
   container-type: inline-size;
   position: relative;
 }
 .replay ~ * > .board {
   --around: 560px;
+}
+.board:has(~ .arrivals) {
+  --beside: 74px;
 }
 .board > * {
   padding-inline: max(18px, 2.4cqw);
@@ -348,9 +351,13 @@
  * so the signal's own colour never goes, and the frame gives a white board its edge. Once a second: only more than
  * three flashes a second can bring on a seizure.
  */
-.board[data-blink] {
+.board[data-blink],
+.arrivals[data-blink] {
   animation: blink 1s steps(1) infinite;
   box-shadow: inset 0 0 0 max(8px, 0.6vw) var(--field);
+}
+.arrivals[data-blink] {
+  box-shadow: inset 0 0 0 5px var(--field);
 }
 .board[data-blink] .board-btn-main {
   animation: blink-main 1s steps(1) infinite;
@@ -363,6 +370,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .board[data-blink],
+  .arrivals[data-blink],
   .board[data-blink] .board-btn-main {
     animation: none;
   }
@@ -386,6 +394,54 @@
   width: 100%;
   margin-top: 6px;
   text-align: left;
+}
+
+/* New arrivals have a signal of their own, which is often stricter than the crew's. */
+.arrivals {
+  display: grid;
+  grid-template-columns: 40px auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 20px;
+  margin-top: 6px;
+  padding: 12px max(18px, 2.4%);
+}
+.arrivals p {
+  margin: 0;
+}
+.arrivals-who {
+  font-weight: 650;
+  line-height: 1.25;
+}
+.arrivals-who span {
+  display: block;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.35;
+}
+.arrivals-word {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.arrivals-why {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.arrivals-turn {
+  text-align: right;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.arrivals-turn b {
+  display: block;
+  font-size: 26px;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The four signals, each with its next time. */
@@ -494,6 +550,25 @@ button.tile:hover .tile-time {
 .board-full .tile-note,
 .board-full .board-btn {
   font-size: clamp(15px, 1.1vw, 28px);
+}
+.board-full .arrivals {
+  grid-template-columns: clamp(40px, 4vw, 96px) auto auto minmax(0, 1fr) auto;
+  column-gap: 1.8vw;
+  padding-block: 1.4vh;
+}
+.board-full .arrivals-who {
+  font-size: clamp(17px, 1.6vw, 40px);
+}
+.board-full .arrivals-word {
+  font-size: clamp(44px, 4.6vw, 120px);
+}
+.board-full .arrivals-who span,
+.board-full .arrivals-why,
+.board-full .arrivals-turn {
+  font-size: clamp(15px, 1.2vw, 30px);
+}
+.board-full .arrivals-turn b {
+  font-size: clamp(26px, 2.8vw, 72px);
 }
 .board-full .board-words {
   grid-area: 3 / 1 / auto / -1;
@@ -751,6 +826,7 @@ button.tile:hover .tile-time {
 @media (max-width: 639px) {
   .board,
   .tiles,
+  .arrivals,
   .board-soon {
     margin-inline: -16px;
   }
@@ -792,6 +868,35 @@ button.tile:hover .tile-time {
   }
   .board-btn {
     flex: 1 1 auto;
+  }
+  .arrivals,
+  .board-full .arrivals {
+    grid-template: auto auto auto / 34px auto minmax(0, 1fr);
+    gap: 4px 12px;
+    margin-top: 5px;
+    padding: 12px 18px 14px;
+  }
+  .arrivals-word {
+    grid-area: 1 / 2;
+    font-size: 40px;
+  }
+  .arrivals-turn {
+    grid-area: 1 / 3;
+  }
+  .arrivals-who {
+    grid-area: 2 / 1 / auto / -1;
+    padding-top: 6px;
+  }
+  .arrivals-who span {
+    display: inline;
+    margin-left: 8px;
+  }
+  .arrivals-why,
+  .arrivals .board-btn {
+    grid-column: 1 / -1;
+  }
+  .arrivals .board-btn {
+    margin-top: 8px;
   }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -855,6 +960,7 @@ button.tile:hover .tile-time {
     width: 11px;
   }
   .board-full .board,
+  .board-full .arrivals,
   .board-full .tiles {
     margin-inline: 0;
   }
