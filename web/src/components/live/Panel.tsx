@@ -25,7 +25,7 @@ interface Props {
   children?: ReactNode;
 }
 
-/** One signal for the whole board, readable from across a site. */
+/** One signal for the whole board, to be read from as far off as the screen allows. */
 export function Panel({ answer, lanes, group, words, task, onTask, minute, tomorrow, blink, full, children }: Props) {
   const { ref, height } = useHeight<HTMLDivElement>(full);
   const { now } = group;

@@ -840,6 +840,130 @@ button.tile:hover .tile-time {
   --h: var(--share, calc((100vh - 190px) / var(--n)));
   min-height: 0;
 }
+/* To be read from afar: whose it is above the word, the crew's own words below it, and for the word all that is left. */
+@media (min-width: 641px) {
+  .board-full .band {
+    --who: clamp(18px, 0.13 * var(--h), 3vw);
+    --more: clamp(20px, 0.15 * var(--h), 80vw / (9 * max(2, var(--languages))));
+    --count: min(0.3 * var(--h), 5.6vw);
+    --room: calc((0.92 * var(--h) - 1.25 * var(--who) - 1.4 * var(--more) - 4px) / 0.78);
+    --word: min(var(--room), 15vw);
+    grid-template: auto auto auto / auto minmax(0, 1fr) auto;
+    column-gap: 2.4vw;
+    padding-block: calc(0.04 * var(--h));
+  }
+  .board-full .band > svg {
+    grid-row: 1 / 4;
+    width: min(0.55 * var(--h), 13vw);
+  }
+  .board-full .band-who {
+    grid-area: 1 / 2 / auto / 4;
+    font-size: var(--who);
+    line-height: 1.25;
+  }
+  .board-full .band-who span {
+    font-size: max(15px, 0.72 * var(--who));
+  }
+  .board-full .band-word {
+    grid-area: 2 / 2;
+    font-size: var(--word);
+    line-height: 0.78;
+  }
+  .board-full .band-word[data-long] {
+    font-size: min(var(--room), 9.6vw);
+  }
+  .board-full .band-turn {
+    grid-area: 2 / 3;
+    font-size: max(15px, 0.36 * var(--count));
+    line-height: 1.2;
+  }
+  .board-full .band-turn b {
+    font-size: var(--count);
+  }
+  .board-full .band-more {
+    grid-area: 3 / 2 / auto / 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1em;
+    font-size: max(15px, 0.5 * var(--more));
+  }
+  .board-full .band-words {
+    font-size: var(--more);
+    line-height: 1.4;
+  }
+  /* The reason stands beside the crew's own words if all of it fits there. If not, it falls below the edge, unseen. */
+  .board-full .band-more > p:last-child:not(:first-child) {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    min-width: 0;
+    height: 1.35em;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .board-full .band-more > p:last-child:not(:first-child)::before {
+    content: "";
+    height: 1.35em;
+  }
+}
+/* On a tablet held upright, the time goes under the word. */
+@media (min-width: 641px) and (orientation: portrait) {
+  .board-full .band {
+    --room: calc((0.92 * var(--h) - 1.25 * var(--who) - 1.4 * var(--more) - 1.15 * var(--count) - 4px) / 0.78);
+    --word: min(var(--room), 23vw);
+    grid-template: auto auto auto auto / auto minmax(0, 1fr);
+  }
+  .board-full .band > svg {
+    grid-row: 1 / 5;
+  }
+  .board-full .band-who {
+    grid-area: 1 / 2;
+  }
+  .board-full .band-word[data-long] {
+    font-size: min(var(--room), 14vw);
+  }
+  .board-full .band-turn {
+    grid-area: 3 / 2;
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    text-align: left;
+  }
+  .board-full .band-more {
+    grid-area: 4 / 2;
+  }
+}
+/* On a phone held sideways all of it stands in one row, without the crew's own words. */
+@media (min-width: 641px) and (max-height: 520px) {
+  .board-full .band {
+    --who: clamp(16px, 0.2 * var(--h), 24px);
+    --word: min(calc((0.92 * var(--h) - 4px) / 0.78), 13vw);
+    grid-template: auto / auto auto minmax(0, 1fr) auto;
+    min-height: 54px;
+  }
+  .board-full .band > svg {
+    grid-row: 1;
+  }
+  .board-full .band-word {
+    grid-area: 1 / 2;
+  }
+  .board-full .band-who {
+    grid-area: 1 / 3;
+    align-self: center;
+    line-height: 1.15;
+  }
+  .board-full .band-who span {
+    display: block;
+    margin: 0;
+  }
+  .board-full .band-turn {
+    grid-area: 1 / 4;
+  }
+  .board-full .band-more {
+    display: none;
+  }
+}
 .board-full .board-words {
   grid-area: 3 / 1 / auto / -1;
   max-width: 68cqw;

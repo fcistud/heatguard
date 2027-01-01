@@ -117,12 +117,15 @@ down, black ink on white.
     the same, and a red and white band marks a stop.
   - **The heat** scale is in `src/lib/heat.ts`, from 18 to 37 °C WBGT. It belongs to charts. Never put it in
     one picture with the signals. Dark red also marks an emergency or an error.
-- **The board is read from across a site.** One signal fills it, and its word and its countdown are the
-  largest things on it. Nothing else on it moves.
+- **The board is read from afar.** The signal fills it, and its word and its countdown are the largest things
+  on it. Nothing else on it moves. We say that the word can be read from as far off as its capitals cover a
+  sixth of a degree, twice the smallest that normal eyesight can read. With three tasks on a full screen they
+  are 19 mm tall on an 11 inch tablet, good for about 7 metres, and 69 mm on a 43 inch screen, good for about
+  24. Measure again if you change their size in `src/index.css`. Nobody has tried it in full sun.
 - **A planned shift is solid black.** The usual shift is an outline or a grey bar. The midday ban is a
   white outline on heat, and hatched on white.
-- **One typeface**, Archivo, from our own server. Headings are weight 650. Arabic, Hindi, Urdu, Bengali and
-  Nepali notices use Noto Sans.
+- **One typeface**, Archivo, from our own server. Headings are weight 650. Notices in other languages
+  use Noto Sans.
 - **Thin rules and square corners.** No cards, shadows, gradients or emoji. The four signs are the only icons.
 - **Plain words.** Say what the thing is and give the figure. Sentence case, British spelling, no slogans.
 - **Print matters as much as the screen.** A notice and a meter sheet fit one A4 page, and the season

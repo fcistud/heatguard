@@ -28,14 +28,14 @@ export function Band({ answer, lanes, group, words, minute, blink }: {
   return (
     <section
       aria-label={laneNames(group.lanes, lanes)} className={`signal signal-${now.signal} band`}
-      data-blink={blink || undefined}
+      data-blink={blink || undefined} style={{ "--languages": words.length } as CSSProperties}
     >
       <Sign signal={now.signal} />
       <p className="band-who">
         {laneNames(group.lanes, lanes)}
         {group.lanes.length === 1 && <span>{[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}</span>}
       </p>
-      <p className="band-word">{SIGNAL_NAME[now.signal]}</p>
+      <p className="band-word" data-long={now.signal === "off" || undefined}>{SIGNAL_NAME[now.signal]}</p>
       <div className="band-more">
         <Words words={words} signal={now.signal} className="band-words" />
         {now.signal !== "off" && <p>{because(answer, lane, now, minute)}</p>}
