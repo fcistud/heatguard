@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from heatguard import calendar_ban
+from heatguard import calendar_ban, meter_log
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("public_numbers", ROOT / "scripts" / "public_numbers.py")
@@ -21,6 +21,7 @@ STATIONS = json.loads((ROOT / "data" / "station_check.json").read_text(encoding=
 INSTRUMENTS = json.loads((ROOT / "data" / "instrument_check.json").read_text(encoding="utf-8"))
 METERS, FORECASTS = INSTRUMENTS["heat_figure"], INSTRUMENTS["plans"]["gulf"]
 AT = {p["place"]: p for p in FORECASTS["by_place"]}
+LOGS = json.loads(public_numbers.METER_CHECK.read_text(encoding="utf-8"))
 NOW = json.loads((ROOT / "data" / "now_check.json").read_text(encoding="utf-8"))
 
 
@@ -299,6 +300,40 @@ def test_the_claims_page_and_the_readme_say_how_close_the_board_came():
         f"| {own}% |",
     ):
         assert row in readme, row
+
+
+def test_the_claims_page_says_how_the_board_does_against_a_log():
+    path, gulf, city = ROOT / "docs" / "ROI_AND_CLAIMS.md", LOGS["gulf"], LOGS["singapore"]
+    shown = _between(path.read_text(encoding="utf-8"), public_numbers.LOGS_START, public_numbers.LOGS_END)
+    assert shown == public_numbers.log_table(LOGS)
+    alone, typed = (gulf[way]["fair_logs_that_pass"] for way in ("alone", "hourly"))
+    assert city["alone"]["fair_logs_that_pass"] == city["hourly"]["fair_logs_that_pass"] == 0
+    assert round(100 / gulf["alone"]["missed_pct"]) == 8 and 45 <= city["hourly"]["missed_pct"] <= 55
+    claims = _flat(path)
+    for sentence in (
+        f"in {typed} of {gulf['logs']} summers at Gulf weather stations when each hour's reading is typed in, and in "
+        f"{alone} from the weather alone. At {city['fair_logs']} heat meters in Singapore it passes in none",
+        "the board misses about one stop hour in eight",
+        "the board misses about half of the stop hours, even with the readings typed in",
+    ):
+        assert sentence in claims, sentence
+    assert "it misses about half of them even with hourly readings" in _flat(ROOT / "README.md")
+
+
+def test_every_page_gives_the_same_marks():
+    marks = meter_log.MARKS
+    for name, sentences in {
+        "docs/ROI_AND_CLAIMS.md": (
+            "the average difference is within {average_c} °C", "at least {within_1c_pct}% of the readings are within 1 °C",
+            "the board missed no more than {missed_pct}%", "A fair test needs {days} days, and {near_hours} hours",
+        ),
+        "landing/trial.html": (
+            "the average difference is within {average_c} °C, at least {within_1c_pct}% of readings are within 1 °C",
+            "missed no more than {missed_pct}% of your stop hours. A fair test needs {days} days, with {near_hours} hours",
+        ),
+    }.items():
+        for sentence in sentences:
+            assert sentence.format(**marks) in _flat(ROOT / name), sentence
 
 
 @pytest.mark.parametrize("name, sentences", [

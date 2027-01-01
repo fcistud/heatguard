@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>What a trial involves | HeatGuard</title>
+<meta name="description" content="Three steps for a site that wants to try HeatGuard, what each one has to show, the rules for a crew, and what would end the trial early." />
+<meta name="contact" content="" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<style>
+  /* The type and the colours are index.html's. */
+  @font-face {
+    font-family: Archivo; src: url("fonts/archivo.woff2") format("woff2");
+    font-weight: 400 800; font-stretch: 75% 100%; font-display: swap;
+  }
+  :root { --ink: #17181b; --mid: #50535a; --rule: #d9dadd; --wash: #f5f5f3; color-scheme: light; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: #fff; color: var(--ink); -webkit-font-smoothing: antialiased;
+    font: 400 17px/1.55 Archivo, "Helvetica Neue", Arial, sans-serif;
+  }
+  h1, h2, p, ul { margin: 0; }
+  h1, h2 { font-weight: 650; letter-spacing: -0.018em; text-wrap: balance; }
+  h1 { max-width: 15em; font-size: clamp(36px, 4.2vw, 56px); line-height: 1.05; }
+  h2 { font-size: 26px; line-height: 1.2; }
+  p { max-width: 44em; text-wrap: pretty; }
+  p + p { margin-top: 14px; }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 48px; }
+  .note { max-width: none; font-size: 15px; line-height: 1.5; color: var(--mid); }
+
+  header { border-bottom: 1px solid var(--rule); }
+  header .wrap { display: flex; align-items: center; gap: 24px; height: 66px; font-size: 16px; }
+  .brand {
+    display: flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none;
+    font-size: 19px; font-weight: 700; letter-spacing: -0.012em;
+  }
+  .brand svg { width: 23px; height: 23px; }
+  .btn {
+    display: inline-block; padding: 12px 20px; border: 1px solid var(--ink); background: #fff;
+    color: var(--ink); font: 600 16px/24px Archivo, "Helvetica Neue", Arial, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer;
+  }
+  .btn:hover { background: var(--wash); }
+  .btn.main { background: var(--ink); color: #fff; }
+  .btn.main:hover { background: #3a3c42; }
+  header .btn { padding: 7px 16px; }
+  [data-contact] { display: none; }
+
+  .top { padding: 56px 0 8px; }
+  .top p { margin-top: 20px; max-width: 38em; font-size: 20px; line-height: 1.5; color: var(--mid); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  section { display: grid; grid-template-columns: 4fr 8fr; gap: 20px 56px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--ink); }
+  section > div > :first-child { margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.45; text-align: left; }
+  th, td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr:first-child > * { padding-top: 0; }
+  tr:last-child > * { border-bottom: 0; }
+  tr > :last-child { padding-right: 0; }
+  th { width: 31%; font-weight: 650; }
+  ul { padding-left: 20px; }
+  li { max-width: 43em; margin-bottom: 9px; }
+  li:last-child { margin-bottom: 0; }
+
+  .step { padding-bottom: 26px; margin-bottom: 26px; border-bottom: 1px solid var(--rule); }
+  .step:last-child { padding-bottom: 0; margin-bottom: 0; border: 0; }
+  .step h3 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+  .step p + p { margin-top: 10px; }
+  .step strong { font-weight: 650; }
+
+  footer { margin-top: 64px; padding: 26px 0 44px; border-top: 1px solid var(--rule); }
+
+  @media (max-width: 860px) {
+    .wrap { padding: 0 32px; }
+    section { grid-template-columns: minmax(0, 1fr); margin-top: 44px; }
+  }
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    .wrap { padding: 0 16px; }
+    header .wrap { height: 60px; }
+    .top { padding-top: 32px; }
+    .top p { font-size: 18px; }
+    table, tbody, tr, th, td { display: block; width: auto; }
+    tr { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+    tr:first-child { padding-top: 0; }
+    tr:last-child { border-bottom: 0; }
+    th, td { padding: 0; border: 0; }
+  }
+  @media print {
+    @page { size: A4; margin: 13mm 15mm; }
+    body { font-size: 9.6pt; line-height: 1.38; }
+    .wrap { max-width: none; padding: 0; }
+    header .wrap { height: 34px; }
+    header .btn, .actions, .screen { display: none; }
+    .note { font-size: inherit; }
+    .top { padding-top: 18px; }
+    .top p { font-size: 11pt; margin-top: 6px; }
+    h1 { font-size: 22pt; }
+    h2 { font-size: 12pt; }
+    p, li { max-width: none; }
+    section { grid-template-columns: 3fr 11fr; gap: 0 20px; margin-top: 11px; padding-top: 7px; break-inside: avoid; }
+    table, .step h3 { font-size: inherit; }
+    th { width: 24%; }
+    th, td { padding: 4px 14px 4px 0; }
+    li { margin-bottom: 2px; }
+    .step { padding-bottom: 7px; margin-bottom: 7px; break-inside: avoid; }
+    .step p + p, p + p { margin-top: 5px; }
+    footer { margin-top: 16px; padding: 8px 0 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v20H2zM16 2h6v20h-6z" fill="#17181b"/><path d="M8 9.5h8v5H8z" fill="#ce4425"/></svg>HeatGuard</a>
+    <a class="btn" href="/dashboard/#live">Open the board</a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="top">
+    <h1>What a trial involves</h1>
+    <p>For a contractor with one site to try HeatGuard on. There are three steps. The first needs only a file, and no crew’s day changes until the third.</p>
+    <div class="actions"><a class="btn main" href="/dashboard/#meter">Start with your meter’s log</a><button class="btn" type="button" id="print">Print this page</button><a class="btn" data-contact href="#">Contact us</a></div>
+  </div>
+
+  <section>
+    <h2>Three steps</h2>
+    <div>
+      <div class="step">
+        <h3>1. Hold the board against last summer</h3>
+        <p>Paste the log of your site’s heat meter into the <a href="/dashboard/#meter">meter check</a>. It shows how far off the board would have been, and every hour in which your meter reached the stop line and the board did not. It takes a few minutes, and the log is not kept.</p>
+        <p><strong>It passes if</strong> the average difference is within 0.5 °C, at least 70% of readings are within 1 °C, and the board missed no more than 5% of your stop hours. A fair test needs 20 days, with 60 hours near your stop line.</p>
+        <p><strong>What to expect:</strong> at weather stations in the Gulf, the board passed in <span data-figure="gulf_logs.fair_logs_that_pass">49</span> of <span data-figure="gulf_logs.count">58</span> summers with each hour’s reading typed in, and in <span data-figure="gulf_logs.pass_alone">8</span> from the weather alone. A real heat meter is harder to match. In Singapore it passed at <span data-figure="city_logs.fair_logs_that_pass">0</span> of <span data-figure="city_logs.count">17</span>, because the heat there peaks for a few minutes at a time.</p>
+      </div>
+      <div class="step">
+        <h3>2. Show the signs to the people who will use them</h3>
+        <p>We show each sign to workers one at a time, alone and in their own language, and ask what it tells them to do.</p>
+        <p><strong>It passes if</strong> at least 85% read each sign correctly and no more than 5% take it to mean something more dangerous.</p>
+      </div>
+      <div class="step">
+        <h3>3. Use the board with one crew for four weeks</h3>
+        <p>Two crews on the same site work as usual in the first week. One of them starts with the board in the second week, and the other in the third.</p>
+        <p><strong>It measures</strong> how long it takes from the moment work has to stop until the last person has stopped, with the board and without it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>A day in the third step</h2>
+    <table>
+      <tbody>
+        <tr><th scope="row">Before the shift</th><td>The supervisor opens the board, checks the hours and the jobs, and turns on the alarm where the crew works, with the plant running.</td></tr>
+        <tr><th scope="row">Every hour</th><td>Someone reads the site’s heat meter next to the crew and types the reading in. The board changes at once.</td></tr>
+        <tr><th scope="row">At a stop</th><td>The board sounds and blinks until the supervisor confirms that everyone has stopped.</td></tr>
+        <tr><th scope="row">After the shift</th><td>The supervisor downloads the day’s record and notes anything that the board got wrong, or that the crew did differently.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Rules for the crew’s safety</h2>
+    <ul>
+      <li>The strictest of the meter, the law, the site’s own heat plan and the board applies. The board can make a crew stop earlier, never later.</li>
+      <li>After an hour without a meter reading, the crew goes by the site’s own rule.</li>
+      <li>Anyone can stop at any time, whatever the board shows.</li>
+      <li>People who are new to the heat, or back after time away, follow the site’s own plan for getting used to it.</li>
+      <li>At any sign of heat illness, work stops, the person is cooled and the site’s medic is called. The trial pauses until the cause is known.</li>
+      <li>Nobody loses pay for a stop that the board called. This is agreed with the crew beforehand, and anyone can say no to taking part.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What ends a trial early</h2>
+    <ul>
+      <li>A heat illness that may be linked to what the board showed.</li>
+      <li>A crew that worked through an hour in which the meter said to stop.</li>
+      <li>A signal to work in banned hours.</li>
+      <li>Anyone who lost pay, or was pressed to take part.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What has to be in place</h2>
+    <table>
+      <tbody>
+        <tr><th scope="row">From the site</th><td>A supervisor who sets the shift. A heat meter that reads WBGT and has been calibrated. A tablet, phone or screen with power and a loudspeaker, where the crew can see and hear it. Shade and cool water near the work. A plan for heat illness, and someone trained to carry it out.</td></tr>
+        <tr><th scope="row">From us</th><td>A written agreement on who is responsible for what. Heat limits that an occupational hygienist has checked. Signs and words that have passed the second step. One named person to call while the trial runs.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Data and IT</h2>
+    <table>
+      <tbody>
+        <tr><th scope="row">What it runs on</th><td>A current browser. There is no app to install and no account.</td></tr>
+        <tr><th scope="row">About people</th><td>No names, no health records and no tracking. Nobody wears anything.</td></tr>
+        <tr><th scope="row">What stays on the device</th><td>The site’s settings, the meter readings and the day’s record, until someone clears the browser. The record downloads as a spreadsheet, and it is the site’s to keep.</td></tr>
+        <tr><th scope="row">What is sent</th><td>The site’s position, hours, jobs and readings go to the HeatGuard server over an encrypted connection, to work out the timetable. So does the emergency number for the crew notice. The server does not store them. The weather service gets the position to about a kilometre.</td></tr>
+        <tr><th scope="row">What the server logs</th><td>The time, the kind of request and how long it took. Like any website, its host also logs the network address that each request came from.</td></tr>
+        <tr><th scope="row">If the connection drops</th><td>The board goes on with its last timetable and says since when. The alarm needs the page open and the screen on.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>What a trial can show</h2>
+    <div>
+      <p>It can show whether a crew sees the signal, and how soon people stop. Four weeks with two crews are far too few to show fewer illnesses, healthier kidneys or higher output, and we won’t say that they do.</p>
+      <p>The site gets the result first, whatever it is. We name the site only if it agrees.</p>
+      <p>No crew has used the board on a working site yet, and nobody has tried to read it in full sun or hear it next to running plant. Those are the first things to find out.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap"><p class="note">HeatGuard gives advice. It is a prototype, not certified safety equipment or legal advice. <a class="screen" href="./">Back to the website</a></p></div>
+</footer>
+<script>
+  document.getElementById("print").addEventListener("click", function () { window.print(); });
+  var contact = document.querySelector('meta[name="contact"]').content;
+  if (contact) document.querySelectorAll("[data-contact]").forEach(function (a) { a.href = "mailto:" + contact; a.style.display = "inline-block"; });
+</script>
+</body>
+</html>

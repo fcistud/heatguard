@@ -17,16 +17,19 @@ those limits allow more of it.
   across a site, with the time left. Each change has its own sound and makes the board blink. A warning comes
   five minutes before a stop, and the stop goes on until someone confirms that everyone has stopped. It runs
   in a browser, on a phone, a tablet or a screen at the gate.
-- **Record of the day.** Every signal, the heat behind it, and when everyone had stopped. It stays on the
-  device and downloads as a spreadsheet.
+- **Daily heat sheet.** One page a day for the site's safety file, filled in by the board: the heat hour by hour, the
+  work allowed, every stop and when everyone had stopped. It stays on the device and prints. The full record
+  downloads as a spreadsheet.
 - **Shift plan.** The hours to work on each of the next four days, which job goes where, and the minutes of
   rest in each hour. New arrivals get a shorter day that builds up over their first five. One press puts the
   hours on the board.
 - **Shift sheet.** For each part of the day, the highest heat-meter reading at which the plan still holds,
   and how much to cut back above it. It prints with a line to fill in for every hour.
-- **Crew notice.** The plan on one page, for the site board or a phone.
+- **Crew notice.** The plan on one page, with the four signs, for the site board or a phone.
 - **Season report.** A whole recorded summer at the site, against its usual shift: how much of it was past
   published heat limits, and how much more would have fitted with the shift moved.
+- **Meter check.** Paste the log of the site's heat meter, and see how close the live board would have come and
+  every stop that it would have missed.
 
 It needs no wearables, and no names or health records. The alarm works only while the page is open and the
 screen is on. After a reload, it needs one tap on the page. English is ready. Arabic, Hindi, Urdu, Bengali
@@ -48,7 +51,8 @@ figure would have been within 1 °C of it, in working hours:
 | 21 Gulf weather stations, summers of 2024 to 2026 | 64% | 69% | 84% |
 | 31 government heat meters in Singapore, 60 days of 2026 | 51% | 64% | 74% |
 
-It was still too cool when it was hottest, so a site needs a heat meter.
+It was still too cool when it was hottest, so a site needs a heat meter. Held against the hottest hours of single
+meters in Singapore, it misses about half of them even with hourly readings.
 [How we tested it](docs/ROI_AND_CLAIMS.md#how-close-the-boards-figure-for-right-now-is).
 
 ## How much work fits inside the limits

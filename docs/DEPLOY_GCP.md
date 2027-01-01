@@ -145,7 +145,7 @@ Plans and season reports are worked out one at a time. When 20 people asked at o
 plan came within 5 seconds and every live board within 1. A report takes longer: 12 of 20 came within 20
 seconds, and the other 8 were told that the server is busy.
 
-The product uses `/live`, `/plan`, `/site-check` and `/sites`. In production the server answers 404 at the
+The product uses `/live`, `/plan`, `/site-check`, `/meter-check` and `/sites`. In production the server answers 404 at the
 older engine addresses, such as `/demo`, `/decide` and `/policy`, unless `HEATGUARD_WORKING_NOTES=1`. With
 that set, `GET /demo/{city}` replays a whole summer the first time, which takes about ten seconds. Set
 `HEATGUARD_WARM_DEMOS=1` to do that for every city before the server says that it is ready.

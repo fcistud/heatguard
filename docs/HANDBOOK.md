@@ -23,7 +23,8 @@ Open-Meteo ─ weather/live.py ─ slots.py ─ planner.py ─ planning.py ─ a
 ```
 
 `POST /site-check` takes the same path, with `season_check.py` running the planner over a whole
-recorded summer.
+recorded summer. `POST /meter-check` takes a log of readings instead of a shift, and `meter_log.py` works out what the
+live board would have said before each one.
 
 ## How the live board works
 
@@ -60,6 +61,8 @@ calls a resting crew back early (`web/src/lib/board.ts`).
 | `crew_card.py` | The crew notice and the words on the board, in eight languages |
 | `board.py` | The live board's timetable: work, drink, rest and stop to the minute, for each task and for new arrivals |
 | `meter.py` | The heat-meter reading that each part of a plan can take, and what to do above it |
+| `site_meter.py` | What a reading from the site's own meter does to the board, now and on later days |
+| `meter_log.py` | Holds a log of readings against what the board would have said |
 | `planning.py` | Checks a site's question and answers it for the API |
 | `weather/live.py` | Forecasts and last summer for any place, kept in memory, with limits on use |
 | `weather/nearby.py` | What is being measured near a site now: airport reports, and Singapore's heat meters |
@@ -128,8 +131,8 @@ printed pages, the website and the documentation site all follow them.
 ### Change a limit or the planner
 
 Expect these to move: the golden files, `data/public_numbers.json`, `data/station_check.json`,
-`data/instrument_check.json`, `data/now_check.json` and the pages that quote them. Run `heatguard golden check` first to see
-what changed. Then, in this order:
+`data/instrument_check.json`, `data/now_check.json`, `data/meter_check.json` and the pages that quote them. Run
+`heatguard golden check` first to see what changed. Then, in this order:
 
 ```bash
 heatguard golden capture
@@ -145,6 +148,10 @@ python scripts/instrument_check.py
 
 ```bash
 python scripts/now_check.py
+```
+
+```bash
+python scripts/meter_check.py
 ```
 
 ```bash

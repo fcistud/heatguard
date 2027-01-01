@@ -1,7 +1,8 @@
 # Website
 
-One static page: `index.html`, with its styles and script inside, its typefaces in `fonts/` and its pictures
-in `img/`. The API serves it at `/`, next to the live board and the planner at `/dashboard/`.
+Two static pages, with their styles and scripts inside, their typefaces in `fonts/` and their pictures in `img/`:
+`index.html`, and `trial.html`, which says what a trial involves and prints on two sheets. The API serves them at
+`/`, next to the live board and the planner at `/dashboard/`.
 
 The board at the top works. It plays one recorded day that the engine worked out, 17 May 2025 in Dubai, and
 is a small copy of the real one in `web/src/components/live`.
@@ -11,8 +12,10 @@ To see it with working links, run `uv run scripts/run_demo.sh` from the reposito
 
 ## Before you publish it
 
-- **Add a contact address.** Put it in `<meta name="contact" content="">` near the top of the page. The
+- **Add a contact address.** Put it in `<meta name="contact" content="">` near the top of both pages. The
   contact links stay hidden until you do.
+- **Read `trial.html` as a promise.** It says what we do before a crew sees the board, and what ends a trial. Change
+  whatever you can't keep to.
 - **Change the address in `og:image`** if the site moves. It is the picture a shared link shows, and it
   has to be a full address.
 

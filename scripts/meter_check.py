@@ -180,7 +180,8 @@ def main() -> None:
     }, indent=1, ensure_ascii=False) + "\n")
     EXAMPLES.mkdir(exist_ok=True)
     for name, answer in examples().items():
-        (EXAMPLES / f"meter-{name}.json").write_text(json.dumps(answer, ensure_ascii=False, separators=(",", ":")) + "\n")
+        text = json.dumps(answer, ensure_ascii=False, separators=(",", ":"))
+        (EXAMPLES / f"meter-{name}.json").write_text(text + "\n")
     print(OUT.read_text())
 
 

@@ -17,6 +17,7 @@ Neither holds up. Both are withdrawn, and the reasons are below.
 | On **30 real forecasts** in autumn 2026, our shift times and a heat meter fitted **4.8 hours a day inside the limits**. A meter at today's times fitted **3.7**. | [The forecast test](#checked-against-heat-meters-and-past-forecasts) | "At 13 Gulf weather stations", and that it is a calculation |
 | Against **31 government heat meters** in Singapore, our heat estimate was **within 2 °C 79% of the time**. | The same test | That it read 1.1 °C too cool when it was hottest |
 | For right now, the live board's heat figure was **within 1 °C 69% of the time** at 21 Gulf weather stations, and 64% of the time at 31 government heat meters in Singapore. From the forecast alone it was 64% and 51%. With a meter on the spot, read every hour, it was 84% and 74%. | [The board's test](#how-close-the-boards-figure-for-right-now-is) | That it was still too cool when it was hottest, so a site needs its own meter |
+| Held against a log of readings at the same spot, the board passes our three marks in **49 of 58 summers** at Gulf weather stations when each hour's reading is typed in, and in **8** from the weather alone. At **17 heat meters in Singapore** it passes in none. | [The meter check](#against-a-sites-own-meter-log) | That a weather station is the easier test, and that the site's meter decides |
 | In summer 2024, Qatar's own law would have stopped **214 of the 848 hours** of an ordinary Doha shift. | [Our engine and Qatar's rule](#what-qatars-own-rule-stops) | That it is a calculation, and that the rule has to be read off a meter on site |
 | HeatGuard never plans outdoor work in banned hours. The live board shows stop for as long as a ban is on. | The code, and tests that fail if it does not | Nothing |
 | New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
@@ -264,6 +265,40 @@ What this can't settle:
 
 `scripts/now_check.py` repeats it without the network. `scripts/fetch_now_check.py` collects the data again.
 
+### Against a site's own meter log
+
+The **meter check** in the planner takes a log of hourly readings and shows how close the live board would have
+come. We set three marks for it before we had seen any site's log:
+
+- the average difference is within 0.5 °C
+- at least 70% of the readings are within 1 °C
+- of the hours in which the meter reached the stop line, the board missed no more than 5%
+
+A fair test needs 20 days, and 60 hours within a degree of the stop line or above it. We have no site's log yet.
+These are public instruments, each read once an hour and held against its next reading. The stop line was 32.1 °C
+in the Gulf, as in Qatar's law, and 32 °C in Singapore, where the rules ask for a break every hour.
+
+<!-- logs:start -->
+| | 58 summers at Gulf weather stations, weather alone | The same, readings typed in | 31 heat meters in Singapore, weather alone | The same, readings typed in |
+|---|---:|---:|---:|---:|
+| Average difference | −0.2 °C | 0.0 °C | +0.9 °C | +0.4 °C |
+| Readings within 1 °C | 65% | 86% | 44% | 61% |
+| Stop hours missed | 12% | 3% | 65% | 54% |
+| Stop hours missed by more than 1 °C | 4% | 0% | 21% | 18% |
+| Hours that the board stopped and the meter did not | 8% | 8% | 14% | 5% |
+| **Logs that pass all three marks** | **8 of 58** | **49 of 58** | **0 of 17** | **0 of 17** |
+<!-- logs:end -->
+
+- **In the Gulf, typing the readings in makes the difference.** From the weather alone, the board misses about
+  one stop hour in eight.
+- **In Singapore the board misses about half of the stop hours, even with the readings typed in.** The heat
+  there peaks for a few minutes at a time, when the sun comes through the clouds, and a reading from an hour
+  ago can't show that. So the meter decides, and the board never overrules it.
+- **The Gulf result flatters us.** A weather station has no heat meter. We worked its WBGT out from its air,
+  humidity and wind, with the sunshine of our own weather model. Expect a meter on a site to be harder to match.
+
+`scripts/meter_check.py` repeats it without the network, and makes the two examples on the page.
+
 ## What it costs an employer
 
 On the Gulf coast, published limits and a full summer shift don't both fit. In Dubai even the best plan
@@ -315,6 +350,7 @@ Until something has been measured, we don't claim it.
 python scripts/public_numbers.py     # the hours table
 python scripts/instrument_check.py   # heat meters and past forecasts
 python scripts/now_check.py          # the live board's figure for right now
+python scripts/meter_check.py        # the board against a log of readings
 heatguard roi dubai                  # the withdrawn cost model, with the missing cost
 pytest tests/test_public_numbers.py  # the published figures still match the engine
 ```

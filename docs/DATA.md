@@ -34,6 +34,8 @@ The files below are **samples**. They make tests and demos repeatable, and nothi
   open data steps in.
 - Every answer carries `weather.source` and `weather.as_of`. A forecast that could not be
   refreshed is labelled `stale` and dropped after a day: then there is no plan.
+- `/meter-check` asks for the months that a log covers: any since January 2023 with live weather, and only the summers
+  below without it. It keeps the weather and forgets the log.
 - Live weather stays in memory. Coordinates are rounded to about a kilometre before they are sent.
 - Open-Meteo stamps radiation with the **end** of its hour and temperature, humidity and wind with
   the moment itself. `wbgt.py` and `slots.py` account for that; keep it in mind if you add a source.
@@ -118,6 +120,7 @@ python -c "from heatguard.cache_integrity import write_checksums_manifest; write
 | Crew card phrases | Written for this project | `data/crew_card_phrases.json` | `crew_card.py`. English is reviewed; Arabic, Hindi, Urdu, Bengali and Nepali are drafts until a fluent speaker checks them and `review` is set to `reviewed` |
 | Gulf airports | Real (NOAA station lists, public domain) | `data/airports.json` | `weather/nearby.py`: whose reports can correct a site's forecast |
 | Gulf weather stations, May to September of 2024, 2025 and 2026, with our weather for the same places | Real (NOAA, Open-Meteo) | `data/now_check_2024.npz`, `_2025`, `_2026` | `scripts/now_check.py`, which writes `data/now_check.json` |
+| The meter check on logs that we have | Worked out from the row above and the row below | `data/meter_check.json`, `web/src/examples/meter-*.json` | `scripts/meter_check.py`. The two examples are on the page |
 | Past forecasts, weather stations and heat meters, 2026 | Real (Open-Meteo, NOAA, Singapore's NEA) | `data/instruments.npz` | `scripts/instrument_check.py`, which writes `data/instrument_check.json` |
 | ML personal risk model | PHS-labelled, real weather inputs | `data/models/risk_model.joblib` | `risk_model.assess()` on each `Advisory` |
 

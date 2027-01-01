@@ -6,7 +6,7 @@ Writes ``data/public_numbers.json``, the tables in the README, the claims page, 
 the docs site, and every ``data-figure`` in those pages. The table of midday bans comes from
 ``calendar_ban``, and the day on the landing page's board from ``planning.live``. The figures that compare
 us with instruments come from ``scripts/station_check.py``, ``scripts/instrument_check.py`` and
-``scripts/now_check.py``, so run those first. ``tests/test_public_numbers.py`` fails when any of them is
+``scripts/now_check.py`` and ``scripts/meter_check.py``, so run those first. ``tests/test_public_numbers.py`` fails when any of them is
 stale.
 
     uv run --extra api --extra ml python scripts/public_numbers.py
@@ -31,15 +31,17 @@ OUT = ROOT / "data" / "public_numbers.json"
 STATION_CHECK = ROOT / "data" / "station_check.json"
 INSTRUMENT_CHECK = ROOT / "data" / "instrument_check.json"
 NOW_CHECK = ROOT / "data" / "now_check.json"
+METER_CHECK = ROOT / "data" / "meter_check.json"
 TABLE_PAGES = (ROOT / "README.md", ROOT / "docs" / "ROI_AND_CLAIMS.md")
 LANDING = ROOT / "landing" / "index.html"
 SITE_CLAIMS = ROOT / "website" / "roi.html"
-HTML_PAGES = (LANDING, *sorted((ROOT / "website").glob("*.html")))
+HTML_PAGES = tuple(page for site in ("landing", "website") for page in sorted((ROOT / site).glob("*.html")))
 START, END = "<!-- public-numbers:start -->", "<!-- public-numbers:end -->"
 STATIONS_START, STATIONS_END = "<!-- stations:start -->", "<!-- stations:end -->"
 FORECASTS_START, FORECASTS_END = "<!-- forecasts:start -->", "<!-- forecasts:end -->"
 NOW_START, NOW_END = "<!-- now:start -->", "<!-- now:end -->"
 MARGIN_START, MARGIN_END = "<!-- margin:start -->", "<!-- margin:end -->"
+LOGS_START, LOGS_END = "<!-- logs:start -->", "<!-- logs:end -->"
 DATA_START, DATA_END = '<script type="application/json" id="cities">', "</script>"
 DAY_START, DAY_END = '<script type="application/json" id="day">', "</script>"
 ROWS_START, ROWS_END = '<tbody id="city-rows">', "</tbody>"
@@ -214,6 +216,31 @@ def margin_table(checked: dict) -> str:
     ])
 
 
+def log_table(checked: dict) -> str:
+    """How close the board comes to a meter's log, from the weather alone and with its readings typed in."""
+    gulf, city = checked["gulf"], checked["singapore"]
+
+    def row(name: str, share) -> str:
+        return f"| {name} | " + " | ".join(
+            str(share(where[way])) for where in (gulf, city) for way in ("alone", "hourly")
+        ) + " |"
+
+    return "\n".join([
+        f"| | {gulf['logs']} summers at Gulf weather stations, weather alone | The same, readings typed in | "
+        f"{city['logs']} heat meters in Singapore, weather alone | The same, readings typed in |",
+        "|---|---:|---:|---:|---:|",
+        row("Average difference", lambda w: f"{_signed(w['average_c'])} °C"),
+        row("Readings within 1 °C", lambda w: f"{w['within_1c_pct']}%"),
+        row("Stop hours missed", lambda w: f"{w['missed_pct']}%"),
+        row("Stop hours missed by more than 1 °C", lambda w: f"{w['missed_by_1c_pct']}%"),
+        row("Hours that the board stopped and the meter did not", lambda w: f"{w['sooner_pct']}%"),
+        "| **Logs that pass all three marks** | " + " | ".join(
+            f"**{where[way]['fair_logs_that_pass']} of {where['fair_logs']}**"
+            for where in (gulf, city) for way in ("alone", "hourly")
+        ) + " |",
+    ])
+
+
 def _signed(value: float) -> str:
     return f"{value:+.1f}".replace("-", "−") if value else "0.0"
 
@@ -298,6 +325,7 @@ def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
     """Everything that a ``data-figure`` on the web can name."""
     checked, now = (json.loads(path.read_text(encoding="utf-8")) for path in (INSTRUMENT_CHECK, NOW_CHECK))
     hot, gulf, city = checked["heat_figure"]["hot"], now["gulf"], now["singapore"]
+    logs = json.loads(METER_CHECK.read_text(encoding="utf-8"))
     return cities | {
         "stations": json.loads(STATION_CHECK.read_text(encoding="utf-8"))["summary"],
         "meters": checked["heat_figure"],
@@ -312,6 +340,12 @@ def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
         "singapore_now": city["forecast"] | {"sensors": city["sensors"], "days": city["days"]},
         "sensors_now": city["highest_of_three"],
         "meter_now": city["own_meter"],
+        "gulf_logs": logs["gulf"]["hourly"] | {
+            "count": logs["gulf"]["logs"], "pass_alone": logs["gulf"]["alone"]["fair_logs_that_pass"],
+        },
+        "city_logs": logs["singapore"]["hourly"] | {
+            "count": logs["singapore"]["fair_logs"], "line_c": round(logs["singapore"]["line_c"]),
+        },
     }
 
 
@@ -345,6 +379,7 @@ def main() -> None:
         (TABLE_PAGES[1], FORECASTS_START, FORECASTS_END, f"\n{forecast_table(places)}\n"),
         (TABLE_PAGES[1], NOW_START, NOW_END, f"\n{now_table(now)}\n"),
         (TABLE_PAGES[1], MARGIN_START, MARGIN_END, f"\n{margin_table(now)}\n"),
+        (TABLE_PAGES[1], LOGS_START, LOGS_END, f"\n{log_table(json.loads(METER_CHECK.read_text(encoding='utf-8')))}\n"),
         (LANDING, DATA_START, DATA_END, landing_data(cities)),
         (LANDING, DAY_START, DAY_END, json.dumps(board_day(), ensure_ascii=False, separators=(",", ":"))),
         (LANDING, ROWS_START, ROWS_END, landing_rows(cities)),

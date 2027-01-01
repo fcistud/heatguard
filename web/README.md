@@ -1,14 +1,15 @@
 # HeatGuard: live board and planner
 
-Vite, React, TypeScript and Tailwind. Three views share one site form:
+Vite, React, TypeScript and Tailwind. Four views share one site form:
 
 | View | For | What it shows |
 |---|---|---|
-| **Live board** (`#live`, where it opens) | The crew, and whoever runs the shift | One signal at a time, work, drink, rest or stop, with a countdown and an alarm, from the heat at the site now. It takes meter readings and keeps a record of the day. `#live?day=hot` replays a hot day from last summer |
+| **Live board** (`#live`, where it opens) | The crew, and whoever runs the shift | One signal at a time, work, drink, rest or stop, with a countdown and an alarm, from the heat at the site now. It takes meter readings, keeps a record of the day and fills in a daily heat sheet. `#live?day=hot` replays a hot day from last summer |
 | **Shift plan** (`#plan`) | Site managers | When to work in the coming days, on which task, with how much rest. It prints a sheet for the meter readings and a notice for the crew in eight languages |
 | **Season report** (`#season`) | Discovery calls and safety leads | A two-page report on one real shift over last summer: hours past heat limits, what moving it would keep, and questions to check it against what happened. Prints to PDF, or share it as a link |
+| **Meter check** (`#meter`) | A site that logs its heat meter | How close the live board would have come to each reading, and every hour that the meter called a stop and the board did not. Two examples need no server |
 
-A fourth, `#engine`, is for us, and only `npm run dev` has it. It shows the hour-by-hour engine for the sample
+A fifth, `#engine`, is for us, and only `npm run dev` has it. It shows the hour-by-hour engine for the sample
 cities: signals, WBGT, the log, the withdrawn impact model and policy search.
 
 What someone types stays in their browser, and so do the board's readings and its record. A shared link carries the form after the `#`, which
@@ -71,7 +72,7 @@ npm run lint
 
 `src/test/fixtures/live.json`, `plan.json` and `site_check.json` are real API answers. After changing the
 shape of `/live`, `/plan` or `/site-check`, refresh them with `scripts/capture_web_fixtures.py` and update
-`src/types.ts`. `tests/test_web_contract.py` fails until you do.
+`src/types.ts`. The meter check's examples in `src/examples` come from `scripts/meter_check.py`. `tests/test_web_contract.py` fails until you do.
 
 ## Project layout
 
@@ -86,10 +87,13 @@ web/src/
   lib/useLive.ts           # asks for the board again every five minutes, and goes on without an answer
   lib/ticking.ts           # the board's clock, on time in a background tab too
   lib/alarm.ts, useAlarm.ts, sign.ts   # the sounds, when they play, and the four shapes
-  lib/boardMemory.ts, record.ts        # what this browser keeps: readings, today's hours, the record
+  lib/boardMemory.ts, kept.ts, record.ts   # what this browser keeps: sites, readings, today's hours, the record
+  lib/heatSheet.ts, useSheet.ts        # the daily heat sheet
+  lib/meterLog.ts, meterMatch.ts       # reads a pasted log, and counts what the board missed
   lib/plan.ts, time.ts, view.ts, useAnswer.ts, useWidth.ts, print.ts
-  components/live/         # LiveView, Panel (the signal), Tiles, Conditions, DayLanes, ReplayBar, Record
-  components/plan/         # SiteFormPanel, PlanView, Programme, DayChart, ShiftSheet, CrewNotice
+  components/live/         # LiveView, Panel (the signal), Tiles, Conditions, DayLanes, HeatSheet, Record, Ill
+  components/meter/        # MeterView, LogInput, HourGrid, Scatter
+  components/plan/         # SiteFormPanel, SiteFields, PlanView, Programme, DayChart, ShiftSheet, CrewNotice
   components/season/       # SeasonView, HeatField, SeasonHeatmap
   components/ui/           # Brand, Field, Table, Compare, Notice, WeatherNote, ...
   EngineView.tsx           # the engine view, left out of the built product

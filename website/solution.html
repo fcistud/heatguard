@@ -42,13 +42,13 @@
       <dt>An alarm</dt>
       <dd>Each change has its own sound, and the board blinks. A warning comes five minutes before a stop, and the stop goes on until someone confirms that everyone has stopped. It works while the page is open and the screen is on.</dd>
       <dt>The heat now</dt>
-      <dd>The newest forecast for the site, corrected with the nearest airport’s last report or, in Singapore, with government heat meters. A reading from the site’s own meter overrides them. Without one, the board acts half a degree early. The board says which one it is using, and <a href="science.html#right-now">how far off it can be</a>.</dd>
+      <dd>The newest forecast for the site, corrected with the nearest airport’s last report or, in Singapore, with government heat meters. A reading from the site’s own meter overrides them, and the board says when the next one is due. Without one, the board acts half a degree early. The board says which one it is using, and <a href="science.html#right-now">how far off it can be</a>.</dd>
       <dt>The law</dt>
       <dd>Outdoor work stops for the midday ban and, in Qatar, above the legal heat limit, whatever the plan says.</dd>
       <dt>New arrivals</dt>
       <dd>People new to the heat have a timetable of their own, which builds up over their first days.</dd>
-      <dt>The day’s record</dt>
-      <dd>Every signal, the heat behind it, and when everyone had stopped. It stays on the device and downloads as a spreadsheet.</dd>
+      <dt>Daily heat sheet</dt>
+      <dd>One page a day for the site’s safety file, filled in by the board: the heat hour by hour, the work allowed, every stop and when everyone had stopped. It stays on the device and prints. The full record downloads as a spreadsheet.</dd>
     </dl>
     <p>It runs in a browser, on a phone, a tablet or a screen at the gate, and needs no app and no account. If the connection drops it goes on with its last timetable, and says since when.</p>
 
@@ -59,9 +59,11 @@
       <dt>Shift sheet</dt>
       <dd>For each part of the day, the highest heat-meter reading at which the plan still holds, and how much to cut back above it. It prints with a line to fill in for every hour.</dd>
       <dt>Crew notice</dt>
-      <dd>The same plan on one page, to print for the site board or send to a phone. English is ready. Arabic, Hindi, Urdu, Bengali and Nepali are drafts that a fluent speaker still has to check.</dd>
+      <dd>The same plan on one page, with the four signs and the times, to print for the site board or send to a phone. English is ready. Arabic, Hindi, Urdu, Bengali and Nepali are drafts that a fluent speaker still has to check.</dd>
       <dt>Season report</dt>
       <dd>A whole recorded summer at the site, against its usual shift: how much of each month was past the limits, and how much more would have fitted with the shift moved.</dd>
+      <dt>Meter check</dt>
+      <dd>For a site that logs its heat meter. Paste the readings, and see how close the live board would have come and every hour in which the meter called a stop and the board did not. The readings are not kept.</dd>
     </dl>
 
     <h2 id="order">What a plan keeps to, in order</h2>
@@ -82,13 +84,13 @@
     <h2 id="interfaces">Ways to use it</h2>
     <dl>
       <dt>Board and planner</dt>
-      <dd>The live board, the shift plan and the season report, on a computer, a tablet or a phone.</dd>
+      <dd>The live board, the shift plan, the season report and the meter check, on a computer, a tablet or a phone.</dd>
       <dt>API</dt>
-      <dd><code>POST /live</code>, <code>POST /plan</code> and <code>POST /site-check</code> answer the same questions for another system. Every route is listed at <code>/docs</code> on a running server.</dd>
+      <dd><code>POST /live</code>, <code>POST /plan</code>, <code>POST /site-check</code> and <code>POST /meter-check</code> answer the same questions for another system. Every route is listed at <code>/docs</code> on a running server.</dd>
       <dt>Command line</dt>
       <dd><code>heatguard decide</code> gives the advice for one set of conditions, and <code>heatguard demo dubai</code> walks through a day.</dd>
     </dl>
-    <p>An engine view at <code>/dashboard/#engine</code> shows the calculation for one crew, hour by hour. It is there for checking the engine, not for running a site.</p>
+    <p>Developers who run the code can also open an engine view, which shows the calculation for one crew, hour by hour. It is there for checking the engine, not for running a site.</p>
     <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="problem.html"><span>Previous</span>The problem</a><a rel="next" href="science.html"><span>Next</span>How it works</a></nav>
   </main>
 </div>
