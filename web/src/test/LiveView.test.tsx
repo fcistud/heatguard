@@ -187,6 +187,13 @@ describe("LiveView", () => {
     );
   });
 
+  it("says when work begins again, and not only when the signal changes", async () => {
+    await show("10:10:00", whole);
+    expect(tile("Stop")).toHaveTextContent("NowRebar and formwork, work again at 15:00");
+    expect(bands()[0]).toBe("Rebar and formwork: Stop");
+    expect(text()).toContain("Work again at 15:00");
+  });
+
   it("makes one signal of the tasks that do the same until the same time", async () => {
     await show("12:40:00", whole);
     expect(bands()).toEqual([]);

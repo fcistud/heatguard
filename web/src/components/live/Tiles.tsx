@@ -1,5 +1,5 @@
 import type { LiveLane } from "../../types";
-import { coming, lasting, signalAt, SIGNALS, stretchAt } from "../../lib/board";
+import { coming, lasting, signalAt, SIGNALS, stretchAt, turnAt } from "../../lib/board";
 import { laneNames, REASON, SIGNAL_NAME } from "../../lib/lane";
 import { hhmm } from "../../lib/time";
 import { Sign } from "./Sign";
@@ -22,6 +22,12 @@ export function Tiles({ lanes, minute, drinkMinutes, onJump }: Props) {
   const resting = !allOff && lanes.every((l) => ["rest", "stop"].includes(stretchAt(l, minute).signal));
   const name = { ...SIGNAL_NAME, work: begun ? "Work again" : "Start work" };
   const who = (some: LiveLane[]) => (some.length < lanes.length ? laneNames(some, lanes) : "");
+  /** A stop can run into the midday break: then it is the end of both that counts. */
+  const until = ({ lane, now }: (typeof nows)[number]) => {
+    const turn = ["rest", "stop"].includes(now.signal) ? turnAt(lane, now, drinkMinutes) : null;
+    return turn?.what === "Work again" && turn.at_min > now.end_min
+      ? `work again at ${hhmm(turn.at_min)}` : `until ${hhmm(now.end_min)}`;
+  };
 
   return (
     <ul className="tiles">
@@ -32,7 +38,7 @@ export function Tiles({ lanes, minute, drinkMinutes, onJump }: Props) {
           .filter((n) => n.c !== null);
         const at = Math.min(...next.map((n) => n.c!.at_min));
         const soonest = next.filter((n) => n.c!.at_min === at);
-        const ends = new Set(on.map((n) => n.now.end_min));
+        const ends = [...new Set(on.map(until))];
         const sip = signal === "drink" && resting;
         const inside = (
           <>
@@ -43,7 +49,7 @@ export function Tiles({ lanes, minute, drinkMinutes, onJump }: Props) {
             <span className="tile-time">{on.length ? "Now" : sip ? "A cup" : soonest.length ? hhmm(at) : "–"}</span>
             <span className="tile-note first-letter:uppercase">
               {on.length
-                ? [who(on.map((n) => n.lane)), ends.size === 1 && `until ${hhmm([...ends][0])}`].filter(Boolean).join(", ")
+                ? [who(on.map((n) => n.lane)), ends.length === 1 && ends[0]].filter(Boolean).join(", ")
                 : sip
                   ? "every 20 minutes, while nobody works"
                   : soonest.length
