@@ -87,12 +87,14 @@ export function DayLanes({ title, answer, task, onTask, minute, onJump }: Props)
               <i className={`signal signal-${now.signal}`} aria-hidden="true">
                 <Sign signal={now.signal} />
               </i>
-              <span className={`lanes-task ${key === task ? "font-semibold" : ""}`}>{laneName(lane)}</span>
-              <span className="text-xs text-mid">
-                {[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}
-                <span className="sr-only">
-                  . Now: {SIGNAL_NAME[now.signal]}
-                  {Number.isFinite(now.end_min) && `, until ${hhmm(now.end_min)}`}
+              <span>
+                <span className={`lanes-task ${key === task ? "font-semibold" : ""}`}>{laneName(lane)}</span>{" "}
+                <span className="lanes-how">
+                  {[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}
+                  <span className="sr-only">
+                    . Now: {SIGNAL_NAME[now.signal]}
+                    {Number.isFinite(now.end_min) && `, until ${hhmm(now.end_min)}`}
+                  </span>
                 </span>
               </span>
             </button>

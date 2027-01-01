@@ -30,7 +30,7 @@ import { Drawer } from "../ui/Drawer";
 import { Notice } from "../ui/Notice";
 import { Table } from "../ui/Table";
 import { Twice } from "../ui/Twice";
-import { Band } from "./Band";
+import { Band, Bands } from "./Band";
 import { HeatBar, Limits, Meter } from "./Conditions";
 import { DayLanes } from "./DayLanes";
 import { HeatSheet } from "./HeatSheet";
@@ -442,7 +442,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
             {groups.length === 1 ? (
               <Panel
                 answer={board} lanes={all} group={lead} words={words} task={task} onTask={setTask} minute={minute}
-                tomorrow={playing ? null : form.start} blink={blinks(lead)}
+                tomorrow={playing ? null : form.start} blink={blinks(lead)} full={full}
               >
                 {buttons}
               </Panel>
@@ -451,21 +451,22 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                 <div className="bar">
                   <TaskPick lanes={all} task={task} onTask={setTask}>{picked ? laneName(picked) : "All tasks"}</TaskPick>
                   <p className="bar-where">
-                    {where}, {hottest === null ? "no weather" : `${hottest.toFixed(1)}\u00a0°C WBGT`}
+                    <span>{where}, </span>
+                    {hottest === null ? "no weather" : `${hottest.toFixed(1)}\u00a0°C WBGT`}
                   </p>
                   <p className="board-clock">
                     <span className="sr-only">Time at the site </span>
                     {clockText(minute)}
                   </p>
                 </div>
-                <div className="bands" style={{ "--n": groups.length } as React.CSSProperties}>
+                <Bands count={groups.length} full={full}>
                   {groups.map((g) => (
                     <Band
                       key={g.lanes.map(laneKey).join()} answer={board} lanes={all} group={g} words={words} minute={minute}
                       blink={blinks(g)}
                     />
                   ))}
-                </div>
+                </Bands>
               </>
             )}
 

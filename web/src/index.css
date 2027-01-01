@@ -238,7 +238,7 @@
 }
 .board-main {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(min-content, 1fr) auto; /* the line under the time wraps before it touches the word */
   align-items: center;
   column-gap: calc(2.6 * var(--u));
   padding-block: calc(2.2 * var(--u)) calc(1.6 * var(--u));
@@ -440,11 +440,12 @@
   gap: 6px;
 }
 .band {
-  /* Each band takes its share of the first view. */
+  /* A band takes its share of the first view. Everything in it is sized from --s, which the width limits too. */
   --h: clamp(112px, (100vh - 470px) / var(--n), 236px);
+  --s: min(var(--h), 15.5vw);
   display: grid;
   grid-template: auto auto / auto auto minmax(0, 1fr) auto;
-  column-gap: calc(0.2 * var(--h));
+  column-gap: calc(0.2 * var(--s));
   align-content: center;
   align-items: center;
   min-height: var(--h);
@@ -455,23 +456,23 @@
 }
 .band > svg {
   grid-row: 1 / 3;
-  width: calc(0.52 * var(--h));
+  width: calc(0.52 * var(--s));
 }
 .band-who {
   grid-area: 1 / 2 / auto / 5;
   align-self: end;
-  font-size: max(19px, 0.15 * var(--h));
+  font-size: max(19px, 0.15 * var(--s));
   font-weight: 650;
   line-height: 1.2;
 }
 .band-who span {
   margin-left: 0.8em;
-  font-size: max(15px, 0.105 * var(--h));
+  font-size: max(15px, 0.105 * var(--s));
   font-weight: 450;
 }
 .band-word {
   grid-area: 2 / 2;
-  font-size: calc(0.56 * var(--h));
+  font-size: calc(0.56 * var(--s));
   font-weight: 800;
   line-height: 0.95;
   letter-spacing: -0.035em;
@@ -479,11 +480,11 @@
 }
 .band-more {
   grid-area: 2 / 3;
-  font-size: max(15px, 0.095 * var(--h));
+  font-size: max(15px, 0.095 * var(--s));
   line-height: 1.35;
 }
 .band-words {
-  font-size: max(22px, 0.17 * var(--h));
+  font-size: max(22px, 0.17 * var(--s));
   font-weight: 650;
   line-height: 1.3;
 }
@@ -494,13 +495,14 @@
 .band-turn {
   grid-area: 2 / 4;
   text-align: right;
-  font-size: max(16px, 0.115 * var(--h));
+  font-size: max(16px, 0.115 * var(--s));
   font-weight: 650;
   white-space: nowrap;
 }
 .band-turn b {
   display: block;
-  font-size: calc(0.33 * var(--h));
+  white-space: nowrap;
+  font-size: calc(0.33 * var(--s));
   font-weight: 750;
   line-height: 1.02;
   letter-spacing: -0.025em;
@@ -511,6 +513,26 @@
   border-right: 14px solid;
   border-image: repeating-linear-gradient(-45deg, #fff 0 9px, #c4122f 9px 18px) 14;
 }
+/* On a tablet the crew's own words go under the signal, with the width to themselves. */
+@media (max-width: 1100px) {
+  .band {
+    --s: min(0.8 * var(--h), 19.5vw);
+    grid-template: auto auto auto / auto auto minmax(0, 1fr);
+  }
+  .band-who {
+    grid-area: 1 / 2 / auto / 4;
+  }
+  .band-turn {
+    grid-area: 2 / 3;
+  }
+  .band-more {
+    grid-area: 3 / 2 / auto / 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1em;
+  }
+}
 @media (max-width: 900px) {
   .band-more > p:last-child:not(:first-child) {
     display: none; /* the crew's own words first */
@@ -519,14 +541,14 @@
 @media (max-width: 640px) {
   .band {
     --h: 128px;
-    grid-template: auto auto auto / auto minmax(0, 1fr) auto;
-    column-gap: 12px;
+    grid-template: auto auto auto / auto auto minmax(0, 1fr);
+    column-gap: 10px;
     row-gap: 2px;
     padding: 12px 16px;
   }
   .band > svg {
     grid-row: 1 / 3;
-    width: 50px;
+    width: clamp(38px, 12.8vw, 50px);
   }
   .band-who {
     grid-area: 1 / 2 / auto / 4;
@@ -538,16 +560,19 @@
     font-size: 14px;
   }
   .band-word {
-    font-size: 13vw;
+    font-size: 12.4vw;
   }
   .band-turn {
     grid-area: 2 / 3;
     font-size: 14px;
+    line-height: 1.25;
+    white-space: normal; /* beside a long word, "Back to work" and its time take a line each */
   }
   .band-turn b {
-    font-size: 27px;
+    font-size: clamp(20px, 6.8vw, 27px);
   }
   .band-more {
+    display: block;
     grid-area: 3 / 1 / auto / 4;
   }
 }
@@ -606,8 +631,8 @@
   .answers button {
     flex: 1 1 auto;
     min-height: 72px;
-    padding: 0 14px;
-    font-size: 19px;
+    padding: 0 min(3.6vw, 14px);
+    font-size: min(4.8vw, 19px);
   }
   .answers .answers-no {
     flex: 0 0 auto;
@@ -743,9 +768,12 @@ button.tile:hover .tile-time {
 }
 .board-full .board {
   --u: 1cqw;
+  --tall: 100vh; /* its own height, once that is measured */
   display: grid;
   flex: 1;
-  grid-template: auto minmax(0, 1fr) auto auto / auto minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden auto;
+  grid-template: auto minmax(min-content, 1fr) auto auto / auto minmax(0, 1fr);
   column-gap: 0;
   align-items: center;
 }
@@ -757,16 +785,16 @@ button.tile:hover .tile-time {
 .board-full .board-sign {
   grid-area: 2 / 1;
   box-sizing: content-box;
-  width: min(15cqw, 30vh);
+  width: min(15cqw, 0.3 * var(--tall));
   padding: 0 0 0 max(18px, 2.4cqw);
 }
 .board-full .board-word {
   grid-area: 2 / 2;
   padding: 0 0 0 3cqw;
-  font-size: min(23.4cqw, 46vh);
+  font-size: min(23.4cqw, 0.46 * var(--tall));
 }
 .board-full .board-word[data-long] {
-  font-size: min(14.5cqw, 30vh);
+  font-size: min(14.5cqw, 0.3 * var(--tall));
 }
 .board-full .board-left {
   grid-area: 3 / 2;
@@ -774,10 +802,10 @@ button.tile:hover .tile-time {
   padding: 0 max(18px, 2.4cqw) 1.6cqw 0;
 }
 .board-full .board-count {
-  font-size: min(9cqw, 16vh);
+  font-size: min(9cqw, 0.16 * var(--tall));
 }
 .board-full .board-count[data-long] {
-  font-size: min(6cqw, 12vh);
+  font-size: min(6cqw, 0.12 * var(--tall));
 }
 /* On a television, everything grows with the screen. */
 .board-full .tile-name {
@@ -805,50 +833,90 @@ button.tile:hover .tile-time {
 .board-full .bands {
   flex: 1;
   min-height: 0;
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(min-content, 1fr);
+  overflow-y: auto; /* on a screen too small for every task, the strictest stay in sight */
 }
 .board-full .band {
-  --h: min((100vh - 190px) / var(--n), 21vw);
+  --h: var(--share, calc((100vh - 190px) / var(--n)));
   min-height: 0;
 }
 .board-full .board-words {
   grid-area: 3 / 1 / auto / -1;
   max-width: 68cqw;
   padding-bottom: 1.6cqw;
-  font-size: max(22px, min(2.9cqw, 5vh));
+  font-size: max(22px, min(2.9cqw, 0.05 * var(--tall)));
 }
 /* A phone held upright: the word gets the whole width. */
 @media (orientation: portrait) and (max-width: 900px) {
   .board-full .board {
-    grid-template: auto auto minmax(0, 1fr) auto auto / auto minmax(0, 1fr);
+    grid-template: auto auto minmax(min-content, 1fr) auto auto / auto minmax(0, 1fr);
   }
   .board-full .board-sign {
     grid-area: 2 / 1;
-    width: 22cqw;
-    padding-top: 18px;
+    width: min(22cqw, 0.2 * var(--tall));
+    padding-top: min(18px, 0.02 * var(--tall));
   }
   .board-full .board-left {
     grid-area: 2 / 2;
     padding-bottom: 0;
   }
   .board-full .board-count {
-    font-size: 14cqw;
+    font-size: min(14cqw, 0.12 * var(--tall));
   }
   .board-full .board-count[data-long] {
-    font-size: 12cqw;
+    font-size: min(12cqw, 0.12 * var(--tall));
   }
   .board-full .board-word {
     grid-area: 3 / 1 / auto / -1;
     padding-left: max(18px, 2.4cqw);
-    font-size: 28cqw;
+    font-size: min(28cqw, 0.3 * var(--tall));
   }
   .board-full .board-word[data-long] {
-    font-size: 25cqw;
+    font-size: min(25cqw, 0.25 * var(--tall));
   }
   .board-full .board-words {
     grid-area: 4 / 1 / auto / -1;
     max-width: none;
   }
+}
+
+/* On a phone the four signals become one low row, or go, so that the word stays large. */
+@media (max-width: 640px) {
+  .board-full .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .board-full .tile {
+    padding: 8px 8px 10px;
+  }
+  .board-full .tile-name {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .board-full .tile-name svg {
+    flex: none;
+    width: 13px;
+  }
+  .board-full .tile-time {
+    margin-top: auto;
+    font-size: min(5.6vw, 24px);
+  }
+  .board-full .tile-note {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .board-full .tiles {
+    display: none;
+  }
+}
+/* Too low for everything, with a question below it: the reason goes, the signal stays. */
+.board[data-short] .board-how,
+.board[data-short] .board-why,
+.board[data-short] .board-foot::before {
+  display: none;
+}
+.board[data-short] .board-foot {
+  padding-block: 0 10px;
 }
 
 /* The heat behind the signal. */
@@ -931,11 +999,17 @@ button.tile:hover .tile-time {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   column-gap: 12px;
+  align-items: center;
   text-align: left;
+}
+.lanes-how {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: #50535a;
 }
 .lanes-name i {
   display: grid;
-  grid-row: span 2;
   width: 34px;
   height: 34px;
   place-items: center;
@@ -1063,6 +1137,17 @@ button.tile:hover .tile-time {
   .bar {
     padding-inline: 16px;
   }
+  .bar .board-name {
+    flex: none;
+    max-width: 50%;
+  }
+  .bar-where {
+    white-space: nowrap;
+    font-size: min(4.3vw, 17px);
+  }
+  .bar-where span {
+    display: none; /* the heat matters more than the name of a site that one is standing on */
+  }
   .board-main {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 14px;
@@ -1128,13 +1213,14 @@ button.tile:hover .tile-time {
     padding-block: 9px;
   }
   .lanes-name {
-    grid-template-columns: 22px auto minmax(0, 1fr);
-    align-items: baseline;
+    grid-template-columns: 22px minmax(0, 1fr);
     column-gap: 10px;
   }
+  .lanes-how {
+    display: inline;
+    margin-left: 4px;
+  }
   .lanes-name i {
-    grid-row: auto;
-    align-self: center;
     width: 22px;
     height: 22px;
   }
@@ -1143,6 +1229,14 @@ button.tile:hover .tile-time {
   }
   .whole.board-full {
     margin-inline: 0;
+  }
+  .board-full .answers {
+    position: static; /* the bands make room for it */
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  .board-full .strip {
+    font-size: 16px;
   }
   .board-full .board-words span {
     margin-right: 20px;
