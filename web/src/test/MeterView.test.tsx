@@ -116,37 +116,71 @@ describe("MeterView", () => {
     };
     const DAY = "14/06/2026";
 
-    it("only when there is something to say", async () => {
-      await read(`Date\tTime\tWBGT\n${DAY}\t12:00\t32.4\n${DAY}\t13:00\t33.1`);
-      expect(lines()).toEqual([]);
+    it.each([
+      [
+        `Date\tTime\tWBGT\n${DAY}\t12:00\t32.4\n${DAY}\t13:00\t33.1`,
+        "2 readings on 14 June 2026, from 12:00 to 13:00. The highest is 33.1 °C, at 13:00.",
+      ],
+      [`Date\tTime\tWBGT\n${DAY}\t12:00\t32`, "1 reading, on 14 June 2026 at 12:00: 32.0 °C."],
+      [
+        `Date\tTime\tWBGT out\n${DAY}\t07:00\t28\n15/06/2026\t13:00\t34.2\n17/06/2026\t18:00\t30\nAverage\t\t31`,
+        "3 readings, from 14 June 2026 at 07:00 to 17 June 2026 at 18:00. " +
+        "The highest is 34.2 °C, on 15 June 2026 at 13:00.",
+      ],
+    ])("in one line for a plain log: %j", async (text, line) => {
+      await read(text);
+      expect(lines()).toEqual([line]);
+    });
+
+    it("with what was read first, and then one line for each doubt", async () => {
+      await read(`Date\tTime\tWBGT\n${DAY}\t7:00\t28\n\t1:00\t33\n\t7:00\t28\n\t1:00\t34`);
+      expect(lines()).toEqual([
+        "4 readings, from 14 June 2026 at 07:00 to 15 June 2026 at 13:00. " +
+        "The highest is 34.0 °C, on 15 June 2026 at 13:00.",
+        "The times do not say AM or PM. Those after noon are read as the afternoon, so 1:00 is 13:00. " +
+        "Read them as they stand",
+        "The log goes on to another day without a new date. We put 07:00 on 15 June 2026.",
+      ]);
+    });
+
+    it("and refuses two meters in one log", () => {
+      show();
+      compare(`Location\tDate\tTime\tWBGT\nGate 1\t${DAY}\t13:00\t30.0\nRoof\t${DAY}\t13:00\t34.0`);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The log has more than one figure for the same time: 30 and 34 on 14 June 2026 at 13:00. " +
+        "Paste the readings of one meter at a time, without other measures.",
+      );
     });
 
     it("takes the hours after noon as the afternoon, or as they stand", async () => {
       await read(`Date\tTime\tWBGT\n${DAY}\t11:00\t31\n${DAY}\t12:00\t32\n${DAY}\t1:00\t33`);
       expect(lines()).toEqual([
-        "The times do not say AM or PM. Those after noon are read as the afternoon, so 1:00 is 13:00. Read them as they stand",
+        "3 readings on 14 June 2026, from 11:00 to 13:00. The highest is 33.0 °C, at 13:00.",
+        "The times do not say AM or PM. Those after noon are read as the afternoon, so 1:00 is 13:00. " +
+        "Read them as they stand",
       ]);
       turn("Read them as they stand");
       await waitFor(() => expect(sent()[0].readings).toEqual([[60, 33], [660, 31], [720, 32]]));
       expect(lines()).toEqual([
+        "3 readings on 14 June 2026, from 01:00 to 12:00. The highest is 33.0 °C, at 01:00.",
         "The times do not say AM or PM. They are read as they stand, so 1:00 is early in the morning. " +
         "Read those after noon as the afternoon",
       ]);
       turn("Read those after noon as the afternoon");
-      await waitFor(() => expect(lines()[0]).toContain("so 1:00 is 13:00"));
+      await waitFor(() => expect(lines()[1]).toContain("so 1:00 is 13:00"));
     });
 
     it("names the column of WBGT, and reads the log by another", async () => {
       await read(`Date\tTime\tWBGT min\tWBGT max\tWBGT avg\n${DAY}\t12:00\t30\t34\t32`);
-      expect(lines()).toEqual(["The figures are from the column “WBGT avg”. Use “WBGT min”Use “WBGT max”"]);
+      expect(lines()[1]).toBe("The figures are from the column “WBGT avg”. Use “WBGT min”Use “WBGT max”");
       turn("Use “WBGT max”");
       await waitFor(() => expect(sent()[0].readings).toEqual([[720, 34]]));
-      expect(lines()).toEqual(["The figures are from the column “WBGT max”. Use “WBGT min”Use “WBGT avg”"]);
+      expect(lines()[1]).toBe("The figures are from the column “WBGT max”. Use “WBGT min”Use “WBGT avg”");
     });
 
     it("changes times in UTC to the site’s, which another country has to give itself", async () => {
       await read("timestamp,wbgt\n2026-06-14T10:00:00Z,33", { ...DEFAULT_FORM, key: "doha" });
-      expect(lines()).toEqual(["The times were in UTC and were changed to the site’s time: 10:00 became 13:00."]);
+      expect(lines()[1]).toBe("The times were in UTC and were changed to the site’s time: 10:00 became 13:00.");
       expect(sent()).toEqual([{ date: "2026-06-14", readings: [[780, 33]] }]);
     });
 
@@ -161,7 +195,7 @@ describe("MeterView", () => {
     it.each([
       [
         `Date\tTime\tWBGT\n${DAY}\t23:00\t30\n\t00:00\t29`,
-        ["The log goes past midnight without a new date. We put 00:00 on 15 June 2026."],
+        ["The log goes on to another day without a new date. We put 00:00 on 15 June 2026."],
       ],
       [`Date\tTime\tReading\n${DAY}\t12:00\t32`, ["The heading “Reading” does not say WBGT. The figures are read as WBGT."]],
       [`Date\tTime\t\n${DAY}\t12:00\t32`, ["No heading says WBGT. The figures are read as WBGT."]],
@@ -174,9 +208,9 @@ describe("MeterView", () => {
         ["1 line had no reading that we could use, such as “##### 13:00 30”. The date could not be read: “#####”."],
       ],
       [`Date\tTime\tWBGT °F\n${DAY}\t12:00\t90`, ["Figures in °F were converted to °C."]],
-    ])("in one line for %j", async (text, said) => {
+    ])("in one more line for %j", async (text, said) => {
       await read(text);
-      expect(lines()).toEqual(said);
+      expect(lines().slice(1)).toEqual(said);
     });
 
     it("refuses a log of something else, and one that loses many dates", () => {

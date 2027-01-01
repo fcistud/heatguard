@@ -1,27 +1,37 @@
 import type { Country, LogDay } from "../types";
 import {
-  figure, halfOf, isNoReading, isOtherMeasure, likeDate, plainTime, rank, saysMore, saysWbgt, split, takeDate, takeTime,
-  zoneOf,
+  beside, figure, figureIn, halfOf, halfOver, isDate, isNoReading, isOtherMeasure, isSummary, likeDate, namesDay,
+  namesTime, NOT_CLOCK, NOT_DAY, plainTime, rank, sameReading, saysF, saysMore, saysWbgt, split, takeDate, takeTime,
+  untimed, zoneOf,
 } from "./meterCells";
 import type { Clock, Order, RawDate } from "./meterCells";
+import { hhmm, longDate } from "./time";
 
 /** What someone told us about a log that can be read in more than one way. */
 export interface ReadAs {
   order?: Order;
   /** Where the WBGT column stands, counted from 0. */
   column?: number;
-  /** Times from 1:00 to 6:59 without AM or PM are at night, as they stand. */
+  /** Times from 1:00 to 5:59 without AM or PM: at night, as they stand, or in the afternoon. Without it we decide. */
   asWritten?: boolean;
   /** How far the site's clock is ahead of UTC, in minutes. Null when we cannot know. Without it no time is changed. */
   ahead?: number | null;
+}
+
+/** One reading, in °C. */
+export interface Point {
+  date: string;
+  minute: number;
+  c: number;
 }
 
 /** What a pasted or dropped heat-meter log says, and how we read it. */
 export interface MeterLog {
   days: LogDay[];
   readings: number;
-  from: string;
-  to: string;
+  first: Point;
+  last: Point;
+  highest: Point;
   /** "03/07/2025" can be two dates. This is the one we took; null when the log left no doubt. */
   order: Order | null;
   /** The other ways in which the dates make sense. */
@@ -41,11 +51,11 @@ export interface MeterLog {
   vague: string | null;
   /** Times of a twelve-hour clock without AM or PM: how we took them, and one of them. */
   noHalves: { asWritten: boolean; time: string; afternoon: string } | null;
-  /** The log went past midnight without a new date: the first such time, and the day we put it on. */
+  /** The log went on to another day without a new date: the first such time, and the day we put it on. */
   midnight: { time: string; date: string } | null;
   /** The times were those of another clock, and were changed to the site's. */
   moved: { zone: string; from: string; to: string } | null;
-  /** Lines with nothing that we could use, apart from the headings. */
+  /** Lines among the readings with a time or a figure, and nothing that we could use. */
   skipped: string[];
   /** How many of those had a date that we could not read, and the first such date. */
   undated: { lines: number; cell: string } | null;
@@ -59,6 +69,7 @@ const MOST_DAYS = 366;
 /** Nobody works at this WBGT in °C, and a log in °F is never below it in hot weather. */
 const SURELY_F = 46;
 const DAY = 86_400_000;
+const NIGHT = /^nights?$|\bnight[ -]?shift|\bshift\W+night\b/i;
 /** The weather that a log is held against begins here. */
 const FIRST_DAY = "2023-01-01";
 /** More lost lines than this share, and the rest is no longer the log that was meant. */
@@ -70,11 +81,18 @@ export const AHEAD: Record<Country, number | null> = {
 };
 
 const two = (n: number) => String(n).padStart(2, "0");
-const clockOf = (minute: number) => `${two(Math.floor(minute / 60))}:${two(minute % 60)}`;
+const cents = (c: number) => Math.round(c * 100) / 100;
+/** As people write it: "1:00". */
+const short = (minute: number) => hhmm(minute).replace(/^0/, "");
 const dayAfter = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 const zoneName = (ahead: number) =>
-  ahead === 0 ? "UTC" : `UTC${ahead < 0 ? "−" : "+"}${clockOf(Math.abs(ahead))}`;
+  ahead === 0 ? "UTC" : `UTC${ahead < 0 ? "−" : "+"}${hhmm(Math.abs(ahead))}`;
 const count = (list: unknown[]) => list.filter((x) => x !== null).length;
+const quote = (text: string, most = 60) => `“${text.length > most ? `${text.slice(0, most)}…` : text}”`;
+
+function fail(why: string): never {
+  throw new Error(why);
+}
 
 interface Line {
   cells: string[];
@@ -90,6 +108,8 @@ interface Part {
   sure: boolean;
   /** Times across the top, or dates, for a log laid out as a grid. */
   across: Line | null;
+  /** The title over this block, when it names a measure: "WBGT", "Air temperature". */
+  measure: string;
   lines: Line[];
 }
 
@@ -99,6 +119,8 @@ interface Raw {
   run: number;
   /** The date stood on a line above. */
   carried: boolean;
+  /** Where it was taken, when a column says so. */
+  place: string;
   minute: number;
   marked: boolean;
   zone: number | null;
@@ -107,39 +129,42 @@ interface Raw {
   f: boolean | null;
 }
 
-const spaced = (cell: string) => cell.replace(/_/g, " ");
-const isTimeHead = (cell: string) =>
-  /\b(time|hour|hrs?)\b/i.test(spaced(cell)) && !/\bdate\b/i.test(spaced(cell)) && !saysWbgt(cell);
-const isDateHead = (cell: string) => /\bdate\b|time ?stamp/i.test(spaced(cell));
-const isHead = (cell: string) => saysWbgt(cell) || /\b(date|day|time|hour)\b|time ?stamp/i.test(spaced(cell));
+const isHead = (cell: string) => saysWbgt(cell) || namesDay(cell) + namesTime(cell) > 0;
+const textOf = (cells: string[]) => cells.filter(Boolean).join(" ");
 
-/** AM or PM from a column of its own goes to the time beside it. */
-function joinHalves(row: string[], head: string[] | null): string[] {
-  if (!row.some((c, i) => halfOf(c, head?.[i]))) return row;
-  const cells = [...row];
-  row.forEach((cell, i) => {
-    const half = halfOf(cell, head?.[i]);
-    if (!half) return;
-    const near = [i - 1, i + 1, ...row.keys()].filter((k) => row[k]);
-    const open = (k: number) => {
-      const time = takeTime(takeDate(cells[k])[1]);
-      return time !== null && !time.marked;
+/** Puts a time in one cell: the hour with its minutes, and AM or PM from a column or a heading of its own. */
+function joiner(head: string[] = []) {
+  const minutes = head.findIndex((h, i) => /^min(ute)?s?$/i.test(h) && /^(hours?|hrs?|hh?)$/i.test(head[i - 1] ?? ""));
+  const halves = head.map((h) => (namesTime(h) ? halfOver(h) : null));
+  return (row: string[]): string[] => {
+    const cells = [...row];
+    const isOpen = (k: number) => {
+      const time = takeTime(takeDate(cells[k] ?? "")[1]);
+      return time ? !time.marked : !!plainTime(cells[k]) && namesTime(head[k] ?? "") > 0;
     };
-    const at = near.find(open) ?? near.find((k) => isTimeHead(head?.[k] ?? "") && plainTime(cells[k]));
-    if (at === undefined) return;
-    cells[at] += ` ${half}`;
-    cells[i] = "";
-  });
-  return cells;
+    if (minutes > 0 && /^\d\d?$/.test(cells[minutes])) {
+      cells[minutes - 1] += `:${two(Number(cells[minutes]))}`;
+      cells[minutes] = "";
+    }
+    halves.forEach((half, i) => half && isOpen(i) && (cells[i] += ` ${half}`));
+    row.forEach((cell, i) => {
+      const half = halfOf(cell, head[i]);
+      const at = half ? [i - 1, i + 1, ...row.keys()].find(isOpen) : undefined;
+      if (at === undefined) return;
+      cells[at] += ` ${half}`;
+      cells[i] = "";
+    });
+    return cells;
+  };
 }
 
 function lineOf(cells: string[]): Line {
   const dated = cells.map((c) => takeDate(c));
-  const times = dated.map(([d, rest]) => (d && !/[:hapصم]/i.test(rest) ? null : takeTime(rest)));
-  return {
-    cells, times, dates: dated.map(([d]) => d),
-    figures: dated.map(([d, rest], i) => (d || times[i] ? null : figure(rest))),
-  };
+  const times = dated.map(([d, rest]) => (d && !/[:hap]/i.test(rest) ? null : takeTime(rest)));
+  let figures = dated.map(([d, rest], i) => (d || times[i] ? null : figure(rest)));
+  // "14/07/2026 12:00 32.4 sunny", or a line from a chat.
+  if (!count(figures) && count(times)) figures = dated.map(([, rest]) => figureIn(untimed(rest)));
+  return { cells, times, dates: dated.map(([d]) => d), figures };
 }
 
 /** Two rows of headings as one: "WBGT" over "In" and "Out", or a row of units. */
@@ -153,54 +178,75 @@ function under(top: string[], low: string[]): string[] {
 }
 
 /** The lines of the log under their headings, and the time zone that a title names. */
-function partsOf(text: string): { parts: Part[]; zone: number | null; commas: boolean } {
-  const { rows, commas } = split(text);
-  let part: Part = { head: null, sure: false, across: null, lines: [] };
+function partsOf(rows: string[][]): { parts: Part[]; zone: number | null } {
+  let part: Part = { head: null, sure: false, across: null, measure: "", lines: [] };
   const parts = [part];
   let zone: number | null = null;
+  let join = joiner();
   const start = (next: Partial<Part>) => {
     if (part.head && !part.lines.length) zone = zoneOf(part.head.join(" ")) ?? zone;
-    part = { head: null, sure: false, across: null, lines: [], ...next };
+    part = { head: null, sure: false, across: null, measure: part.measure, ...next, lines: [] };
     parts.push(part);
+    join = joiner(part.head ?? []);
   };
   for (const row of rows) {
     if (row.every((c) => c === "")) continue;
-    const cells = joinHalves(row, part.head);
+    const cells = join(row);
     const line = lineOf(cells);
     const [times, days, figures] = [line.times, line.dates, line.figures].map(count);
+    // A row of averages is no reading, and its name no date. "Max" beside a date and a time may be who took it.
+    const first = line.figures.findIndex((f) => f !== null);
+    if (cells.some((c, i) => i < first && (line.times[i] || !days || !times) && isSummary(c))) continue;
     const wbgt = cells.some(saysWbgt);
-    if (figures === 0 && ((times >= 3 && days <= 1) || (days >= 2 && times === 0))) {
-      start({ head: [...(part.lines.length ? [] : (part.head ?? [])), ...cells], across: line });
-    } else if (days || (times && !wbgt) || (figures && !wbgt)) {
+    const measure = wbgt ? "" : part.measure;
+    const [title] = cells;
+    const alone = !!title && textOf(cells) === title;
+    if (!figures && ((times >= 3 && days <= 1) || (!times && cells.filter(isDate).length >= 2))) {
+      start({ head: [...(part.lines.length ? [] : (part.head ?? [])), ...cells], across: line, measure });
+    } else if (days || (times && figures) || ((times || figures) && !wbgt)) {
       part.lines.push(line);
+    } else if (alone && /^\S+(\s+\S+){0,2}$/.test(title) && namesDay(title) + namesTime(title) === 0 &&
+      (wbgt || isOtherMeasure(title))) {
+      start({ ...part, measure: title });
     } else {
-      const top = part.head && part.sure && !part.lines.length && !wbgt ? part.head : null;
+      const top = part.head && part.sure && !part.lines.length && !wbgt && !alone ? part.head : null;
       // Between readings, "Lunch time" is a remark and no new row of headings.
-      const sure = cells.filter(isHead).length > (part.lines.length ? 1 : 0);
+      const sure = cells.filter(isHead).length > (part.lines.some((l) => count(l.figures)) ? 1 : 0);
       // A full row of headings replaces the title over it, unless the WBGT stands in the upper row.
-      if (top && (!sure || top.some(saysWbgt))) part.head = under(top, cells);
-      else if (sure) start({ head: cells, sure });
-      else if (!part.lines.length && cells.filter(Boolean).length > 1) start({ head: cells });
+      if (top && (!sure || top.some(saysWbgt))) start({ ...part, head: under(top, cells) });
+      else if (sure) start({ head: cells, sure, measure });
+      else if (!part.lines.length && !alone) start({ head: cells });
       else {
         zone = zoneOf(cells.join(" ")) ?? zone;
         part.lines.push(line);
       }
     }
   }
-  return { parts, zone, commas };
+  return { parts, zone };
 }
 
-/** The column that the dates are in: where most of them stand, or the one that says so. */
-function dateColumn({ head, across }: Part, data: Line[]): number {
-  if (across && count(across.dates) > 1) return -1;
-  const dates: number[] = [];
-  for (const line of data) line.dates.forEach((d, i) => d && (dates[i] = (dates[i] ?? 0) + 1));
-  let best = -1;
-  dates.forEach((n, i) => {
-    if (best < 0 || n > dates[best]) best = i;
+/** The column with the best score. Of two with the same heading, the one that stands nearer before the reading. */
+function pick(head: string[], scores: number[], heat: number): number {
+  const best = scores.indexOf(Math.max(0.1, ...scores));
+  const twin = (at: number, h: string, i: number) => (i > at && i <= heat && scores[i] && h === head[best] ? i : at);
+  return best < 0 ? best : head.reduce(twin, best);
+}
+
+/** The column that the dates are in: the one that says so, or else one that holds nothing but dates. */
+function dateColumn(heads: string[], lines: Line[], heat: number): number {
+  const some = lines.slice(0, 2000);
+  const width = Math.max(heads.length, ...some.map((l) => l.cells.length));
+  const scores = Array.from({ length: width }, (_, i) => {
+    const [name, named] = [heads[i] ?? "", namesDay(heads[i] ?? "")];
+    const filled = some.filter((l) => l.dates[i] || (saysMore(l.cells[i] ?? "") && !likeDate(l.cells[i])));
+    const dates = filled.filter((l) => l.dates[i] && isDate(l.cells[i]));
+    const years = dates.filter((l) => l.dates[i]!.year !== null).length;
+    if (named) return dates.length ? 2 + named : filled.length && 0.5;
+    // "1/4" under "Crews resting", or behind the reading, is no date.
+    const may = years || (!name && dates.some((l) => !count(l.figures.slice(0, i))));
+    return may && !NOT_DAY.test(name) && dates.length * 2 > filled.length ? 1 + years / some.length : 0;
   });
-  const named = (across ? across.cells : (head ?? [])).findIndex(isDateHead);
-  return named >= 0 && !(dates[best] > data.length / 2) ? named : best;
+  return pick(heads, scores, heat);
 }
 
 /** A column of 1, 2, 3, … is a line number and no reading. */
@@ -209,27 +255,32 @@ function isCount(data: Line[], i: number): boolean {
   return values.length > 2 && values.every((v, k) => k === 0 || v === values[k - 1] + 1);
 }
 
-const saysF = (heading: string) => /°\s*F|\(F\)|fahrenheit|(?:^|[^a-z])F$/i.test(heading);
+const PLACE = /place|locat|\bsite\b|area|gate|tower|station|meter|sensor|instrument|device/i;
 
 /** What stands where in the lines under one row of headings. */
-function layoutOf(part: Part, asked?: number) {
-  const { across, lines } = part;
+function layoutOf({ across, lines, ...part }: Part, asked?: number) {
   const head = part.head ?? [];
+  const byDay = !!across && count(across.dates) > 1;
   const data = lines.filter((l) => count(l.figures) > 0);
   const whole = head.join(" ").trim();
-  const clockAt = across ? -1
-    : head.findIndex((h, i) => isTimeHead(h) && data.some((l) => l.times[i] ?? plainTime(l.cells[i])));
-  const heats = across ? [] : [...head.keys()].filter(
-    (i) => saysWbgt(head[i]) && !isNoReading(head[i]) && data.some((l) => (l.figures[i] ?? null) !== null),
-  );
-  const best = [...heats].sort((a, b) => rank(head[a]) - rank(head[b]) || a - b)[0] ?? -1;
-  const dateAt = dateColumn(part, data);
+  const hasFigure = (i: number) => data.some((l) => l.figures[i] ?? figureIn(l.cells[i] ?? ""));
+  const heats = [...head.keys()].filter((i) => !across && saysWbgt(head[i]) && !isNoReading(head[i]) && hasFigure(i));
+  const byRank = (a: number, b: number) => rank(head[a]) - rank(head[b]) || +saysF(head[a]) - +saysF(head[b]) || a - b;
+  const heat = heats.find((i) => i === asked) ?? [...heats].sort(byRank)[0] ?? -1;
+  const hasTime = (i: number) => data.some((l) => l.times[i] ?? plainTime(l.cells[i]));
+  const clockAt = across ? -1 : pick(head, head.map((h, i) => (hasTime(i) ? namesTime(h) : 0)), heat);
+  const dateAt = byDay ? -1 : dateColumn(across?.cells ?? head, lines, heat);
   const filled = new Set<number>();
   for (const l of data) l.figures.forEach((f, i) => f !== null && i !== clockAt && i !== dateAt && filled.add(i));
+  const lengths = grouped(data.slice(0, 2000), (l) => l.cells.length).sort((a, b) => b.length - a.length);
   return {
-    data, whole, clockAt, heats,
-    heat: heats.find((i) => i === asked) ?? best,
-    dateAt,
+    byDay, data, whole, clockAt, dateAt, heat,
+    /** The headings, one to a cell. */
+    heads: across?.cells ?? (part.sure && head.length > 1 ? head : null),
+    others: heats.filter((i) => i !== heat && !sameReading(head[i], head[heat])),
+    placeAt: head.findIndex((h) => PLACE.test(h)),
+    /** How many cells a line has, when another figure could stand in the place of the reading. */
+    width: filled.size > 1 ? lengths[0][0].cells.length : head.slice(heat + 1).some(isNoReading) ? head.length : 0,
     /** Columns with a figure that may be the reading. The only one is, even if it goes 30, 31, 32. */
     figuresAt: new Set([...filled].filter((i) => filled.size === 1 || !isCount(data, i))),
     /** The name of a WBGT column, with its place when two are called the same. */
@@ -238,61 +289,52 @@ function layoutOf(part: Part, asked?: number) {
     /** The heading over a figure. Headings that share one cell stand over everything. */
     over: (i: number) => (head.length > 1 && i < head.length ? head[i] : saysWbgt(whole) ? "WBGT" : whole),
     zoneAt: (i: number) => {
-      if (across) return zoneOf(whole);
-      const heading = head.length > 1 ? head[i] : head[0];
+      const heading = across ? whole : head.length > 1 ? head[i] : head[0];
       return heading && !/\blocal\b/i.test(heading) ? zoneOf(heading) : null;
     },
   };
 }
 
-/** What cannot be read well enough to hold against the board. */
-interface Lost {
-  /** Lines of another measure than WBGT, and what it is called. */
-  other: { lines: number; name: string };
-  undated: { lines: number; cell: string } | null;
-  /** Lines with more than one figure, and nothing that says which to take. */
-  unclear: number;
-  /** "32,4" in a log with commas between its cells. */
-  halved: string | null;
+const DAY_OF_LOG = /\b(?:dated?|day|shift|start\w*|begin|began|from|session|[ap]m|readings? (?:of|for|on))\b/i;
+const TITLE = /wbgt|\blog\b|readings|heat|measure|monitor/i;
+
+/** A date outside the table: 2 when it is surely that of the log, 1 in a title, and 0 when nobody can tell. */
+function dayOver({ cells, dates }: Line, isFirst: boolean): { date: RawDate; sure: number } | null {
+  let from = 0;
+  for (const [i, date] of dates.entries()) {
+    if (!date) continue;
+    const label = [...cells.slice(from, i), beside(takeDate(cells[i])[1])].join(" ");
+    from = i + 1;
+    if (NOT_DAY.test(label)) continue;
+    if (!/\p{L}/u.test(label) || DAY_OF_LOG.test(label)) return { date, sure: 2 };
+    if (date.year !== null) return { date, sure: isFirst || TITLE.test(label) ? 1 : 0 };
+  }
+  return null;
 }
 
-function refuseWhat({ other, undated, unclear, halved }: Lost, readings: number, lines: number) {
-  if (other.lines > readings / 10) {
-    throw new Error(
-      `The figures are marked “${other.name.slice(0, 60)}”. This check needs the WBGT that a heat meter shows. ` +
-      "Copy the column that has it, with its heading.",
-    );
-  }
-  if (halved) {
-    throw new Error(
-      `“${halved}” could be one figure or two, because commas also stand between the cells. ` +
-      "Copy the cells from the spreadsheet and paste them here, or save the file with semicolons.",
-    );
-  }
-  if (undated && undated.lines > lines * MOST_LOST) {
-    const cell = `“${undated.cell.slice(0, 40)}”`;
-    throw new Error(
-      (undated.lines === 1 ? `We could not read the date ${cell}. `
-        : `We could not read the dates of ${undated.lines} lines, such as ${cell}. `) +
-      (/##/.test(cell)
-        ? "Make the column of dates wider in the spreadsheet, then copy the cells again."
-        : "Write each date with its day, month and year, such as 14/07/2025, and paste the log again."),
-    );
-  }
-  if (unclear > readings / 10) {
-    throw new Error(
-      "There is more than one column of figures, and no heading that says WBGT. " +
-      "Copy the headings as well, or only the date, the time and the WBGT.",
-    );
-  }
+/** What is wrong with a line that has more cells than headings: "32,4" was one figure, or a date has a comma in it. */
+function tooMany(cells: string[], heads: string[] | null): string | null {
+  if (heads && cells.length <= heads.length) return null;
+  const more = heads && cells.slice(heads.length).some(Boolean) ? cells.slice(heads.length - 1) : [];
+  const half = more.length ? /^\d\d?$/ : /^\d$/;
+  const at = cells.findIndex((c, i) => /^\d{2,3}$/.test(c) && half.test(cells[i + 1] ?? ""));
+  return at >= 0 ? `${cells[at]},${cells[at + 1]}` : more.some((c) => /^[\d.:/]+$/.test(c)) ? cells.join(",") : null;
 }
 
 /** Every reading in the log, with its date and time as written. */
 function gather(text: string, asked?: number) {
-  const { parts, zone: titleZone, commas } = partsOf(text);
+  const { rows, by } = split(text);
+  const { parts, zone: titleZone } = partsOf(rows);
   const found: Raw[] = [];
   const skipped: string[] = [];
-  const lost: Lost = { other: { lines: 0, name: "" }, undated: null, unclear: 0, halved: null };
+  // Lines that cannot be held against the board, and what stands in the first of them.
+  const [other, undated, unclear] = ["", "", ""].map((cell) => ({ lines: 0, cell }));
+  const lose = (to: typeof other, cell: string) => {
+    to.lines += 1;
+    to.cell ||= cell;
+  };
+  /** "32,4" in a log with commas between its cells, or the line with a cell too many. */
+  let halved: string | null = null;
   let others: MeterLog["others"] = [];
   let column: string | null = null;
   let vague: string | null = null;
@@ -304,103 +346,145 @@ function gather(text: string, asked?: number) {
   let date: RawDate | null = null;
   /** The date above could not be read, so the lines without one of their own have none either. */
   let badDate: string | null = null;
+  /** The date comes from above the table, and no reading has gone by it yet. */
+  let fresh = false;
   let run = 0;
+  const goBy = (day: RawDate | null, bad: string | null = null) => {
+    [date, badDate] = [day, bad];
+    run += 1;
+  };
 
   for (const part of parts) {
-    const { across } = part;
-    const { data, whole, clockAt, heats, heat, dateAt, figuresAt, nameOf, over, zoneAt } = layoutOf(part, asked);
-    const byDay = !!across && count(across.dates) > 1;
-    if (heat >= 0) {
+    const { across, measure } = part;
+    const layout = layoutOf(part, asked);
+    const { byDay, data, whole, heads, clockAt, heat, dateAt, figuresAt, nameOf, over, zoneAt } = layout;
+    const isOther = isOtherMeasure(measure);
+    if (heat >= 0 && !isOther) {
       column = nameOf(heat);
-      others = heats.filter((i) => i !== heat).map((i) => ({ at: i, name: nameOf(i) }));
+      others = layout.others.map((i) => ({ at: i, name: nameOf(i) }));
     }
-    const title = across && !byDay ? across.dates.find((d) => d !== null) : null;
-    if (title) [date, badDate] = [title, null];
-    // A row above the readings with nothing over the figures is no heading.
-    const covers = data.some((l) => l.figures.some((f, i) => f !== null && part.head?.[i]));
-    if (part.head && !part.sure && !across && !covers) skipped.push(whole);
+    const title = byDay ? null : across?.dates.find((d) => d !== null);
+    if (title) goBy(title);
 
-    for (const { cells, dates, times, figures } of part.lines) {
-      const before = found.length;
-      const skip = () => skipped.push(cells.join(" ").trim());
-      if (count(figures) === 0 && count(times) === 0) {
-        // A date with no reading beside it stands over the lines below.
-        const own = dates.find((d) => d !== null);
-        const odd = cells.find(likeDate);
-        if (own) [date, badDate, run] = [own, null, run + 1];
-        else if (odd) [date, badDate] = [null, odd];
-        if (!own) skip();
-        continue;
-      }
-      const at = dates[dateAt] && times[dateAt] ? dateAt
-        : clockAt >= 0 && cells[clockAt] ? clockAt
-        : times.findIndex((t) => t !== null);
+    for (const line of part.lines) {
+      const { cells, dates, times, figures } = line;
+      const bare = count(figures) === 0;
+      const at = times[clockAt] ? clockAt
+        : dates[dateAt] && times[dateAt] ? dateAt
+        : plainTime(cells[clockAt]) ? clockAt
+        : times.findIndex((t, i) => t !== null && !NOT_CLOCK.test(heads?.[i] ?? ""));
       const time = times[at] ?? (at === clockAt ? plainTime(cells[at]) : null);
 
       // The date: its own, or the one above when its cell is empty or not there.
-      const own = dates[at] ?? dates[dateAt] ?? takeDate(cells[dateAt] ?? "", true)[0];
-      const odd = own ? undefined : dateAt < 0 ? cells.find(likeDate) : [cells[dateAt] ?? ""].find(saysMore);
-      if (own) [date, badDate, run] = [own, null, run + 1];
-      else if (odd) [date, badDate] = [null, odd];
+      const day = cells[dateAt] ?? "";
+      const written = !bare || (data.length > 0 && isDate(day));
+      const own = written ? (dates[at] ?? dates[dateAt] ?? takeDate(day, true)[0]) : null;
+      const inTable = () => data.length > 0 && (!!own || (!!time && beside(takeDate(cells[at])[1]) === ""));
+      const odd = own ? undefined
+        : dateAt >= 0 && (!bare || (inTable() && /\d/.test(untimed(day)))) ? [day].find(saysMore)
+        : cells.find((c, i) => !dates[i] && likeDate(c));
+      if (own) goBy(own);
+      else if (odd) goBy(null, odd);
+      else if (bare && count(dates)) {
+        const above = dayOver(line, textOf(cells) === textOf(rows[0]));
+        if (above && above.sure > +fresh) goBy(above.date);
+        else if (above && !fresh && above.date.text !== (date as RawDate | null)?.text) goBy(null, textOf(cells));
+        fresh = date !== null;
+      }
+      // A remark, a title or a foot line is no lost reading.
+      const skip = () => (inTable() || typeof figures[heat] === "number") && skipped.push(textOf(cells));
+      // Between spaces nobody can tell which cell is blank.
+      const isShort = cells.length < layout.width || (layout.width > 0 && times[dateAt] && !dates[dateAt]);
+      if (bare || (by === null && isShort)) {
+        if (!bare || count(times)) skip();
+        continue;
+      }
 
-      const choice = heat >= 0 ? [heat]
-        : [...figures.keys()].filter((i) => figures[i] !== null && figuresAt.has(i));
+      const filled = [...figures.keys()].filter((i) => figures[i] !== null);
+      // Between spaces, a line without its date has its only figure one cell sooner.
+      const choice = heat < 0 ? filled.filter((i) => figuresAt.has(i))
+        : by === null && filled.length === 1 ? filled : [heat];
       const label = heat >= 0 ? undefined : cells.slice(0, choice[0]).find(
         (c, i) => figures[i] === null && !dates[i] && !times[i] && (saysWbgt(c) || isOtherMeasure(c)),
       );
-      const name = label ?? (across ? whole : choice.length === 1 ? over(choice[0]) : "");
-      if (label && !isOtherMeasure(label)) labelled = true;
-      if (heat < 0 && (across || label ? isOtherMeasure(name) : isNoReading(name))) {
-        lost.other = { lines: lost.other.lines + 1, name: lost.other.name || name };
+      const heading = across ? whole : choice.length === 1 ? over(choice[0]) : "";
+      const name = isOther ? measure : (label ?? (saysWbgt(measure) && !isNoReading(heading) ? measure : heading));
+      const named = saysWbgt(cells[choice[0]] ?? "") ? "WBGT" : (label ?? "");
+      if (saysWbgt(named) && !isOtherMeasure(named)) labelled = true;
+      if (isOther || (heat < 0 && (across || label ? isOtherMeasure(name) : isNoReading(name)))) {
+        lose(other, name);
         skip();
         continue;
       }
-      if (!across && choice.length > 1) lost.unclear += 1;
-      const next = cells[heat + 1] ?? "";
-      if (commas && cells.length - 1 === part.head?.length && /^\d\d$/.test(cells[heat]) && /^\d$/.test(next)) {
-        lost.halved ??= `${cells[heat]},${next}`;
-      }
+      if (!across && choice.length > 1) lose(unclear, textOf(cells));
+      if (by === ",") halved ??= tooMany(cells, heads);
 
       let ready = false;
+      const before = found.length;
       const first = figures.findIndex((f, i) => f !== null && across?.times[i]);
+      if (across) run += 1; // the next row may be the same hours at another place
       for (const i of across ? figures.keys() : [choice[0]]) {
-        const value = figures[i] ?? null;
+        const value = figures[i] ?? (i === heat ? figureIn(cells[i] ?? "") : null);
         const clock = across && !byDay ? across.times[i] : time;
         if (value === null || !clock) continue;
         ready = true;
         // Each date across the top goes for the whole column under it.
-        const on = byDay ? across.dates[i] : date;
+        const on = byDay ? across!.dates[i] : date;
         if (!on) continue;
-        const unit = /[cf]$/i.exec(cells[i])?.[0].toLowerCase();
+        const unit = /\d\s*°?\s*([cf])\b/i.exec(cells[i])?.[1].toLowerCase();
         found.push({
           date: on, run: byDay ? -1 - i : run, carried: byDay || !own || (!!across && i !== first),
-          minute: clock.minute, marked: clock.marked, value,
+          place: cells[layout.placeAt] ?? "", minute: clock.minute, marked: clock.marked, value,
           zone: clock.zone ?? zoneAt(byDay || !across ? at : i) ?? zoneAt(dateAt) ?? titleZone,
           f: unit ? unit === "f" : saysF(heat >= 0 ? over(heat) : across ? whole : name) || null,
         });
       }
       if (ready) lines += 1;
-      if (ready && !date && badDate !== null && !byDay) {
-        lost.undated = { lines: (lost.undated?.lines ?? 0) + 1, cell: lost.undated?.cell ?? badDate };
+      if (ready && !date && badDate !== null && !byDay) lose(undated, badDate);
+      if (found.length === before) {
+        skip();
+        continue;
       }
-      if (found.length === before) skip();
-      else if (heat < 0 && !across && !label && !saysWbgt(name) && (part.sure || name)) vague ??= name;
+      fresh = false;
+      if (heat < 0 && !across && !named && !saysWbgt(name) && (part.sure || name)) vague ??= name;
     }
   }
-  if (labelled) lost.other.lines = 0;
-  refuseWhat(lost, found.length, lines);
-  return { found, skipped, column, others, vague, undated: lost.undated };
+  if (other.lines > found.length / 10 && !labelled) fail(
+    `The figures are marked ${quote(other.cell)}. This check needs the WBGT that a heat meter shows. ` +
+    "Copy the column that has it, with its heading.",
+  );
+  if (halved) fail(
+    (/^\d+,\d+$/.test(halved) ? `“${halved}” could be one figure or two, because commas also stand between the cells. `
+      : `The line ${quote(halved)} has more cells than there are headings. `) +
+    "Copy the cells from the spreadsheet and paste them here, or save the file with semicolons.",
+  );
+  if (undated.lines > lines * MOST_LOST) {
+    const cell = quote(undated.cell, 40);
+    fail(
+      (undated.lines === 1 ? `We could not read the date ${cell}. `
+        : `We could not read the dates of ${undated.lines} lines, such as ${cell}. `) +
+      (/##/.test(cell) ? "Make the column of dates wider in the spreadsheet, then copy the cells again."
+        : "Write each date with its day, month and year, such as 14/07/2025, and paste the log again."),
+    );
+  }
+  if (unclear.lines > found.length / 10) fail(
+    `There is more than one column of figures, and no heading that says WBGT: ${quote(unclear.cell)}. ` +
+    "Copy the headings as well, or only the date, the time and the WBGT.",
+  );
+  if (!found.length) {
+    const holds = ({ dates, times, figures }: Line) => [dates, times, figures].filter(count).length;
+    const best = rows.find((r) => holds(lineOf(r)) > 1) ?? rows.find((r) => /\d/.test(r.join("")));
+    fail(
+      "We found no readings. Each line needs a date, a time and a WBGT figure, such as 14/07/2025, 13:00, 31.4." +
+      (best ? ` We could not use ${quote(textOf(best))}.` : ""),
+    );
+  }
+  return { found, skipped, column, others, vague, rows, undated: undated.lines ? undated : null };
 }
 
 function make(year: number, month: number, day: number): string | null {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? `${year}-${two(month)}-${two(day)}` : null;
-}
-
-/** The last time this day came round. */
-function latestYear(day: number, month: number): number {
-  const now = new Date();
-  return now.getFullYear() - (Date.UTC(now.getFullYear(), month - 1, day) > now.getTime() ? 1 : 0);
 }
 
 /** The day that a date means. `near` is a date with a year close to it in the log, for one without. */
@@ -410,7 +494,9 @@ function iso(date: RawDate, order: Order, near?: RawDate): string | null {
   const [day, month] = kind === "numbers" && order === "month" ? [b, a] : [a, b];
   if (year !== null) return make(year, month, day);
   const beside = near && iso(near, order);
-  if (!beside) return make(latestYear(day, month), month, day);
+  const now = new Date();
+  // Without any year it is the last time that this day came round.
+  if (!beside) return make(now.getFullYear() - +(Date.UTC(now.getFullYear(), month - 1, day) > +now), month, day);
   const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(beside));
   const years = [-1, 0, 1].map((n) => make(Number(beside.slice(0, 4)) + n, month, day)).filter((d) => d !== null);
   return years.sort((p, q) => gap(p) - gap(q))[0] ?? null;
@@ -452,61 +538,67 @@ function isBackwards(times: number[], datesFall: boolean): boolean {
   return datesFall ? falls >= rises : falls > rises && times.length > 2;
 }
 
-const isSmall = (minute: number) => minute >= 60 && minute < 420;
-
-/** A day by a twelve-hour clock, with its afternoon put right, or null when its times do not run like one. */
-function throughNoon(times: number[]): number[] | null {
+/** One day by a twelve-hour clock in minutes, in the order it went, or null when it goes round more than once. */
+function unwound(times: number[]): number[] | null {
   const dial = times.map((t) => t % 720);
   const falls = [...dial.keys()].filter((k) => k > 0 && dial[k] < dial[k - 1]);
+  if (falls.length > 1 || (falls.length && times[0] >= 720)) return null;
   const from = falls[0] ?? (times[0] >= 720 ? 0 : dial.length);
-  return falls.length > 1 ? null : dial.map((t, k) => (k < from ? t : t + 720));
+  return dial.map((t, k) => (k < from ? t : t + 720));
 }
 
-/** In the order written, the times go from before noon, or noon, to an hour from 1 to 6. */
-function crossesNoon(times: number[]): boolean {
-  const read = throughNoon(times);
-  // Two meters one after the other pass noon twice.
-  if (!read) return times.some((t, k) => k > 0 && times[k - 1] >= 720 && isSmall(t) && t < 120);
-  const k = read.findIndex((t, i) => t !== times[i] && times[i] < 720);
-  if (k < 1 || !isSmall(times[k])) return false;
-  // As much later as the log is broken off at noon, and no more: 11:00 and then 5:00, 6:00, 7:00 is out of order.
-  const gap = read[k] - read[k - 1];
-  return gap <= 240 || gap <= times[0] - times[times.length - 1];
+const isSmall = (minute: number) => minute >= 60 && minute < 360;
+
+/** The times of a day without AM and PM, with an afternoon. `all`: also where they look like a morning. */
+function afternoonOf(times: number[], datesFall: boolean, all: boolean): number[] {
+  const turned = [...times].reverse();
+  // Newest first takes the hand of the clock a much shorter way round. Two times alone do not tell.
+  const way = (run: number[]) => run.reduce((sum, t, k) => sum + (k && (t - run[k - 1] + 720) % 720), 0);
+  const back = times.length > 2 ? way(turned) * 2 <= way(times) : datesFall;
+  const run = back ? turned : times;
+  const read = unwound(run);
+  const from = read?.findIndex((t, k) => t !== run[k]) ?? -1;
+  const [start, last] = [run[Math.max(from, 0)], run[run.length - 1]];
+  // 5:00, 6:00, 7:00 run into the morning, and so does all that comes before a noon.
+  const into = start >= 240 && last >= (from < 0 && start >= 300 ? 360 : 420);
+  const early = !all && (into || (from < 0 && last >= 540));
+  const late = run.map((t) => (isSmall(t) ? t + 720 : t));
+  const out = read && early ? run : read && from >= 0 && isSmall(start) ? read : late;
+  return back ? [...out].reverse() : out;
 }
 
-/** The times of each day in minutes, by a twelve-hour clock without AM and PM, or null when nothing speaks for one. */
-function afternoons(days: number[][], datesFall: boolean): number[][] | null {
-  const forward = days.map((times) => {
-    if (isBackwards(times, datesFall)) return false;
-    return crossesNoon(times) || !crossesNoon([...times].reverse()) || times.every((t, k) => !k || t >= times[k - 1]);
-  });
-  const ordered = days.map((times, d) => (forward[d] ? times : [...times].reverse()));
-  if (!ordered.some(crossesNoon)) return null;
-  return ordered.map((times, d) => {
-    const only = times.every(isSmall) && times.some((t) => t < 300);
-    const read = (only ? null : throughNoon(times)) ?? times.map((t) => (isSmall(t) ? t + 720 : t));
-    return forward[d] ? read : read.reverse();
-  });
+/** How many days after its written date each time of a run belongs. */
+function daysOn(times: number[], carried: boolean, datesFall: boolean): number[] {
+  const back = isBackwards(times, datesFall);
+  const run = back ? [...times].reverse() : times;
+  const nightfall = (t: number, k: number) => k > 0 && run[k - 1] >= 1080 && t < 720;
+  let days: number[];
+  if (carried) {
+    const steps = run.map((t, k) => t - (run[k - 1] ?? t));
+    const isForwards = steps.filter((s) => s > 0).length > steps.filter((s) => s < 0 && s > -240).length;
+    let day = 0;
+    days = run.map((t, k) => (day += nightfall(t, k) || (isForwards && steps[k] <= -240) ? 1 : 0));
+    if (back) days = days.map((d) => d - day);
+  } else {
+    // The day on which a night shift began stands on all its lines.
+    const night = run[0] >= 720 && run.some(nightfall);
+    days = run.map((t) => (night && t < 720 ? 1 : 0));
+  }
+  return back ? days.reverse() : days;
 }
 
 function grouped<K, T>(list: T[], key: (item: T) => K): T[][] {
   const groups = new Map<K, T[]>();
   for (const item of list) {
-    const group = groups.get(key(item));
-    if (group) group.push(item);
-    else groups.set(key(item), [item]);
+    const group = groups.get(key(item)) ?? [];
+    if (group.push(item) === 1) groups.set(key(item), group);
   }
   return [...groups.values()];
 }
 
 /** Reads a log that someone pasted or dropped. Throws an Error that says what is missing. */
-export function readLog(text: string, { order: asked, column: at, asWritten = false, ahead }: ReadAs = {}): MeterLog {
-  const { found, skipped, column, others, vague, undated } = gather(text, at);
-  if (!found.length) {
-    throw new Error(
-      "We found no readings. Each line needs a date, a time and a WBGT figure, such as 14/07/2025, 13:00, 31.4.",
-    );
-  }
+export function readLog(text: string, { order: asked, column: at, asWritten, ahead }: ReadAs = {}): MeterLog {
+  const { found, skipped, column, others, vague, undated, rows } = gather(text, at);
 
   // Dates without a year go by the one before them that has it, or else the one after.
   const written = [...new Set(found.map((r) => r.date))];
@@ -522,11 +614,11 @@ export function readLog(text: string, { order: asked, column: at, asWritten = fa
   const turns = orders.filter((o) => o !== use);
   const isoOf = new Map(written.map((d) => [d, iso(d, use, near.get(d))]));
 
-  const say = (r: Raw) => `${r.date.text} ${clockOf(r.minute)} ${r.value}`;
   let read = found.flatMap((r) => {
-    const date = isoOf.get(r.date);
-    if (!date) skipped.push(say(r));
-    return date ? [{ ...r, on: date, written: r.minute }] : [];
+    const on = isoOf.get(r.date);
+    const said = `${r.date.text} ${hhmm(r.minute)} ${r.value}`;
+    if (!on) skipped.push(said);
+    return on ? [{ ...r, on, said }] : [];
   });
   const datesFall = read.length > 0 && read[0].on > read[read.length - 1].on;
 
@@ -536,102 +628,110 @@ export function readLog(text: string, { order: asked, column: at, asWritten = fa
   let noHalves: MeterLog["noHalves"] = null;
   if (!to24 && bare.length < read.length) {
     const unsure = bare.filter((r) => r.minute < 720);
-    if (unsure.length > read.length * MOST_LOST) {
-      throw new Error(
-        `Some times say AM or PM and others do not, such as “${clockOf(unsure[0].minute)}”. ` +
-        "Write AM or PM at each of them, and paste the log again.",
-      );
-    }
-    unsure.forEach((r) => skipped.push(say(r)));
+    if (unsure.length > read.length * MOST_LOST) fail(
+      `Some times say AM or PM and others do not, such as “${hhmm(unsure[0].minute)}”. ` +
+      "Write AM or PM at each of them, and paste the log again.",
+    );
+    skipped.push(...unsure.map((r) => r.said));
     read = read.filter((r) => r.marked || r.minute >= 720);
-  } else if (!to24) {
+  } else if (!to24 && bare.length) {
+    if (rows.some((row) => row.some((c) => NIGHT.test(c)))) fail(
+      `This is the log of a night shift, and its times do not say AM or PM, such as “${short(bare[0].minute)}”. ` +
+      "Write the evening as 19:00 or as 7:00 PM, and paste the log again.",
+    );
     const days = grouped(read, (r) => r.on);
-    const later = afternoons(days.map((day) => day.map((r) => r.minute)), datesFall);
-    days.forEach((day, d) => day.forEach((r, k) => {
-      const minute = later ? later[d][k] : r.minute;
-      if (minute === r.minute) return;
-      const time = clockOf(r.minute).replace(/^0/, "");
-      if (isSmall(r.minute)) noHalves ??= { asWritten, time, afternoon: clockOf(minute) };
-      if (!asWritten) r.minute = minute;
-    }));
+    const turned = (all: boolean) => days.flatMap((day) => {
+      const to = afternoonOf(day.map((r) => r.minute), datesFall, all);
+      return day.map((r, k) => ({ r, to: to[k] })).filter((x) => x.to !== x.r.minute);
+    });
+    let later = turned(false);
+    if (asWritten === false && !later.length) later = turned(true);
+    const small = later[0]?.r ?? read.find((r) => isSmall(r.minute));
+    if (small) {
+      const stay = asWritten ?? !later.length;
+      noHalves = { asWritten: stay, time: short(small.minute), afternoon: hhmm(small.minute + 720) };
+      if (!stay) later.forEach(({ r, to }) => (r.minute = to));
+    }
   }
 
-  // A date that stands for the lines below it ends at midnight.
+  // A date that stands for the lines below it ends at midnight, and so does that of a night shift.
   let midnight: MeterLog["midnight"] = null;
-  for (const group of grouped(read, (r) => r.run)) {
-    if (!group.some((r) => r.carried)) continue;
-    const back = isBackwards(group.map((r) => r.minute), datesFall);
-    let days = 0;
+  const below = new Set(read.filter((r) => r.carried).map((r) => r.run));
+  for (const group of grouped(read, (r) => (below.has(r.run) ? r.run : r.on))) {
+    const daysIn = (part: Raw[]) => daysOn(part.map((r) => r.minute), below.has(part[0].run), datesFall);
+    const places = grouped(group, (r) => r.place);
+    // The times also go back where the same day at the next place begins.
+    const on = places.length > 1 && !places.some((part) => daysIn(part).some(Boolean)) ? [] : daysIn(group);
     group.forEach((r, k) => {
-      const last = group[k - 1]?.minute ?? r.minute;
-      if (!back && last >= 1080 && r.minute < 720) days += 1;
-      if (back && last < 720 && r.minute >= 1080) days -= 1;
-      if (!days) return;
-      r.on = dayAfter(r.on, days);
-      midnight ??= { time: clockOf(r.minute), date: r.on };
+      if (!on[k]) return;
+      r.on = dayAfter(r.on, on[k]);
+      midnight ??= { time: hhmm(r.minute), date: r.on };
     });
   }
 
   let moved: MeterLog["moved"] = null;
   for (const r of read) {
     if (r.zone === null || ahead === undefined || r.zone === ahead) continue;
-    if (ahead === null) {
-      throw new Error(
-        `The times are marked ${zoneName(r.zone)}, and we do not know the clock of a site in another country. ` +
-        "Change them to the site’s own time, without that mark, and paste the log again.",
-      );
-    }
+    if (ahead === null) fail(
+      `The times are marked ${zoneName(r.zone)}, and we do not know the clock of a site in another country. ` +
+      "Change them to the site’s own time, without that mark, and paste the log again.",
+    );
     const minute = r.minute + ahead - r.zone;
-    const from = clockOf(r.minute);
+    const from = hhmm(r.minute);
     r.on = dayAfter(r.on, Math.floor(minute / 1440));
     r.minute = (minute + 1440) % 1440;
-    moved ??= { zone: zoneName(r.zone), from, to: clockOf(r.minute) };
+    moved ??= { zone: zoneName(r.zone), from, to: hhmm(r.minute) };
   }
 
   const unmarked = read.filter((r) => r.f === null).map((r) => r.value).sort((a, b) => a - b);
   const mostF = unmarked[Math.floor(unmarked.length / 2)] >= SURELY_F;
-  const readings = new Map<string, number[]>();
-  for (const r of read) {
-    const c = r.f ?? mostF ? ((r.value - 32) * 5) / 9 : r.value;
-    if (c < 5 || c > 50) {
-      skipped.push(`${r.date.text} ${clockOf(r.written)} ${r.value}`);
-      continue;
-    }
-    const key = `${r.on} ${String(r.minute).padStart(4, "0")}`;
-    readings.set(key, [...(readings.get(key) ?? []), c]);
+  const used: (Point & { at: string; value: number; said: string })[] = [];
+  for (const { on: date, minute, said, value, f } of read) {
+    const c = f ?? mostF ? ((value - 32) * 5) / 9 : value;
+    if (c < 5 || c > 50) skipped.push(said);
+    else used.push({ at: `${date} ${hhmm(minute)}`, date, minute, c, value, said });
   }
-  if (!readings.size) throw new Error("None of these figures can be a WBGT reading. Check which columns you copied.");
-
-  let all = [...readings].sort(([a], [b]) => (a < b ? -1 : 1)).map(([at, c]) => ({ at, c }));
+  if (!used.length) {
+    fail(`None of these figures can be a WBGT reading, as in ${quote(skipped[0])}. Check which columns you copied.`);
+  }
+  const minutes = grouped(used, (u) => u.at).sort(([a], [b]) => (a.at < b.at ? -1 : 1));
+  // Two figures for one time cannot both be the reading. By a clock read as it stands, 6:00 may come twice a day.
+  const ends = (same: typeof used) =>
+    same.reduce(([low, high], u) => [u.c < low.c ? u : low, u.c > high.c ? u : high], [same[0], same[0]]);
+  const isClear = (same: typeof used) => asWritten || ends(same)[1].c - ends(same)[0].c < 0.99;
+  const [clear, apart] = [minutes.filter(isClear), minutes.filter((same) => !isClear(same))];
+  if (apart.length > minutes.length / 10) {
+    const [low, high] = ends(apart[0]);
+    fail(
+      `The log has more than one figure for the same time: ${low.value} and ${high.value} on ` +
+      `${longDate(low.date)} at ${hhmm(low.minute)}. ` +
+      "Paste the readings of one meter at a time, without other measures.",
+    );
+  }
+  skipped.push(...apart.flat().map((u) => u.said));
   // A meter that writes every minute: by the half hour, as the comparison does.
-  if (all.length > MOST_READINGS) {
-    const halves = new Map<string, number[]>();
-    for (const { at, c } of all) {
-      const key = `${at.slice(0, 10)} ${String(Math.floor(Number(at.slice(11)) / 30) * 30).padStart(4, "0")}`;
-      halves.set(key, [...(halves.get(key) ?? []), ...c]);
-    }
-    all = [...halves].map(([at, c]) => ({ at, c }));
-  }
-  const last = Date.parse(all[all.length - 1].at.slice(0, 10));
-  const kept = all.filter(({ at }) => last - Date.parse(at.slice(0, 10)) < MOST_DAYS * DAY).slice(-MOST_READINGS);
-  const days = new Map<string, LogDay>();
-  for (const { at, c } of kept) {
-    const date = at.slice(0, 10);
-    const day = days.get(date) ?? { date, readings: [] };
-    day.readings.push([Number(at.slice(11)), Math.round((c.reduce((s, x) => s + x, 0) / c.length) * 100) / 100]);
-    days.set(date, day);
-  }
+  const step = clear.length > MOST_READINGS ? 30 : 1;
+  const all = grouped(clear.flat(), (u) => `${u.date} ${Math.floor(u.minute / step)}`);
+  const end = Date.parse(all[all.length - 1][0].date);
+  const kept = all.filter(([u]) => end - Date.parse(u.date) < MOST_DAYS * DAY).slice(-MOST_READINGS);
+  const days = grouped(kept, ([u]) => u.date).map((slots): LogDay => ({
+    date: slots[0][0].date,
+    readings: slots.map((slot) => [
+      Math.floor(slot[0].minute / step) * step, cents(slot.reduce((sum, u) => sum + u.c, 0) / slot.length),
+    ]),
+  }));
+  const shown = kept.flat();
+  const point = ({ date, minute, c }: Point): Point => ({ date, minute, c: cents(c) });
   const filled = written.find((d) => near.has(d) && isoOf.get(d));
   return {
-    days: [...days.values()],
-    readings: found.length,
-    from: kept[0].at.slice(0, 10),
-    to: kept[kept.length - 1].at.slice(0, 10),
+    days,
+    readings: shown.length,
+    first: point(shown[0]),
+    last: point(shown[shown.length - 1]),
+    highest: point(shown.reduce((a, b) => (b.c > a.c ? b : a))),
     order: turns.length ? use : null,
     orders: turns,
-    example: turns.length
-      ? (distinct.find((d) => iso(d, use, near.get(d)) !== iso(d, turns[0], near.get(d)))?.text ?? null)
-      : null,
+    example: distinct.find((d) => turns.some((o) => iso(d, o, near.get(d)) !== isoOf.get(d)))?.text ?? null,
     guessedYear: written.some((d) => d.year === null && !near.has(d)),
     filledYear: filled ? { text: filled.text, date: isoOf.get(filled)! } : null,
     fahrenheit: read.some((r) => r.f ?? mostF),

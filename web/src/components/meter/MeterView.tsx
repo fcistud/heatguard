@@ -4,13 +4,12 @@ import { api, ApiError } from "../../api";
 import type { MeterLogQuestion, MeterLogResponse, Place } from "../../types";
 import { fairTest, hoursOf, marksOf, matchRows } from "../../lib/meterMatch";
 import type { Way } from "../../lib/meterMatch";
-import { isPlain } from "../../lib/meterCells";
-import type { MeterLog, ReadAs } from "../../lib/meterLog";
+import type { MeterLog, Point, ReadAs } from "../../lib/meterLog";
 import { AHEAD, readLog } from "../../lib/meterLog";
 import { countryOf, placeProblem, siteQuestion } from "../../lib/question";
 import type { SiteForm } from "../../lib/question";
 import { csvOf, download } from "../../lib/record";
-import { dayRange, longDate, shortDate } from "../../lib/time";
+import { dayRange, hhmm, longDate, shortDate } from "../../lib/time";
 import { useAnswer } from "../../lib/useAnswer";
 import { SiteFields } from "../plan/SiteFields";
 import { BUTTON, CONTROL, Field, NumberInput, Section, Segmented } from "../ui/Field";
@@ -78,9 +77,20 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The years of a log: "2025", or "2025 and 2026". */
-const yearsOf = ({ from, to }: MeterLog) => [...new Set([from, to].map((date) => date.slice(0, 4)))].join(" and ");
+const yearsOf = ({ first, last }: MeterLog) => [...new Set([first, last].map((p) => p.date.slice(0, 4)))].join(" and ");
 
-/** How we read the log, where it could be read in more than one way. */
+/** What was read, to be held against the log itself. */
+function whatWasRead({ readings, first, last, highest }: MeterLog): string {
+  const when = ({ date, minute }: Point) => `${longDate(date)} at ${hhmm(minute)}`;
+  const top = `${highest.c.toFixed(1)} °C`;
+  if (readings === 1) return `1 reading, on ${when(first)}: ${top}.`;
+  return first.date === last.date
+    ? `${many(readings, "reading")} on ${longDate(first.date)}, from ${hhmm(first.minute)} to ${hhmm(last.minute)}. ` +
+      `The highest is ${top}, at ${hhmm(highest.minute)}.`
+    : `${many(readings, "reading")}, from ${when(first)} to ${when(last)}. The highest is ${top}, on ${when(highest)}.`;
+}
+
+/** What we read, and how, where the log could be read in more than one way. */
 function Reading({ log, onTurn }: { log: MeterLog; onTurn: (to: ReadAs) => void }) {
   const turn = (label: string, to: ReadAs) => (
     <button key={label} type="button" className="link mr-3" onClick={() => onTurn(to)}>
@@ -91,11 +101,12 @@ function Reading({ log, onTurn }: { log: MeterLog; onTurn: (to: ReadAs) => void 
   return (
     <ul
       aria-label="How the log was read"
-      className="mt-3 max-w-[46em] space-y-1 text-sm text-mid empty:hidden print:hidden"
+      className="mt-3 max-w-[46em] space-y-1 text-sm text-mid print:hidden"
     >
+      <li>{whatWasRead(log)}</li>
       {log.order && log.example && (
         <li>
-          Dates are read with the {log.order} first: the log begins on {longDate(log.from)}.{" "}
+          Dates are read with the {log.order} first: the log begins on {longDate(log.first.date)}.{" "}
           {log.orders.map((order) => turn(`Put the ${order} first`, { order }))}
         </li>
       )}
@@ -119,7 +130,7 @@ function Reading({ log, onTurn }: { log: MeterLog; onTurn: (to: ReadAs) => void 
       )}
       {midnight && (
         <li>
-          The log goes past midnight without a new date. We put {midnight.time} on {longDate(midnight.date)}.
+          The log goes on to another day without a new date. We put {midnight.time} on {longDate(midnight.date)}.
         </li>
       )}
       {moved && (
@@ -127,7 +138,7 @@ function Reading({ log, onTurn }: { log: MeterLog; onTurn: (to: ReadAs) => void 
           The times were in {moved.zone} and were changed to the site’s time: {moved.from} became {moved.to}.
         </li>
       )}
-      {column && (others.length > 0 || !isPlain(column)) && (
+      {column && others.length > 0 && (
         <li>
           The figures are from the column “{column}”.{" "}
           {others.map(({ at, name }) => turn(`Use “${name}”`, { column: at }))}
@@ -434,8 +445,8 @@ export function MeterView({ form, onChange }: Props) {
               </Notice>
             ) : !answer ? (
               <p role="status" className="text-mid">
-                Fetching the weather for {dayRange(log.from, log.to)}, and holding {many(log.readings, "reading")} against the board.
-                This takes a few seconds…
+                Fetching the weather for {dayRange(log.first.date, log.last.date)}, and holding{" "}
+                {many(log.readings, "reading")} against the board. This takes a few seconds…
               </p>
             ) : (
               <div className={loading ? "opacity-50" : ""}>
