@@ -907,6 +907,29 @@ button.tile:hover .tile-time {
     height: 1.35em;
   }
 }
+/* On a phone held upright, the time goes up beside the name, and the word gets the width, if there are no more than
+   three. */
+@media (max-width: 640px) {
+  .board-full .bands:not([data-many]) > .band {
+    --room: calc((var(--h) - 122px) / 0.78);
+    grid-template: auto auto auto / auto minmax(0, 1fr) auto;
+  }
+  .board-full .bands:not([data-many]) .band-who {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+  .board-full .bands:not([data-many]) .band-turn {
+    grid-area: 1 / 3;
+  }
+  .board-full .bands:not([data-many]) .band-word {
+    grid-area: 2 / 2 / auto / 4;
+    font-size: clamp(12.4vw, var(--room), 23vw);
+    line-height: 0.8;
+  }
+  .board-full .bands:not([data-many]) .band-word[data-long] {
+    font-size: clamp(12.4vw, var(--room), 14.5vw);
+  }
+}
 /* On a tablet held upright, the time goes under the word. */
 @media (min-width: 641px) and (orientation: portrait) {
   .board-full .band {

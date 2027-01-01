@@ -13,7 +13,10 @@ export function Bands({ count, full, children }: { count: number; full: boolean;
   const { ref, height } = useHeight<HTMLDivElement>(full);
   const share = full && height > 0 ? { "--share": `${(height + 6) / count - 6}px` } : null;
   return (
-    <div ref={ref} className="bands" style={{ "--n": count, ...share } as CSSProperties}>
+    <div
+      ref={ref} className="bands" data-many={count > 3 || undefined}
+      style={{ "--n": count, ...share } as CSSProperties}
+    >
       {children}
     </div>
   );
