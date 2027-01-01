@@ -201,6 +201,9 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   // New arrivals stop sooner than the crew, so a screen with one task shows them too.
   const shown = picked ? all.filter((l) => l === picked || (l.new_arrivals && l.task === picked.task)) : all;
   const groups = started ? grouped(shown, minute, drinkMinutes) : [];
+  // A screen that shows one task still says so when another has to stop.
+  const elsewhere = started && picked && groups.some((g) => g.now.signal !== "stop")
+    ? all.filter((l) => !shown.includes(l) && signalAt(l, minute, drinkMinutes).signal === "stop") : [];
   const crews = started ? shown.map((lane) => ({ lane, key: laneKey(lane), now: signalAt(lane, minute, drinkMinutes) })) : [];
   const board: LiveResponse | null = answer && { ...answer, lanes: all };
   const off = groups.length > 0 && groups.every((g) => g.now.signal === "off");
@@ -488,6 +491,11 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                   : `last work before the stop at ${hhmm(group[0].stop_min)}. Finish by ${hhmm(group[0].finish_min)} and leave it safe.`}
               </Strip>
             ))}
+            {picked && elsewhere.length > 0 && (
+              <Strip action={{ label: "Show all tasks", onClick: () => setTask(null) }}>
+                {elsewhere.map(laneName).join(", ")}: stop. This screen shows {laneName(picked)} only.
+              </Strip>
+            )}
             {due !== null && minute >= due && (
               <Strip action={{ label: "Enter it", onClick: toMeter }}>
                 Meter reading due since {hhmm(due)}. Until it is in, go by the site’s own heat rule.

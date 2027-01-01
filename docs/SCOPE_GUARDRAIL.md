@@ -44,7 +44,7 @@ Implementation: [`legal_precedence.py`](../src/heatguard/legal_precedence.py).
 - Qatar-style condition-based legal logic where encoded
 - Tamper-evident compliance logging
 - Policy retrieval (cited excerpts; not legal advice)
-- **Analytic comparison:** where calendar bans miss danger, and where science indicates safer conditions during banned windows — **without authorizing work**
+- **Comparison only:** hours of past summers in which a calendar ban missed danger, or stopped work that the heat limits would have allowed. These are figures for researchers and rule-makers, never a plan or a signal
 
 ---
 
@@ -73,16 +73,16 @@ When `legal.banned = true`:
 
 ---
 
-## 7. Long-term pathway (not current scope)
+## 7. If an authority wants to review its own rules
 
-Authority-partnered modernization pilots may evaluate controlled recovery of working hours under formal legal frameworks. Gates before any override pilot:
+Our figures may help an authority review its rules, for example the hours in which a ban missed danger. Only the authority can change a ban. Before any study in which people would work during banned hours, there must be:
 
-1. Written participation from enforcement/regulatory bodies  
-2. Jurisdiction-specific legal review and pilot charter  
-3. Controlled site scope and audit protocol  
-4. Independent monitoring and rollback criteria  
+1. a written lead from the authority itself
+2. a legal review in that country, and approval by an ethics committee
+3. a fixed list of sites and an audit protocol
+4. independent monitoring, with the power to stop the study
 
-Until gates are met, ban-override behavior remains roadmap-only.
+Until an authority asks for one, nothing in the product may suggest work during a ban.
 
 ---
 

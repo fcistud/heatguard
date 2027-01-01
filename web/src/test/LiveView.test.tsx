@@ -187,6 +187,16 @@ describe("LiveView", () => {
     expect(bands()).toHaveLength(3);
   });
 
+  it("says when another task has to stop while the screen shows one", async () => {
+    await show("10:10:00", whole);
+    pick("Snagging");
+    expect(text()).toMatch(/Rebar and formwork: stop\. This screen shows Snagging only/);
+    press("Show all tasks");
+    expect(text()).not.toMatch(/This screen shows/);
+    pick("Rebar and formwork");
+    expect(text()).not.toMatch(/This screen shows/);
+  });
+
   it("shows the signal in the crew's languages, and says which words are drafts", async () => {
     await show("10:10:00");
     expect(word()).toBe("Stop");

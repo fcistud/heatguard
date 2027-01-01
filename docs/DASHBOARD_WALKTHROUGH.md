@@ -63,11 +63,6 @@ Open **Shift plan**. The site and jobs carry over.
 
 Without live weather this uses a sample forecast from June 2026, for Dubai, Abu Dhabi, Riyadh and Doha.
 
-## 4. The engine view (only if they ask how it works)
-
-Add `#engine` to the address. It shows one day, hour by hour: the heat, the limits, the ban and the
-reason for each piece of advice. A safety manager or a researcher may want this. Most people don't.
-
 ## What not to say
 
 - That the board makes a site safe, or that green means safe. It says what published limits allow for a

@@ -4,7 +4,7 @@ import { decodeForm, encodeForm } from "./question";
 
 export type View = "live" | "plan" | "season" | "engine";
 
-const VIEWS: View[] = ["live", "plan", "season", "engine"];
+const VIEWS: View[] = ["live", "plan", "season", ...(import.meta.env.DEV ? ["engine" as const] : [])];
 /** In a link to the live board: replay a hot day, whichever shows the most. */
 export const HOT_DAY = "hot";
 

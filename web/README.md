@@ -8,8 +8,8 @@ Vite, React, TypeScript and Tailwind. Three views share one site form:
 | **Shift plan** (`#plan`) | Site managers | When to work in the coming days, on which task, with how much rest. It prints a sheet for the meter readings and a notice for the crew in eight languages |
 | **Season report** (`#season`) | Discovery calls and safety leads | A two-page report on one real shift over last summer: hours past heat limits, what moving it would keep, and questions to check it against what happened. Prints to PDF, or share it as a link |
 
-A fourth, `#engine`, is for us and for technical reviewers. It shows the hour-by-hour engine for the sample
-cities: signals, WBGT, the log, the withdrawn impact model and policy search. The menu does not link to it.
+A fourth, `#engine`, is for us, and only `npm run dev` has it. It shows the hour-by-hour engine for the sample
+cities: signals, WBGT, the log, the withdrawn impact model and policy search.
 
 What someone types stays in their browser, and so do the board's readings and its record. A shared link carries the form after the `#`, which
 browsers do not send to a server, and leaves out the phone number.
@@ -92,7 +92,7 @@ web/src/
   components/plan/         # SiteFormPanel, PlanView, Programme, DayChart, ShiftSheet, CrewNotice
   components/season/       # SeasonView, HeatField, SeasonHeatmap
   components/ui/           # Brand, Field, Table, Compare, Notice, WeatherNote, ...
-  EngineView.tsx           # the engine view, loaded only when opened
+  EngineView.tsx           # the engine view, left out of the built product
   components/*.tsx         # its panels
 ```
 

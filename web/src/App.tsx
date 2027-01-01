@@ -14,8 +14,8 @@ import { spans } from "./lib/time";
 import type { View } from "./lib/view";
 import { useView } from "./lib/view";
 
-// The hour-by-hour engine view, at #engine. It brings a chart library, so it loads on its own.
-const EngineView = lazy(() => import("./EngineView"));
+// The hour-by-hour engine view, at #engine, for us: `npm run dev` has it and the built product does not.
+const EngineView = import.meta.env.DEV ? lazy(() => import("./EngineView")) : null;
 
 const TABS: { view: View; label: string }[] = [
   { view: "live", label: "Live board" },
@@ -89,7 +89,7 @@ export default function App() {
         </div>
       )}
 
-      {view === "engine" ? (
+      {view === "engine" && EngineView ? (
         <Suspense fallback={<p className={`${PAGE} py-10 text-mid`}>Loading…</p>}>
           <EngineView />
         </Suspense>

@@ -10,6 +10,8 @@ them, and once a year after that.
   unbroken stretch, and paid. Our limits stop heavy work before that, so a plan needs nothing added.
 * From 33 degC, outdoor work moves to a cooler part of the day where it can.
 * People who are new, or back from more than a week away, get at least seven days to get used to the heat.
+* Since 1 December 2026: training about heat, cool drinking water near the work, cold water or ice at hand for
+  somebody who is taken ill, and suitable clothing (MOM's release of 28 August 2026, also from search results).
 """
 from __future__ import annotations
 
@@ -18,7 +20,8 @@ from datetime import datetime
 IN_WORDS = (
     "Singapore bans no hours. Its rules ask for a heat meter reading every hour, and for one unbroken "
     "rest from heavy work each hour: 10 minutes from 32 °C WBGT, 15 minutes from 33 °C. Our limits ask "
-    "for more rest than that. We last checked in December 2026."
+    "for more rest than that. Since 1 December 2026 they also ask for heat training, cool water near the "
+    "work, cold water or ice for first aid, and suitable clothing. We last checked in December 2026."
 )
 
 # Least rest for heavy work: from this WBGT, minutes in every hour.
