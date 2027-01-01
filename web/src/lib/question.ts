@@ -1,10 +1,13 @@
 import type {
-  Country, LiveQuestion, MeterReading, PlanQuestion, ShiftQuestion, TaskInput, TimeBlock, TodayHours,
+  Clothing, Country, LiveQuestion, MeterReading, PastReading, PlanQuestion, ShiftQuestion, TaskInput, TimeBlock,
+  TodayHours,
 } from "../types";
 import { dateToday } from "./time";
 
 /** What the form holds. One question drives both the plan and the season check. */
 export interface SiteForm {
+  /** Goes with the site in a link, so that two sites in one city never share a reading. "" until it is changed. */
+  id: string;
   /** A listed place, or "" for one given by coordinates. */
   key: string;
   name: string;
@@ -30,6 +33,9 @@ export interface SiteForm {
   contact: string;
   /** What one worker-hour costs the site, in local money. 0 = not given. */
   hourCost: number;
+  clothing: Clothing;
+  /** The languages set large on the board, by their codes. */
+  languages: string[];
 }
 
 export const COUNTRIES: { code: Country; name: string }[] = [
@@ -76,7 +82,15 @@ export function defaultShift(country: Country) {
   };
 }
 
+/** What most crews on building sites there read, to start the form from. */
+const LANGUAGES: Record<Country, string[]> = {
+  AE: ["hi", "ur"], SA: ["ur", "bn"], QA: ["ne", "hi"], KW: ["hi", "ar"], OM: ["bn", "hi"], BH: ["hi", "bn"],
+  SG: ["bn", "ta"], ZZ: ["hi", "ar"],
+};
+export const defaultLanguages = (country: Country) => LANGUAGES[country];
+
 export const DEFAULT_FORM: SiteForm = {
+  id: "",
   key: "dubai",
   name: "",
   lat: "",
@@ -96,6 +110,8 @@ export const DEFAULT_FORM: SiteForm = {
   meterOffset: 0,
   contact: "",
   hourCost: 0,
+  clothing: "normal",
+  languages: defaultLanguages("AE"),
 };
 
 export function countryOf(form: SiteForm): Country {
@@ -190,17 +206,20 @@ export function shiftQuestion(form: SiteForm): ShiftQuestion {
       new_arrival_day: arrivalDay(form),
     },
     meter_offset_c: form.meterOffset,
+    clothing: form.clothing,
   };
 }
 
-export function planQuestion(form: SiteForm, replay: boolean): PlanQuestion {
-  return { ...shiftQuestion(form), replay, emergency_contact: form.contact.trim() };
+/** `past`: what the site's meter has shown, for the coming days. A replay stands on recorded weather. */
+export function planQuestion(form: SiteForm, replay: boolean, past: PastReading[] = []): PlanQuestion {
+  return { ...shiftQuestion(form), replay, emergency_contact: form.contact.trim(), past_readings: replay ? [] : past };
 }
 
 export interface LiveExtras {
   today?: TodayHours | null;
   reading?: MeterReading | null;
   newArrivalsFrom?: number | null;
+  past?: PastReading[];
 }
 
 /** For the live board: today, or with `replayOn` a day of last summer ("" lets the server choose it). */
@@ -210,6 +229,7 @@ export function liveQuestion(form: SiteForm, extras: LiveExtras = {}, replayOn: 
     ...shiftQuestion(form),
     today: extras.today ?? null,
     reading: (live && extras.reading) || null,
+    past_readings: (live && extras.past) || [],
     new_arrivals_from: (live ? extras.newArrivalsFrom : null) ?? null,
     days_ahead: 0,
     replay: !live,
@@ -233,6 +253,8 @@ function asForm(json: string): SiteForm | null {
     const ok =
       keys.every((k) => typeof form[k] === typeof DEFAULT_FORM[k]) &&
       Array.isArray(form.tasks) &&
+      Array.isArray(form.languages) &&
+      ["normal", "double"].includes(form.clothing) &&
       form.tasks.every((t) =>
         (Object.keys(task) as (keyof TaskInput)[]).every((k) => typeof t?.[k] === typeof task[k]),
       );
@@ -250,6 +272,18 @@ export function loadForm(): SiteForm {
     return DEFAULT_FORM;
   }
 }
+
+/** True once somebody has filled in the form on this device. */
+export function hasSavedForm(): boolean {
+  try {
+    return asForm(localStorage.getItem(STORAGE_KEY) ?? "null") !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** A short name for a site that no other site is likely to have. */
+export const newId = () => Math.random().toString(36).slice(2, 10);
 
 export function saveForm(form: SiteForm): void {
   try {

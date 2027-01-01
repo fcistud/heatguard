@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { Country, Intensity, Place, TaskInput } from "../../types";
+import type { Clothing, Country, Intensity, Place, TaskInput } from "../../types";
 import { dateToday, halfHours } from "../../lib/time";
 import {
-  arrivalDay, CITIES, COUNTRIES, countryOf, defaultShift, formProblem, hasMiddayBan,
+  arrivalDay, CITIES, COUNTRIES, countryOf, defaultLanguages, defaultShift, formProblem, hasMiddayBan,
 } from "../../lib/question";
 import type { SiteForm } from "../../lib/question";
 import { BUTTON, Check, CONTROL, Field, NumberInput, TimeSelect } from "../ui/Field";
@@ -15,10 +15,16 @@ const INTENSITY: { value: Intensity; label: string }[] = [
 ];
 const PLACES: { value: Place; label: string }[] = [
   { value: "sun", label: "In the sun" },
+  { value: "sun_calm", label: "In the sun, little wind" },
   { value: "shade", label: "In shade" },
   { value: "indoor", label: "Indoors, no cooling" },
 ];
 const MAX_TASKS = 4;
+const LANGUAGES = [
+  ["ar", "Arabic"], ["bn", "Bengali"], ["zh", "Chinese"], ["hi", "Hindi"], ["ne", "Nepali"], ["ta", "Tamil"], ["ur", "Urdu"],
+];
+/** Longer than this from start to finish, and there is little time left to sleep. */
+const LONG_DAY = 720;
 const FIRST_DAYS = ["Tomorrow", "Today", "Yesterday", ...Array.from({ length: 12 }, (_, i) => `${i + 2} days ago`)];
 
 /** Their day in the heat goes with the date it was given on: it moves on by itself from there. */
@@ -71,7 +77,8 @@ export function SiteFormPanel({ form, onChange }: Props) {
   /** A new country has other rules, so the starting shift changes with it. */
   const moveTo = (change: Partial<SiteForm>) => {
     const next = { ...form, ...change };
-    onChange(countryOf(next) === country ? next : { ...next, ...defaultShift(countryOf(next)) });
+    const there = countryOf(next);
+    onChange(there === country ? next : { ...next, ...defaultShift(there), languages: defaultLanguages(there) });
   };
 
   const locate = () => {
@@ -173,6 +180,12 @@ export function SiteFormPanel({ form, onChange }: Props) {
             <TimeSelect value={form.end} options={ENDS} onChange={(end) => set({ end })} />
           </Field>
         </Pair>
+        {form.end - form.start > LONG_DAY && (
+          <p className="text-xs">
+            From start to finish is {(form.end - form.start) / 60} hours, before the bus home. Check what local law allows, and
+            that the crew has time to sleep.
+          </p>
+        )}
         <Check checked={form.hasBreak} onChange={(hasBreak) => set({ hasBreak })}>
           Midday break
         </Check>
@@ -290,9 +303,22 @@ export function SiteFormPanel({ form, onChange }: Props) {
           </button>
         )}
         <p className="text-xs text-mid">
-          Light: inspecting, driving. Moderate: blockwork, plastering. Heavy: rebar, digging. Very heavy: breaking
-          concrete by hand. A task you put first gets the coolest hours.
+          Light: inspecting, driving, wiring. Moderate: plastering, blockwork, fixing shutters. Heavy: tying rebar, digging,
+          carrying. Very heavy: breaking concrete by hand. If unsure, choose the harder one.
         </p>
+        <p className="text-xs text-mid">
+          “Little wind” is for a trench, a pit, a courtyard or inside a scaffold with sheeting. A task you put first gets the
+          coolest hours.
+        </p>
+        <Field label="Clothes">
+          <select
+            className={CONTROL} value={form.clothing} onChange={(e) => set({ clothing: e.target.value as Clothing })}
+          >
+            <option value="normal">Work clothes, one layer</option>
+            <option value="double">Overalls over work clothes</option>
+          </select>
+        </Field>
+        <p className="text-xs text-mid">Sealed suits hold in so much heat that this plan does not cover them.</p>
       </Section>
 
       <Section title="Crew">
@@ -312,7 +338,7 @@ export function SiteFormPanel({ form, onChange }: Props) {
         {form.newArrivals > 0 && (
           <Field
             label="Their first day in the heat"
-            hint="New means arrived less than two weeks ago, or back from a long break. Count only the days they worked."
+            hint="New means arrived less than two weeks ago, or back after a week or more away or ill. Count only the days they worked."
           >
             <select
               className={CONTROL}
@@ -330,6 +356,27 @@ export function SiteFormPanel({ form, onChange }: Props) {
       </Section>
 
       <Section title="On site">
+        <Pair>
+          {[0, 1].map((i) => (
+            <Field key={i} label={i ? "And in" : "Board words in"}>
+              <select
+                className={CONTROL} value={form.languages[i] ?? ""}
+                onChange={(e) => {
+                  const next = [form.languages[0] ?? "", form.languages[1] ?? ""];
+                  next[i] = e.target.value;
+                  set({ languages: [...new Set(next.filter(Boolean))] });
+                }}
+              >
+                <option value="">English only</option>
+                {LANGUAGES.map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ))}
+        </Pair>
         <Field label="Emergency number, for the notice">
           <input
             className={CONTROL}

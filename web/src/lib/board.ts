@@ -1,6 +1,7 @@
 /** What the live board says at any minute, worked out from the day's timetable. */
 import type { LiveLane, LiveResponse, SignalReason, Stretch, TimeBlock, TodayHours } from "../types";
 import type { SiteForm } from "./question";
+import { hhmm } from "./time";
 
 export type Signal = "work" | "drink" | "rest" | "stop" | "off";
 export const SIGNALS = ["work", "drink", "rest", "stop"] as const;
@@ -96,28 +97,73 @@ export const paceAt = (lane: LiveLane, minute: number) => lane.work_min[Math.flo
 export const heatAt = (lane: LiveLane, minute: number) => lane.wbgt_c[Math.floor(minute / 30)] ?? null;
 
 const EFFORT = ["light", "moderate", "heavy", "very_heavy"];
+const STRICTEST = ["stop", "rest", "drink", "work", "off"];
 
-/** The crew's hardest task: its signal is the one that is safe for all of them. */
-export function hardest(lanes: LiveLane[]): number {
-  const effort = lanes.map((l) => (l.new_arrivals ? -1 : EFFORT.indexOf(l.intensity)));
-  return effort.indexOf(Math.max(...effort));
+/** Crews that do the same until the same time. They stand as one on the board. */
+export interface Group {
+  /** The hardest task first: its reasons speak for the others. */
+  lanes: LiveLane[];
+  now: Now;
+  turn: Turn | null;
+}
+
+/** Every crew on site, those with the same signal together, the strictest signal on top. */
+export function grouped(lanes: LiveLane[], minute: number, drinkMinutes: number): Group[] {
+  const effort = (l: LiveLane) => (l.new_arrivals ? -1 : EFFORT.indexOf(l.intensity));
+  const groups: Group[] = [];
+  for (const lane of [...lanes].sort((a, b) => effort(b) - effort(a))) {
+    const now = signalAt(lane, minute, drinkMinutes);
+    const turn = now.stretch.reason === "new" ? null : turnAt(lane, now, drinkMinutes);
+    const same = groups.find(
+      (g) => g.now.signal === now.signal && g.turn?.at_min === turn?.at_min && g.turn?.what === turn?.what,
+    );
+    if (same) same.lanes.push(lane);
+    else groups.push({ lanes: [lane], now, turn });
+  }
+  return groups.sort((a, b) => STRICTEST.indexOf(a.now.signal) - STRICTEST.indexOf(b.now.signal));
+}
+
+export interface LastWork {
+  /** When the last work before the stop ends. */
+  finish_min: number;
+  stop_min: number;
 }
 
 /**
- * A crew that has been told to rest or stop is not called back early because the forecast moved a little.
- * The new timetable takes over when the time they were given is up. Anything stricter counts at once.
+ * For a crew in its last stretch of work before a stop. Tools go down when this stretch ends, which is often well
+ * before the stop itself: the rest that belongs to it comes in between.
  */
-export function keepPromise(before: LiveLane, after: LiveLane, minute: number): LiveLane {
-  const told = stretchAt(before, minute);
+export function lastWork(lane: LiveLane, minute: number): LastWork | null {
+  const here = stretchAt(lane, minute);
+  if (here.signal !== "work") return null;
+  const after = lane.stretches.find(
+    (s) => s.start_min >= here.end_min && !(s.signal === "rest" && s.reason !== "break"),
+  );
+  return after?.signal === "stop" ? { finish_min: here.end_min, stop_min: after.start_min } : null;
+}
+
+/**
+ * A crew that has been told to rest or stop until a time is not called back before it because the forecast moved.
+ * Anything stricter counts at once.
+ */
+export function keepPromise(before: LiveLane, after: LiveLane, minute: number, drinkMinutes: number): LiveLane {
+  const now = signalAt(before, minute, drinkMinutes);
+  const told = now.stretch;
   if (told.signal !== "rest" && told.signal !== "stop") return after;
-  const stretches = after.stretches.flatMap((s): Stretch[] => {
-    if (s.signal !== "work" || s.end_min <= minute || s.start_min >= told.end_min) return [s];
-    const held = { ...told, start_min: Math.max(s.start_min, told.start_min), end_min: Math.min(s.end_min, told.end_min) };
+  const until = turnAt(before, now, drinkMinutes)?.at_min ?? told.end_min;
+  const early = (s: Stretch) => s.signal === "work" && s.end_min > minute && s.start_min < until;
+  if (!after.stretches.some(early)) return after;
+  const stretches = joined(after.stretches.flatMap((s): Stretch[] => {
+    if (!early(s)) return [s];
+    const held = {
+      ...told, held: true, start_min: Math.max(s.start_min, told.start_min), end_min: Math.min(s.end_min, until),
+    };
     return [
       { ...s, end_min: held.start_min }, held, { ...s, start_min: held.end_min },
     ].filter((x) => x.end_min > x.start_min);
-  });
-  return { ...after, stretches: joined(stretches) };
+  }));
+  const lane = { ...after, stretches };
+  return { ...lane, drinks: after.drinks.filter((d) => stretchAt(lane, d).signal === "work") };
 }
 
 /** The shift was ended by hand: nothing comes after it. */
@@ -137,7 +183,7 @@ function joined(stretches: Stretch[]): Stretch[] {
   const out: Stretch[] = [];
   for (const s of stretches) {
     const last = out.at(-1);
-    if (last && last.signal === s.signal && last.reason === s.reason) last.end_min = s.end_min;
+    if (last && last.signal === s.signal && last.reason === s.reason && last.held === s.held) last.end_min = s.end_min;
     else out.push({ ...s });
   }
   return out;
@@ -201,14 +247,11 @@ export function localTime(tz: string, at: number): { date: string; minute: numbe
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minute: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
-/** "27:14" within the hour, "2 h 05 min" beyond it. */
+/** "2 h 05 min", "14 min", and "40 s" in the last minute: nothing that could be read as a time of day. */
 export function countdown(minutes: number): string {
   if (!Number.isFinite(minutes)) return "";
   const seconds = Math.max(0, Math.ceil(minutes * 60));
-  const pad = (n: number) => String(n).padStart(2, "0");
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
-  const whole = Math.ceil(seconds / 60);
-  return `${Math.floor(whole / 60)} h ${pad(whole % 60)} min`;
+  return seconds < 60 ? `${seconds} s` : lasting(minutes);
 }
 
 /** "21 min", "2 h", "2 h 05 min" */
@@ -222,19 +265,16 @@ export function lasting(minutes: number): string {
 export const lostToHeat = (lane: LiveLane) =>
   lane.stretches.reduce((sum, s) => sum + (s.reason === "heat" || s.reason === "strain" ? s.end_min - s.start_min : 0), 0);
 
-/** "10:17:46" */
-export function clock(minute: number): string {
-  const seconds = Math.floor(minute * 60 + 1e-6);
-  return [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-}
+/** "10:17" */
+export const clock = (minute: number) => hhmm(Math.floor(minute + 1e-6));
 
 const degrees = (c: number | null) => (c === null ? "" : `${c.toFixed(1)}\u00a0°C`);
 
+const DRINK = "Keep drinking, a cup every 20 minutes.";
+
 /** The board's signal in a sentence: what to do, and why. */
 export function because(answer: LiveResponse, lane: LiveLane, now: Now, minute: number): string {
-  const { reason } = now.stretch;
+  const { reason, held } = now.stretch;
   const heat = heatAt(lane, minute);
   const pace = paceAt(lane, minute);
   const back = coming(lane, minute).work;
@@ -248,18 +288,22 @@ export function because(answer: LiveResponse, lane: LiveLane, now: Now, minute: 
       ? `${pace} minutes of work, then ${60 - pace} of rest, each hour at ${degrees(heat)} WBGT.`
       : `No rest breaks needed for the heat at ${degrees(heat)} WBGT. Keep water within reach.`;
   }
+  if (held) return `It is a little cooler than when this began. Nobody is called back before the time they were given. ${DRINK}`;
   switch (reason) {
-    case "cycle": return `Everyone in the shade. It is ${degrees(heat)} WBGT.${again}`;
-    case "break": return `Break.${again}`;
-    case "ban": return answer.legal.description;
-    case "ban_heat": return `The law stops outdoor work above this heat. It is ${degrees(heat)} WBGT.${again}`;
+    case "cycle": return `Everyone in the shade, with water. It is ${degrees(heat)} WBGT.${again}`;
+    case "break": return `Break. ${DRINK}${again}`;
+    case "ban": return `${answer.legal.description} ${DRINK}`;
+    case "ban_heat": return `The law stops outdoor work above this heat. It is ${degrees(heat)} WBGT. ${DRINK}${again}`;
     case "heat": {
-      const last = lane.limits.at(-1);
-      const limit = last && heat !== null && heat > last.up_to_c ? ` The limit is ${degrees(last.up_to_c)}.` : "";
-      return `Too hot for this task, at ${degrees(heat)} WBGT.${limit}${again}`;
+      const limit = lane.limits.at(-1)?.up_to_c ?? null;
+      const over = limit === null || heat === null || heat > limit;
+      return (over
+        ? `Too hot for this task, at ${degrees(heat)} WBGT.${limit === null ? "" : ` The limit is ${degrees(limit)}.`}`
+        : `${degrees(heat)} WBGT is an estimate, and too close to the limit of ${degrees(limit)} for this task.`
+      ) + ` ${DRINK}${again}`;
     }
-    case "strain": return `Too much heat has built up in the body since the shift began.${again}`;
-    case "new": return "New arrivals have done their hours in the heat for today.";
+    case "strain": return `Too much heat has built up in the body since the shift began. ${DRINK}${again}`;
+    case "new": return `New arrivals have done their hours in the heat for today. ${DRINK}`;
     case "no_weather": return "There is no weather for this hour, so there is no signal to work on.";
     default: return "";
   }

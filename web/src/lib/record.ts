@@ -12,13 +12,13 @@ export interface Entry {
   source: string;
 }
 
-const KEY = "heatguard-record";
-/** A crew's day is about 60 entries, so this is some two months of them. */
-const MOST = 4000;
+export const RECORD_KEY = "heatguard-record";
+/** A day with three tasks is about 150 entries, so this is some two months of them. */
+const MOST = 10_000;
 
 export function loadRecord(): Entry[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Entry[];
+    const saved = JSON.parse(localStorage.getItem(RECORD_KEY) ?? "[]") as Entry[];
     return Array.isArray(saved) ? saved : [];
   } catch {
     return [];
@@ -27,7 +27,7 @@ export function loadRecord(): Entry[] {
 
 export function saveRecord(entries: Entry[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(entries));
+    localStorage.setItem(RECORD_KEY, JSON.stringify(entries));
   } catch {
     /* private browsing: it lasts as long as the page is open */
   }

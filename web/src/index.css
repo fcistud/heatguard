@@ -177,15 +177,12 @@
 
 .board {
   /* What every size is counted in: a hundredth of the width, or less if that would push the heat below the first view. */
-  --u: min(1cqw, max(7px, (100vh - var(--around, 440px) - var(--beside, 0px)) / 30));
+  --u: min(1cqw, max(7px, (100vh - var(--around, 440px)) / 30));
   container-type: inline-size;
   position: relative;
 }
 .replay ~ * > .board {
-  --around: 560px;
-}
-.board:has(~ .arrivals) {
-  --beside: 74px;
+  --around: 530px;
 }
 .board > * {
   padding-inline: max(18px, 2.4cqw);
@@ -279,9 +276,9 @@
 .board-words {
   padding-bottom: calc(1.6 * var(--u));
   text-wrap: balance;
-  font-size: max(20px, 2 * var(--u));
+  font-size: max(26px, 3.3 * var(--u));
   font-weight: 650;
-  line-height: 1.5;
+  line-height: 1.35;
 }
 .board-words span {
   display: inline-block;
@@ -313,8 +310,8 @@
   gap: 10px;
 }
 .board-btn {
-  height: 42px;
-  padding: 0 16px;
+  height: 48px;
+  padding: 0 18px;
   border: 1.5px solid currentColor;
   font-weight: 650;
   white-space: nowrap;
@@ -335,14 +332,8 @@
 .signal-rest .board-btn-main {
   color: #fff;
 }
-/* The answer to a stop: it holds still while the board blinks, and shows on red and on white. */
-.board-btn-answer,
-.board-btn-answer:hover {
-  border-color: #17181b;
-  background: #17181b;
-  color: #fff;
-}
 .board :focus-visible,
+.strip :focus-visible,
 .tiles :focus-visible {
   outline-color: currentColor;
 }
@@ -352,12 +343,12 @@
  * three flashes a second can bring on a seizure.
  */
 .board[data-blink],
-.arrivals[data-blink] {
+.band[data-blink] {
   animation: blink 1s steps(1) infinite;
   box-shadow: inset 0 0 0 max(8px, 0.6vw) var(--field);
 }
-.arrivals[data-blink] {
-  box-shadow: inset 0 0 0 5px var(--field);
+.band[data-blink] {
+  box-shadow: inset 0 0 0 6px var(--field);
 }
 .board[data-blink] .board-btn-main {
   animation: blink-main 1s steps(1) infinite;
@@ -370,7 +361,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .board[data-blink],
-  .arrivals[data-blink],
+  .band[data-blink],
   .board[data-blink] .board-btn-main {
     animation: none;
   }
@@ -382,66 +373,300 @@
   height: 18px;
   background: repeating-linear-gradient(-45deg, #fff 0 16px, #c4122f 16px 32px);
 }
-.board-soon {
-  padding: 12px max(18px, 2.4cqw);
+
+/* One thing to know before trusting the board, or before the next stop. It is part of the sign, in full screen too. */
+.strip {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 11px max(18px, 2.4%);
   background: #17181b;
   color: #fff;
-  font-size: 19px;
-  font-weight: 650;
-}
-.board-silent {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
   text-align: left;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.3;
 }
-
-/* New arrivals have a signal of their own, which is often stricter than the crew's. */
-.arrivals {
-  display: grid;
-  grid-template-columns: 40px auto auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 20px;
-  margin-top: 6px;
-  padding: 12px max(18px, 2.4%);
-}
-.arrivals p {
+.strip p {
+  flex: 1 1 180px;
   margin: 0;
 }
-.arrivals-who {
-  font-weight: 650;
-  line-height: 1.25;
-}
-.arrivals-who span {
-  display: block;
-  font-size: 14px;
-  font-weight: 450;
-  line-height: 1.35;
-}
-.arrivals-word {
-  font-size: 44px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
+.strip p::first-letter {
   text-transform: uppercase;
 }
-.arrivals-why {
-  font-size: 15px;
+.strip > button {
+  min-height: 48px;
+  margin-block: -6px;
+  padding: 0 18px;
+  border: 1.5px solid #fff;
+}
+.strip + .strip {
+  border-top: 1px solid #8d9097;
+}
+
+/* Several signals at once: a band for each, the strictest on top. */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-block: 10px;
+  --u: 11px;
+}
+.bar-foot {
+  justify-content: flex-start;
+}
+.bar-foot .board-btn:hover {
+  background: #f5f5f3;
+}
+.bar-foot .board-btn-main {
+  --on: #17181b;
+  --field: #fff;
+}
+.bands {
+  display: grid;
+  gap: 6px;
+}
+.band {
+  /* Each band takes its share of the first view. */
+  --h: clamp(112px, (100vh - 470px) / var(--n), 236px);
+  display: grid;
+  grid-template: auto auto / auto auto minmax(0, 1fr) auto;
+  column-gap: calc(0.2 * var(--h));
+  align-content: center;
+  align-items: center;
+  min-height: var(--h);
+  padding: calc(0.06 * var(--h)) max(18px, 2%);
+}
+.band p {
+  margin: 0;
+}
+.band > svg {
+  grid-row: 1 / 3;
+  width: calc(0.52 * var(--h));
+}
+.band-who {
+  grid-area: 1 / 2 / auto / 5;
+  align-self: end;
+  font-size: max(19px, 0.15 * var(--h));
+  font-weight: 650;
+  line-height: 1.2;
+}
+.band-who span {
+  margin-left: 0.8em;
+  font-size: max(15px, 0.105 * var(--h));
+  font-weight: 450;
+}
+.band-word {
+  grid-area: 2 / 2;
+  font-size: calc(0.56 * var(--h));
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+.band-more {
+  grid-area: 2 / 3;
+  font-size: max(15px, 0.095 * var(--h));
   line-height: 1.35;
 }
-.arrivals-turn {
+.band-words {
+  font-size: max(22px, 0.17 * var(--h));
+  font-weight: 650;
+  line-height: 1.3;
+}
+.band-words span {
+  display: inline-block;
+  margin-right: 1em;
+}
+.band-turn {
+  grid-area: 2 / 4;
   text-align: right;
-  font-size: 15px;
+  font-size: max(16px, 0.115 * var(--h));
   font-weight: 650;
   white-space: nowrap;
 }
-.arrivals-turn b {
+.band-turn b {
   display: block;
-  font-size: 26px;
+  font-size: calc(0.33 * var(--h));
   font-weight: 750;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
+}
+/* Barrier tape here too, along the edge. */
+.band.signal-stop {
+  border-right: 14px solid;
+  border-image: repeating-linear-gradient(-45deg, #fff 0 9px, #c4122f 9px 18px) 14;
+}
+@media (max-width: 900px) {
+  .band-more > p:last-child:not(:first-child) {
+    display: none; /* the crew's own words first */
+  }
+}
+@media (max-width: 640px) {
+  .band {
+    --h: 128px;
+    grid-template: auto auto auto / auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 12px 16px;
+  }
+  .band > svg {
+    grid-row: 1 / 3;
+    width: 50px;
+  }
+  .band-who {
+    grid-area: 1 / 2 / auto / 4;
+    font-size: 17px;
+  }
+  .band-who span {
+    display: block;
+    margin: 0;
+    font-size: 14px;
+  }
+  .band-word {
+    font-size: 13vw;
+  }
+  .band-turn {
+    grid-area: 2 / 3;
+    font-size: 14px;
+  }
+  .band-turn b {
+    font-size: 27px;
+  }
+  .band-more {
+    grid-area: 3 / 1 / auto / 4;
+  }
+}
+
+/* The answer to a stop is always in the same place, holds still while the board blinks, and is big enough for a glove. */
+.answers > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px max(18px, 2.4%);
+  background: #17181b;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 650;
+}
+.answers > div + div {
+  border-top: 1px solid #8d9097;
+}
+.answers p {
+  flex: 1 1 300px;
+  margin: 0;
+}
+.answers p::first-letter {
+  text-transform: uppercase;
+}
+.answers button {
+  min-height: 60px;
+  padding: 0 26px;
+  border: 1.5px solid #fff;
+  background: #fff;
+  color: #17181b;
+  font-weight: 750;
+}
+.answers .answers-no {
+  background: none;
+  color: #fff;
+}
+.answers :focus-visible {
+  outline-color: #ffb81c;
+}
+@media (max-width: 640px) {
+  .answers {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    border-top: 6px solid #fff;
+  }
+  .answers > div {
+    padding: 12px 16px;
+    font-size: 17px;
+  }
+  .answers p {
+    flex-basis: 100%;
+  }
+  .answers button {
+    flex: 1 1 auto;
+    min-height: 72px;
+    padding: 0 14px;
+    font-size: 19px;
+  }
+  .answers .answers-no {
+    flex: 0 0 auto;
+  }
+}
+
+/* Somebody is ill from the heat. */
+.ill-time {
+  color: #a12026;
+  font-size: 21px;
+  font-weight: 650;
+}
+.ill {
+  display: grid;
+  gap: 26px 48px;
+  margin-top: 18px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+@media (min-width: 900px) {
+  .ill {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ill > li {
+  border-top: 3px solid #17181b;
+  padding-top: 12px;
+}
+.ill h2 {
+  margin-bottom: 8px;
+  font-size: 27px;
+  line-height: 1.15;
+}
+.ill ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.1em;
+  list-style: square;
+}
+.ill-calls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block: 14px;
+}
+.ill-call {
+  display: inline-flex;
+  min-height: 72px;
+  align-items: center;
+  padding: 0 30px;
+  background: #a12026;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.ill-call-own {
+  background: #17181b;
+  font-size: 22px;
+}
+
+/* The cell of the limits table that holds now. */
+.limit-now {
+  display: inline-block;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  background: #17181b;
+  color: #fff;
 }
 
 /* The four signals, each with its next time. */
@@ -551,24 +776,23 @@ button.tile:hover .tile-time {
 .board-full .board-btn {
   font-size: clamp(15px, 1.1vw, 28px);
 }
-.board-full .arrivals {
-  grid-template-columns: clamp(40px, 4vw, 96px) auto auto minmax(0, 1fr) auto;
-  column-gap: 1.8vw;
-  padding-block: 1.4vh;
+.board-full .strip,
+.board-full .answers > div {
+  font-size: clamp(18px, 1.7vw, 40px);
 }
-.board-full .arrivals-who {
-  font-size: clamp(17px, 1.6vw, 40px);
+.board-full .bar {
+  --u: clamp(11px, 1vw, 26px);
+  flex: none;
+  padding-inline: max(18px, 2%);
 }
-.board-full .arrivals-word {
-  font-size: clamp(44px, 4.6vw, 120px);
+.board-full .bands {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
 }
-.board-full .arrivals-who span,
-.board-full .arrivals-why,
-.board-full .arrivals-turn {
-  font-size: clamp(15px, 1.2vw, 30px);
-}
-.board-full .arrivals-turn b {
-  font-size: clamp(26px, 2.8vw, 72px);
+.board-full .band {
+  --h: min((100vh - 190px) / var(--n), 21vw);
+  min-height: 0;
 }
 .board-full .board-words {
   grid-area: 3 / 1 / auto / -1;
@@ -806,32 +1030,13 @@ button.tile:hover .tile-time {
   gap: 10px;
 }
 
-@media (min-width: 1100px) {
-  .replay {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    column-gap: 24px;
-    padding-block: 8px;
-  }
-  .replay span {
-    display: block;
-  }
-  .replay > .btn {
-    order: 1;
-  }
-  .replay ~ * > .board {
-    --around: 505px;
-  }
-}
 
 @media (max-width: 639px) {
-  .board,
-  .tiles,
-  .arrivals,
-  .board-soon {
+  .whole {
     margin-inline: -16px;
   }
-  .board-silent {
-    width: calc(100% + 32px);
+  .bar {
+    padding-inline: 16px;
   }
   .board-main {
     grid-template-columns: auto minmax(0, 1fr);
@@ -858,45 +1063,13 @@ button.tile:hover .tile-time {
   }
   .board-words {
     padding-bottom: 12px;
-    font-size: 17px;
-  }
-  .board-words span {
-    margin-right: 14px;
+    font-size: 24px;
   }
   .board-buttons {
     width: 100%;
   }
   .board-btn {
     flex: 1 1 auto;
-  }
-  .arrivals,
-  .board-full .arrivals {
-    grid-template: auto auto auto / 34px auto minmax(0, 1fr);
-    gap: 4px 12px;
-    margin-top: 5px;
-    padding: 12px 18px 14px;
-  }
-  .arrivals-word {
-    grid-area: 1 / 2;
-    font-size: 40px;
-  }
-  .arrivals-turn {
-    grid-area: 1 / 3;
-  }
-  .arrivals-who {
-    grid-area: 2 / 1 / auto / -1;
-    padding-top: 6px;
-  }
-  .arrivals-who span {
-    display: inline;
-    margin-left: 8px;
-  }
-  .arrivals-why,
-  .arrivals .board-btn {
-    grid-column: 1 / -1;
-  }
-  .arrivals .board-btn {
-    margin-top: 8px;
   }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -918,24 +1091,8 @@ button.tile:hover .tile-time {
     flex: 0 0 100%;
   }
   .replay {
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-  }
-  .replay p {
-    display: contents;
-  }
-  .replay p > * {
-    grid-column: 1;
-  }
-  .replay p span {
-    margin-top: -8px;
-    font-size: 14px;
-  }
-  .replay > .btn {
-    grid-area: 1 / 2 / span 2;
-  }
-  .replay-play,
-  .replay-set {
-    grid-column: 1 / -1;
   }
   .replay-set {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -959,9 +1116,7 @@ button.tile:hover .tile-time {
   .lanes-name svg {
     width: 11px;
   }
-  .board-full .board,
-  .board-full .arrivals,
-  .board-full .tiles {
+  .whole.board-full {
     margin-inline: 0;
   }
   .board-full .board-words span {

@@ -316,7 +316,10 @@ export interface DatasetInventory {
 // Times are minutes after local midnight; past 1440 is the next morning.
 
 export type Country = "AE" | "SA" | "QA" | "KW" | "OM" | "BH" | "SG" | "ZZ";
-export type Place = "sun" | "shade" | "indoor";
+/** `sun_calm`: in the sun where little wind gets in. */
+export type Place = "sun" | "sun_calm" | "shade" | "indoor";
+/** `double`: two layers, such as overalls over work clothes. */
+export type Clothing = "normal" | "double";
 
 export interface ShiftLimits {
   earliest_min: number;
@@ -345,9 +348,18 @@ export interface ShiftQuestion {
   tasks: TaskInput[];
   crew: { size: number; new_arrivals: number; new_arrival_day: number };
   meter_offset_c: number;
+  clothing: Clothing;
+}
+
+/** How far the site's meter stood above our figure on some earlier day. */
+export interface PastReading {
+  at: string;
+  above_c: number;
+  place: Place;
 }
 
 export interface PlanQuestion extends ShiftQuestion {
+  past_readings: PastReading[];
   /** Plan the hottest days of last summer instead of the coming days. */
   replay: boolean;
   emergency_contact: string;
@@ -549,6 +561,8 @@ export type SignalReason =
 export interface Stretch extends TimeBlock {
   signal: SignalName;
   reason: SignalReason;
+  /** Set by the board: the heat has eased, and the crew still has the time it was given. */
+  held?: boolean;
 }
 
 /** One task's day, as if the crew did nothing else. */
@@ -566,6 +580,8 @@ export interface LiveLane {
   drink_ml: number;
   /** For every half hour: minutes of work an hour, or null off shift. */
   work_min: (number | null)[];
+  /** Why a half hour allows less work than `limits` does: an estimate, the heat already in the body, or new arrivals. */
+  stricter: (null | "early" | "body" | "new")[];
   wbgt_c: (number | null)[];
   /** Minutes of work an hour, and the WBGT they are good up to. Past the last one, stop. */
   limits: { work_min: number; up_to_c: number }[];
@@ -585,6 +601,7 @@ export interface MeterReading {
 }
 
 export interface LiveQuestion extends ShiftQuestion {
+  past_readings: PastReading[];
   /** Hours for today only. Null: the usual ones. */
   today: TodayHours | null;
   reading: MeterReading | null;
@@ -606,6 +623,8 @@ export interface Nearby {
   tdb_c: number | null;
   dew_point_c: number | null;
   wbgt_c: number | null;
+  /** The airport reads this much hotter than the forecast, when the two are too far apart to be mixed. */
+  apart_c: number | null;
   attribution: string;
 }
 
@@ -616,6 +635,8 @@ export interface LiveSlot {
   rh_pct: number | null;
   wind_ms: number | null;
   banned: boolean;
+  /** How far under each limit the board acts, because the figure is an estimate. */
+  early_c: number;
 }
 
 /** The four signals in one language. */
@@ -641,7 +662,10 @@ export interface LiveResponse {
   now: string | null;
   replay_days: { first: string; last: string } | null;
   nearby: Nearby | null;
-  reading: (MeterReading & { ours_c: number }) | null;
+  /** `above_c`: how far it stood above our figure before anything was learned from the site. */
+  reading: (MeterReading & { ours_c: number; above_c: number }) | null;
+  /** What the site's own meter has shown on other days. */
+  learned: { days: number; adds_c: number } | null;
   shift: TodayHours;
   ban: TimeBlock | null;
   slots: LiveSlot[];

@@ -8,14 +8,15 @@ import { Sign } from "./Sign";
 interface Props {
   title: string;
   answer: LiveResponse;
-  picked: number;
-  onPick: (index: number) => void;
+  /** The one task on the board, or null when it shows them all. */
+  task: string | null;
+  onTask: (task: string | null) => void;
   minute: number;
   onJump?: (minute: number) => void;
 }
 
 /** The whole shift for every task, on one clock. */
-export function DayLanes({ title, answer, picked, onPick, minute, onJump }: Props) {
+export function DayLanes({ title, answer, task, onTask, minute, onJump }: Props) {
   const { shift, lanes } = answer;
   const from = Math.floor(shift.start_min / 60) * 60;
   const to = Math.ceil(shift.end_min / 60) * 60;
@@ -76,13 +77,17 @@ export function DayLanes({ title, answer, picked, onPick, minute, onJump }: Prop
       </div>
       {lanes.map((lane, i) => {
         const now = signalAt(lane, minute, answer.drink_minutes);
+        const key = laneKey(lane);
         return (
-          <div key={laneKey(lane) + i} className="lanes-row">
-            <button type="button" aria-pressed={i === picked} onClick={() => onPick(i)} className="lanes-name">
+          <div key={key + i} className="lanes-row">
+            <button
+              type="button" aria-pressed={key === task} className="lanes-name"
+              onClick={() => onTask(key === task ? null : key)}
+            >
               <i className={`signal signal-${now.signal}`} aria-hidden="true">
                 <Sign signal={now.signal} />
               </i>
-              <span className={`lanes-task ${i === picked ? "font-semibold" : ""}`}>{laneName(lane)}</span>
+              <span className={`lanes-task ${key === task ? "font-semibold" : ""}`}>{laneName(lane)}</span>
               <span className="text-xs text-mid">
                 {[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}
                 <span className="sr-only">

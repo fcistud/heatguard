@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { PlanDay, PlanResponse } from "../../types";
 import { api, ApiError } from "../../api";
 import { hoursOf } from "../../lib/board";
-import { recall, remember } from "../../lib/boardMemory";
+import { remember, scopeOf } from "../../lib/boardMemory";
 import type { SiteForm } from "../../lib/question";
 import { breaksTooLittle, CITIES, formProblem, planQuestion, usualBlocks } from "../../lib/question";
 import { applyLever, averages, firstOpenDay, headline, leverText, sameBlocks, squeezed } from "../../lib/plan";
@@ -43,7 +43,7 @@ function RunOnBoard({ plan, day, form }: { plan: PlanResponse; day: PlanDay; for
       <button
         type="button" className={BUTTON}
         onClick={() => {
-          remember({ ...recall(form), hours: { date: day.date, tz: plan.tz, today: hoursOf(day.blocks) }, ended: null });
+          remember(scopeOf(form), { hours: { date: day.date, tz: plan.tz, today: hoursOf(day.blocks) }, ended: null });
           setDone(true);
         }}
       >

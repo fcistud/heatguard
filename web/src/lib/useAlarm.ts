@@ -3,10 +3,15 @@ import { Alarm, askForNotices, notice } from "./alarm";
 import type { Cue } from "./alarm";
 import type { Now } from "./board";
 import { SIGNAL_NAME } from "./lane";
+import type { Call } from "./useCalls";
 
 const AGAIN_MS = 12_000;
 const LATER_MS = 60_000;
 const INSIST_FOR_MS = 120_000;
+/** After somebody has said that not everyone has stopped. */
+export const NOT_YET_MS = 10 * 60_000;
+/** What has to be heard first when several crews change at once. */
+const FIRST: Cue[] = ["stop", "soon", "rest", "arrivals", "drink", "work"];
 
 /** Whether the alarm was on when this page was last open. */
 const KEY = "heatguard-alarm";
@@ -26,72 +31,68 @@ function keep(on: boolean): void {
   }
 }
 
-/** A crew on the board, with its task. */
+/** A crew on the board. */
 export interface Watched {
-  /** Another crew or task on the board is not a change of signal. */
   key: string;
+  name: string;
   now: Now;
-  /** The next stop, once it is five minutes away. */
-  stopSoon: string | null;
-  about: string;
-  /** New arrivals, shown beside the crew. They have one sound of their own, for when they alone rest or stop. */
-  aside: boolean;
+  /** The stop its last stretch of work leads to, once that stretch is nearly over. */
+  soon: string | null;
+  /** New arrivals have one sound of their own, for when they alone rest or stop. */
+  newcomers: boolean;
 }
 
-/** One stretch of the day, so that a change of signal sounds once however often the page redraws. */
-const nameOf = (now: Now) => `${now.stretch.signal} ${now.stretch.start_min}`;
-const resting = (now: Now) => now.stretch.signal === "stop" || now.stretch.reason === "break";
-
 interface Heard {
-  stretch: string;
+  signal: string;
+  /** On a break or stopped already: nobody is working. */
+  still: boolean;
   drink: number | null;
-  resting: boolean;
   warned: string | null;
 }
 
-const heardOf = ({ now, stopSoon }: Watched, before?: Heard): Heard => ({
-  stretch: nameOf(now),
+const heardOf = ({ now, soon }: Watched, before?: Heard): Heard => ({
+  signal: now.stretch.signal,
+  still: now.stretch.signal === "stop" || now.stretch.reason === "break",
   drink: now.signal === "drink" ? now.start_min : null,
-  resting: resting(now),
-  warned: stopSoon ?? before?.warned ?? null,
+  warned: soon ?? before?.warned ?? null,
 });
 
-/** What the crew on the board has to hear, if anything. */
-function cueFor({ now, stopSoon }: Watched, before: Heard): Cue | null {
-  const { signal } = now.stretch;
-  if (nameOf(now) !== before.stretch) {
-    if (signal === "off") return before.resting ? null : "rest"; // the shift is over
+/** What a crew has to hear, if anything. A fresher forecast that only moves a signal's start is no change. */
+function cueFor(w: Watched, was: Heard): Cue | null {
+  const is = heardOf(w);
+  const { signal } = w.now.stretch;
+  if (signal !== was.signal) {
+    if (signal === "off") return was.still ? null : "rest"; // the shift is over
     // Nobody is working: the ban begins during the break, or the shift goes on with a rest.
-    if (before.resting && signal !== "work") return null;
-    return signal;
+    return was.still && signal !== "work" ? null : signal;
   }
-  if (now.signal === "drink") return now.start_min === before.drink ? null : "drink";
-  return stopSoon && stopSoon !== before.warned && signal === "work" ? "soon" : null;
+  if (is.drink !== null) return is.drink === was.drink ? null : "drink";
+  return w.soon && w.soon !== was.warned ? "soon" : null;
 }
 
-/** New arrivals are only called when they must rest or stop and the crew beside them goes on. */
-function cueAside({ now }: Watched, before: Heard, crew: Watched | undefined): Cue | null {
-  const { signal } = now.stretch;
-  if (nameOf(now) === before.stretch || before.resting || (signal !== "rest" && signal !== "stop")) return null;
-  const beside = crew?.now.stretch.signal;
-  return beside === signal || beside === "stop" ? null : "arrivals";
+/** New arrivals are only called when they must rest or stop. */
+function cueForNewcomers(w: Watched, was: Heard): Cue | null {
+  const { signal } = w.now.stretch;
+  return signal !== was.signal && !was.still && (signal === "rest" || signal === "stop") ? "arrivals" : null;
 }
 
-const TITLE = { soon: "Stop in five minutes", arrivals: "New arrivals" };
+const TITLE: Record<Cue, string> = {
+  work: SIGNAL_NAME.work, drink: SIGNAL_NAME.drink, rest: SIGNAL_NAME.rest, stop: SIGNAL_NAME.stop,
+  soon: "Last work before the stop", arrivals: "New arrivals rest or stop",
+};
 
 /**
- * Sounds each change of signal while it is on. A stop keeps sounding until somebody says that everyone has
- * stopped. `clock` is this device's time.
+ * Sounds every change of signal while it is on. A stop keeps sounding until somebody answers it. `scope` is the
+ * board on show: another site, day or task is not a change of signal. `clock` is this device's time.
  */
-export function useAlarm(watched: Watched[], clock: number) {
+export function useAlarm(scope: string, watched: Watched[], calls: Call[], clock: number, where: string) {
   const [on, setOn] = useState(wasOn);
   /** It is on and can't be heard: after a reload, a phone call or a locked screen, until somebody taps the page. */
   const [asleep, setAsleep] = useState(on);
-  /** The crews with a stop that nobody has answered yet. */
-  const [calling, setCalling] = useState<string[]>([]);
   const alarm = useRef<Alarm | null>(null);
-  const heard = useRef(new Map<string, Heard>());
-  const called = useRef(new Map<string, { since: number; last: number; aside: boolean }>());
+  const heard = useRef<{ scope: string; crews: Map<string, Heard> }>({ scope: "", crews: new Map() });
+  /** When each unanswered stop last sounded. */
+  const called = useRef(new Map<string, number>());
 
   const turnOn = useCallback(async () => {
     alarm.current ??= new Alarm();
@@ -100,70 +101,62 @@ export function useAlarm(watched: Watched[], clock: number) {
     setAsleep(!awake);
     setOn(true);
     keep(true);
-    heard.current = new Map(watched.map((w) => [w.key, heardOf(w)]));
-    const signal = watched.find((w) => !w.aside)?.now.signal;
-    if (signal && signal !== "off") alarm.current?.play(signal);
+    const signals = watched.map((w) => w.now.signal);
+    const now = FIRST.find((cue) => signals.includes(cue as Now["signal"]));
+    if (now) alarm.current?.play(now);
   }, [watched]);
 
   const turnOff = useCallback(() => {
     setOn(false);
     setAsleep(false);
-    setCalling([]);
     keep(false);
     alarm.current?.hush();
   }, []);
 
-  const test = useCallback(async (cue: Cue) => {
+  const test = useCallback(async (...cues: Cue[]) => {
     alarm.current ??= new Alarm();
     await alarm.current.wake();
-    alarm.current.play(cue);
+    alarm.current.play(...cues);
   }, []);
-
-  const answer = useCallback((key: string) => {
-    setCalling((c) => c.filter((k) => k !== key));
-    alarm.current?.hush();
-  }, []);
+  const hush = useCallback(() => alarm.current?.hush(), []);
 
   useEffect(() => {
-    if (!on) return;
-    const before = heard.current;
-    heard.current = new Map(watched.map((w) => [w.key, heardOf(w, before.get(w.key))]));
-    const crew = watched.find((w) => !w.aside);
-    const cues: Cue[] = [];
-    const calls: string[] = [];
+    const before = heard.current.scope === scope ? heard.current.crews : null;
+    heard.current = { scope, crews: new Map(watched.map((w) => [w.key, heardOf(w, before?.get(w.key))])) };
+    if (!on || !before) return; // just opened: only a change sounds
+    const cues = new Map<Cue, string[]>();
     for (const w of watched) {
       const was = before.get(w.key);
-      const cue = was && (w.aside ? cueAside(w, was, crew) : cueFor(w, was)); // just opened: only a change sounds
-      if (!cue) continue;
-      cues.push(cue);
-      const what = SIGNAL_NAME[w.now.signal];
-      const stops = w.now.stretch.signal === "stop";
-      notice(cue === "soon" ? TITLE.soon : cue === "arrivals" ? `${TITLE.arrivals}: ${what}` : what, w.about, stops);
-      if (!stops) continue;
-      calls.push(w.key);
-      called.current.set(w.key, { since: Date.now(), last: Date.now(), aside: w.aside });
+      const cue = was && (w.newcomers ? cueForNewcomers(w, was) : cueFor(w, was));
+      if (cue) cues.set(cue, [...(cues.get(cue) ?? []), w.name]);
     }
-    if (cues.length) alarm.current?.play(...cues);
-    // A call is over when the stop is, and when another crew is on the board.
-    const stopped = watched.filter((w) => w.now.stretch.signal === "stop").map((w) => w.key);
-    setCalling((c) => {
-      const still = c.filter((key) => stopped.includes(key) && !calls.includes(key));
-      return calls.length || still.length < c.length ? [...still, ...calls] : c;
-    });
-  }, [on, watched]);
+    const order = FIRST.filter((cue) => cues.has(cue) && (cue !== "arrivals" || (!cues.has("stop") && !cues.has("rest"))));
+    if (!order.length) return;
+    alarm.current?.play(...order.slice(0, order[0] === "stop" ? 1 : 2));
+    notice(TITLE[order[0]], [cues.get(order[0])!.join(", "), where].join(", "), order[0] === "stop");
+  }, [on, scope, watched, where]);
 
   // By the board's own clock, which keeps time in a background tab.
+  const waiting = calls.length > 0;
   useEffect(() => {
+    const names = calls.map((c) => `${scope} ${c.crew} ${c.since}`);
+    for (const name of called.current.keys()) if (!names.includes(name)) called.current.delete(name);
     if (!on) return;
-    for (const key of calling) {
-      const call = called.current.get(key);
-      const soon = call && !call.aside && clock - call.since < INSIST_FOR_MS;
-      if (!call || Math.abs(clock - call.last) < (soon ? AGAIN_MS : LATER_MS)) continue;
-      if (calling.length > 1 && alarm.current?.busy) continue; // one at a time
-      call.last = clock;
-      alarm.current?.play(call.aside ? "arrivals" : "stop");
-    }
-  }, [on, calling, clock]);
+    let again: Cue | null = null;
+    calls.forEach((call, i) => {
+      const newcomers = watched.find((w) => w.key === call.crew)?.newcomers ?? false;
+      if (call.later !== null && clock - call.later < NOT_YET_MS) return;
+      const from = call.later === null ? call.since : call.later + NOT_YET_MS; // it insists, then calls every minute
+      const last = Math.max(called.current.get(names[i]) ?? 0, call.later ?? call.since);
+      if (clock - last < (!newcomers && clock - from < INSIST_FOR_MS ? AGAIN_MS : LATER_MS)) return;
+      called.current.set(names[i], clock);
+      if (again !== "stop") again = newcomers ? "arrivals" : "stop";
+    });
+    if (again) alarm.current?.play(again);
+  }, [on, calls, clock, scope, watched]);
+  useEffect(() => {
+    if (!waiting) alarm.current?.hush();
+  }, [waiting]);
 
   // A screen that is set up for it may sound the alarm again after a reload without being touched.
   useEffect(() => {
@@ -199,29 +192,49 @@ export function useAlarm(watched: Watched[], clock: number) {
     alarm.current = null;
   }, []);
 
-  useAwakeScreen(on);
-  return { on, asleep: on && asleep, calling, turnOn, turnOff, test, answer };
+  const dims = useAwakeScreen(on);
+  return { on, asleep: on && asleep, dims, turnOn, turnOff, test, hush };
 }
 
-/** A screen that goes dark can take the sound with it. Not every browser can keep it on. */
-function useAwakeScreen(on: boolean) {
+const HOLD_AGAIN_MS = 30_000;
+
+/** Keeps the screen on: one that goes dark can take the sound with it. True when the device will not promise it. */
+function useAwakeScreen(on: boolean): boolean {
+  const [held, setHeld] = useState(true);
   useEffect(() => {
-    if (!on || !("wakeLock" in navigator)) return;
+    if (!on) return;
     let lock: WakeLockSentinel | null = null;
     let over = false;
     const hold = () => {
-      if (document.visibilityState !== "visible") return;
+      if (lock || document.visibilityState !== "visible") return;
+      if (!("wakeLock" in navigator)) {
+        setHeld(false);
+        return;
+      }
       navigator.wakeLock.request("screen").then((l) => {
-        if (over) void l.release();
-        else lock = l;
-      }, () => undefined);
+        if (over) {
+          void l.release();
+          return;
+        }
+        lock = l;
+        setHeld(true);
+        l.addEventListener("release", () => {
+          lock = null;
+          hold(); // a battery saver takes it back; hiding the page does too
+        });
+      }, () => !over && setHeld(false));
     };
     hold();
-    document.addEventListener("visibilitychange", hold); // hiding the page lets it go
+    const again = window.setInterval(hold, HOLD_AGAIN_MS);
+    document.addEventListener("visibilitychange", hold);
+    window.addEventListener("pointerdown", hold);
     return () => {
       over = true;
+      window.clearInterval(again);
       document.removeEventListener("visibilitychange", hold);
+      window.removeEventListener("pointerdown", hold);
       void lock?.release().catch(() => undefined);
     };
   }, [on]);
+  return on && !held;
 }

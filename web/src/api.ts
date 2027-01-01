@@ -75,19 +75,14 @@ async function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${API_BASE}${path}`, init);
   } catch {
-    // Network failure usually means the API isn't running.
-    throw new ApiError(
-      "Could not reach the HeatGuard API. Is it running?",
-      0,
-      "network",
-    );
+    throw new ApiError("HeatGuard could not be reached. Check the connection and try again.", 0, "network");
   }
   if (!res.ok) {
-    let detail = res.statusText;
+    let detail = `HeatGuard could not answer that (error ${res.status}). Try again in a minute.`;
     try {
       detail = errorDetail(await res.json()) ?? detail;
     } catch {
-      /* error body may be non-JSON — keep statusText */
+      /* not every error says why */
     }
     throw new ApiError(detail, res.status, "http");
   }

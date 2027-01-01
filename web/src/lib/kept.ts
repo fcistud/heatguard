@@ -19,8 +19,8 @@ const KEY = "heatguard-timetables";
 /** Two days for each of the last few sites. */
 const MOST = 6;
 
-export const boardOf = ({ site, usual, tasks, crew, meter_offset_c }: LiveQuestion): string =>
-  JSON.stringify([{ ...site, name: "" }, usual, tasks, crew.new_arrivals > 0, meter_offset_c]);
+export const boardOf = ({ site, usual, tasks, crew, meter_offset_c, clothing }: LiveQuestion): string =>
+  JSON.stringify([{ ...site, name: "" }, usual, tasks, crew.new_arrivals > 0, meter_offset_c, clothing]);
 
 export const sameHours = (a: TodayHours | null, b: TodayHours | null) => JSON.stringify(a) === JSON.stringify(b);
 

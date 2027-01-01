@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
-import type { LiveLane, LiveResponse } from "../../types";
-import { because, clock, countdown, DAY, turnAt } from "../../lib/board";
-import type { Now } from "../../lib/board";
-import { arrivals, howHard, laneName, SIGNAL_NAME } from "../../lib/lane";
+import type { BoardWords, LiveLane, LiveResponse } from "../../types";
+import { because, clock, countdown, DAY } from "../../lib/board";
+import type { Group } from "../../lib/board";
+import { arrivals, howHard, laneNames, SIGNAL_NAME } from "../../lib/lane";
 import { hhmm } from "../../lib/time";
+import { TaskPick, Words } from "./Names";
 import { Sign } from "./Sign";
 
 interface Props {
   answer: LiveResponse;
-  lane: LiveLane;
-  index: number;
-  onPick: (index: number) => void;
-  now: Now;
+  lanes: LiveLane[];
+  group: Group;
+  words: BoardWords[];
+  task: string | null;
+  onTask: (task: string | null) => void;
   minute: number;
   /** When tomorrow's usual shift starts, for a board whose shift is over. Null in a replay. */
   tomorrow: number | null;
@@ -20,34 +22,21 @@ interface Props {
   children?: ReactNode;
 }
 
-/** The signal, readable from across a site. */
-export function Panel({ answer, lane, index, onPick, now, minute, tomorrow, blink, children }: Props) {
-  const turn = turnAt(lane, now, answer.drink_minutes)
-    ?? (tomorrow === null ? null : { at_min: tomorrow + DAY, what: "Next shift" });
+/** One signal for the whole board, readable from across a site. */
+export function Panel({ answer, lanes, group, words, task, onTask, minute, tomorrow, blink, children }: Props) {
+  const { now } = group;
+  const [lane] = group.lanes;
+  const turn = group.turn ?? (now.signal !== "off" || tomorrow === null ? null : { at_min: tomorrow + DAY, what: "Next shift" });
   const over = now.signal === "off" && turn?.what !== "Shift starts";
-  const others = answer.words.filter((w) => w.code !== "en");
   return (
     <div className={`signal signal-${now.signal} board`} data-blink={blink || undefined}>
       <div className="board-top">
-        <label className="board-task">
-          <span className="sr-only">Task on the board</span>
-          <span className="board-name">
-            {laneName(lane)}
-            {answer.lanes.length > 1 && (
-              <svg viewBox="0 0 12 8" aria-hidden="true">
-                <path d="M1 1.5 6 6.5l5-5" fill="none" stroke="currentColor" strokeWidth="2" />
-              </svg>
-            )}
-            <select value={index} onChange={(e) => onPick(Number(e.target.value))}>
-              {answer.lanes.map((l, i) => (
-                <option key={i} value={i}>
-                  {laneName(l)}
-                </option>
-              ))}
-            </select>
-          </span>
-          <span className="board-how">{[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}</span>
-        </label>
+        <div className="board-task">
+          <TaskPick lanes={lanes} task={task} onTask={onTask}>{laneNames(group.lanes, lanes)}</TaskPick>
+          {group.lanes.length === 1 && (
+            <span className="board-how">{[howHard(lane), arrivals(lane)].filter(Boolean).join(", ")}</span>
+          )}
+        </div>
         <p className="board-clock">
           <span className="sr-only">Time at the site </span>
           {clock(minute)}
@@ -56,9 +45,7 @@ export function Panel({ answer, lane, index, onPick, now, minute, tomorrow, blin
 
       <div className="board-main">
         <Sign signal={now.signal} className="board-sign" />
-        <p className="board-word" data-long={now.signal === "off" || undefined} role="status" aria-live="assertive">
-          {SIGNAL_NAME[now.signal]}
-        </p>
+        <p className="board-word" data-long={now.signal === "off" || undefined}>{SIGNAL_NAME[now.signal]}</p>
         {turn && (
           <div className="board-left">
             <p className="board-count" role="timer" data-long={turn.at_min - minute >= 60 || undefined}>
@@ -70,16 +57,7 @@ export function Panel({ answer, lane, index, onPick, now, minute, tomorrow, blin
           </div>
         )}
       </div>
-
-      {now.signal !== "off" && (
-        <p className="board-words">
-          {others.map((w) => (
-            <span key={w.code} lang={w.code} dir={w.rtl ? "rtl" : "ltr"}>
-              {w[now.signal as "work"]}
-            </span>
-          ))}
-        </p>
-      )}
+      <Words words={words} signal={now.signal} className="board-words" />
 
       <div className="board-foot">
         <p className="board-why">

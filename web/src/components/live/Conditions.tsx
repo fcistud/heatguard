@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { FormEvent, Ref } from "react";
 import type { LiveLane, LiveResponse, MeterReading, Place } from "../../types";
-import { heatAt, localTime } from "../../lib/board";
-import { laneName, WHERE } from "../../lib/lane";
+import { heatAt, localTime, paceAt } from "../../lib/board";
+import { laneKey, laneName, laneNames, WHERE } from "../../lib/lane";
 import { hhmm, longDate } from "../../lib/time";
 import { BUTTON, CONTROL } from "../ui/Field";
 import { Table } from "../ui/Table";
@@ -11,6 +11,17 @@ const time = (iso: string) => iso.slice(11, 16);
 
 /** Air temperature typed in by mistake is about this much above the WBGT, or more. */
 const FAR_ABOVE_C = 5;
+
+/** What the site's own meter has taught the board. */
+function Learned({ answer: { learned } }: { answer: LiveResponse }) {
+  if (!learned || learned.adds_c < 0.1) return null;
+  return (
+    <>
+      {" "}Your meter has kept reading higher than our figure, so {learned.adds_c.toFixed(1)}&nbsp;°C is added to it, from
+      readings on {learned.days} {learned.days === 1 ? "day" : "days"}.
+    </>
+  );
+}
 
 /** Where the figure comes from and how far off it can be: a crew acts on it. */
 function Source({ answer }: { answer: LiveResponse }) {
@@ -36,6 +47,15 @@ function Source({ answer }: { answer: LiveResponse }) {
       </>
     );
   }
+  if (nearby?.apart_c) {
+    return (
+      <>
+        {nearby.name}, {nearby.km}&nbsp;km away, reports air {Math.abs(nearby.apart_c).toFixed(0)}&nbsp;°C{" "}
+        {nearby.apart_c > 0 ? "hotter" : "cooler"} than the forecast. Both can’t be right, so the board goes by the hotter of
+        the two. Check the heat with a meter.
+      </>
+    );
+  }
   if (nearby) {
     return (
       <>
@@ -52,14 +72,19 @@ function Source({ answer }: { answer: LiveResponse }) {
   return <>Forecast for the site from {from}, renewed every hour. Usually within 2&nbsp;°C.</>;
 }
 
-/** The heat where the crew works, and where that figure comes from. */
-export function HeatBar({ answer, lane, minute, onMeter }: {
-  answer: LiveResponse; lane: LiveLane; minute: number; onMeter?: () => void;
+/** The heat where the crews work, and where that figure comes from. */
+export function HeatBar({ answer, lanes, minute, onMeter }: {
+  answer: LiveResponse; lanes: LiveLane[]; minute: number; onMeter?: () => void;
 }) {
+  // One figure for every kind of place, the hottest first.
+  const [lane, ...elsewhere] = lanes
+    .filter((l, i) => lanes.findIndex((x) => x.place === l.place) === i)
+    .sort((a, b) => (heatAt(b, minute) ?? 0) - (heatAt(a, minute) ?? 0));
   const slot = answer.slots[Math.min(answer.slots.length - 1, Math.max(0, Math.floor(minute / 30)))];
   const figure = (v: number | null | undefined, digits: number, unit: string) =>
     v == null ? "–" : `${v.toFixed(digits)}${unit}`;
   const parts = [
+    ...elsewhere.map((l) => [`Heat ${WHERE[l.place]}`, figure(heatAt(l, minute), 1, "\u00a0°C")]),
     ["Air", figure(slot?.tdb_c, 1, "\u00a0°C")],
     ["Humidity", figure(slot?.rh_pct, 0, "%")],
     ["Wind", figure(slot?.wind_ms, 1, "\u00a0m/s")],
@@ -81,7 +106,8 @@ export function HeatBar({ answer, lane, minute, onMeter }: {
         ))}
       </dl>
       <p>
-        <Source answer={answer} />{" "}
+        <Source answer={answer} />
+        {answer.now && <Learned answer={answer} />}{" "}
         {onMeter && (
           <button type="button" className="link whitespace-nowrap" onClick={onMeter}>
             {answer.reading ? "Enter a new reading" : "Enter a meter reading"}
@@ -100,10 +126,13 @@ interface MeterProps {
   used: boolean;
   onReading: (reading: MeterReading) => void;
   onForget: () => void;
+  /** How many readings of the last month the board learns from, and the way to drop them. */
+  kept: number;
+  onForgetAll: () => void;
 }
 
 /** A reading from the site's own meter beats any forecast. */
-export function Meter({ field, busy, problem, used, onReading, onForget }: MeterProps) {
+export function Meter({ field, busy, problem, used, onReading, onForget, kept, onForgetAll }: MeterProps) {
   const [value, setValue] = useState("");
   const [place, setPlace] = useState<Place>("sun");
   const send = (e: FormEvent) => {
@@ -116,7 +145,8 @@ export function Meter({ field, busy, problem, used, onReading, onForget }: Meter
       <h2 className="text-2xl">Reading from a heat meter</h2>
       <p className="mt-2 max-w-[56ch]">
         A meter on site beats any forecast. Let it settle for 15 minutes where the crew works, then type in the WBGT. The
-        board changes at once, and the reading fades out over three hours.
+        board changes at once, and the reading counts for less and less over six hours. Readings on three or more days also
+        teach the board how much hotter than the forecast your site is.
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="w-28">
@@ -126,10 +156,11 @@ export function Meter({ field, busy, problem, used, onReading, onForget }: Meter
             onChange={(e) => setValue(e.target.value)}
           />
         </label>
-        <label className="w-36">
+        <label className="w-44">
           <span className="mb-1 block text-xs text-mid">Measured</span>
           <select className={CONTROL} value={place} onChange={(e) => setPlace(e.target.value as Place)}>
             <option value="sun">In the sun</option>
+            <option value="sun_calm">In the sun, little wind</option>
             <option value="shade">In the shade</option>
             <option value="indoor">Indoors</option>
           </select>
@@ -148,39 +179,63 @@ export function Meter({ field, busy, problem, used, onReading, onForget }: Meter
           {problem}
         </p>
       )}
+      {kept > 0 && (
+        <p className="mt-3 max-w-[56ch] text-sm text-mid">
+          {kept} {kept === 1 ? "reading" : "readings"} from the last 30 days {kept === 1 ? "is" : "are"} kept in this
+          browser.{" "}
+          <button type="button" className="link" onClick={onForgetAll}>
+            Forget {kept === 1 ? "it" : "them"}
+          </button>{" "}
+          if the meter moved or was faulty.
+        </p>
+      )}
     </form>
   );
 }
 
-/** What the picked task allows at each reading, so a supervisor with a meter can check the board. */
-export function Limits({ lane, minute }: { lane: LiveLane; minute: number }) {
-  const heat = heatAt(lane, minute);
-  const rows = lane.limits.map((l) => ({
-    key: String(l.work_min),
-    to: l.up_to_c as number | null,
-    range: `Up\u00a0to\u00a0${l.up_to_c.toFixed(1)}\u00a0°C`,
-    what: l.work_min === 60 ? "Work, no rest breaks needed" : `Work ${l.work_min}\u00a0min, rest ${60 - l.work_min}\u00a0min`,
-  }));
-  rows.push({ key: "stop", to: null, range: `Above\u00a0${lane.limits.at(-1)?.up_to_c.toFixed(1)}\u00a0°C`, what: "Stop" });
-  const here = heat === null ? -1 : rows.findIndex((r) => r.to === null || heat <= r.to);
+/** What every task allows at each reading, so that a supervisor with a meter can check the board. */
+export function Limits({ lanes, minute }: { lanes: LiveLane[]; minute: number }) {
+  const steps = [...new Set(lanes.flatMap((l) => l.limits.map((x) => x.work_min)))].sort((a, b) => b - a);
+  const slot = Math.floor(minute / 30);
+  const because = (why: string) => laneNames(lanes.filter((l) => l.stricter[slot] === why), lanes);
+  const marked = (on: boolean, text: string) =>
+    on ? <b className="limit-now">{text}<span className="sr-only">, now</span></b> : text;
+  const [early, body] = [because("early"), because("body")];
   return (
     <section>
-      <h2 className="text-2xl">Limits for this task</h2>
-      <p className="mb-3 mt-2">{laneName(lane)}, by the WBGT where the crew works.</p>
+      <h2 className="text-2xl">Most work allowed at each reading</h2>
+      <p className="mb-3 mt-2 max-w-[60ch]">
+        Minutes of work an hour, up to these readings in °C WBGT where the crew works. The mark shows what the board allows
+        now.
+      </p>
       <Table
-        caption={`What ${lane.task} allows at each reading`}
-        head={["WBGT", "Each hour", <span key="now" className="sr-only">Now</span>]}
-        numeric={[2]}
-        wideOnly={[2]}
-        rows={rows.map((r, i) => {
-          const now = i === here && heat !== null ? `Now ${heat.toFixed(1)}\u00a0°C` : "";
+        caption="The highest WBGT for each amount of work, by task"
+        head={["Task", ...steps.map((m) => (m === 60 ? "All hour" : `${m} min`)), "Stop above"]}
+        numeric={[...steps, 0].map((_, i) => i + 1)}
+        rows={lanes.map((lane) => {
+          const pace = paceAt(lane, minute);
+          const upTo = (m: number) => lane.limits.find((x) => x.work_min === m)?.up_to_c.toFixed(1);
           return {
-            key: r.key,
-            strong: i === here,
-            cells: [r.range, <>{r.what}{now && <span className="block sm:hidden">{now}</span>}</>, now],
+            key: laneKey(lane),
+            cells: [
+              laneName(lane),
+              ...steps.map((m) => marked(pace === m, upTo(m) ?? "–")),
+              marked(pace === 0, lane.limits.at(-1)?.up_to_c.toFixed(1) ?? "–"),
+            ],
           };
         })}
       />
+      {early && (
+        <p className="mt-3 max-w-[60ch] text-sm">
+          {early}: the figure now is an estimate, so the board acts up to 0.5&nbsp;°C before a limit. A reading from a meter on
+          site takes that away.
+        </p>
+      )}
+      {body && (
+        <p className="mt-3 max-w-[60ch] text-sm">
+          {body}: heat has built up in the body since the shift began, so the board gives more rest than this table.
+        </p>
+      )}
       <p className="mt-3 max-w-[60ch] text-sm text-mid">
         WBGT is the measure that heat limits are written in. It combines air temperature, humidity, sun and wind, so it
         reads lower than a thermometer.

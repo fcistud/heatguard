@@ -1,4 +1,4 @@
-import { hhmm, longDay } from "../../lib/time";
+import { hhmm } from "../../lib/time";
 
 const SPEEDS = [
   { value: 60, label: "1 min a second" },
@@ -18,20 +18,12 @@ interface Props {
   onSpeed: (speed: number) => void;
   onJump: (minute: number) => void;
   onDay: (day: string) => void;
-  onLeave: () => void;
 }
 
-/** Plays a past day on the board. It says so, so that nobody takes it for today. */
+/** Plays a past day on the board. The board itself says that it is not today. */
 export function ReplayBar(p: Props) {
   return (
     <div className="replay">
-      <p>
-        <b className="font-semibold">Replay of {longDay(p.date)} {p.date.slice(0, 4)}.</b>{" "}
-        <span>Recorded weather, not today’s.</span>
-      </p>
-      <button type="button" className="btn justify-self-end" onClick={p.onLeave}>
-        Back to today
-      </button>
       <div className="replay-play">
         <button type="button" className="btn btn-main w-[76px]" onClick={() => p.onPlay(!p.playing)}>
           {p.playing ? "Pause" : "Play"}
