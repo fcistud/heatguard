@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import type { CardLanguage, CrewNotice as Notice, PlanDay, WeatherProvenance } from "../../types";
 import { notReady } from "../../lib/plan";
 import { printOnly } from "../../lib/print";
+import type { Signal } from "../../lib/board";
+import { Sign } from "../live/Sign";
 import { BUTTON, CONTROL } from "../ui/Field";
 
 const STORAGE_KEY = "heatguard-card-language";
@@ -53,6 +55,21 @@ function useFit(notice: Notice): [RefObject<HTMLDivElement | null>, number] {
   return [paper, fit];
 }
 
+/** An hour, in the live board's signs and colours, for anyone who can't read the words beside it. */
+function Hour({ of }: { of: [Signal, number][] }) {
+  return (
+    <td className="notice-hour" aria-hidden="true">
+      <span>
+        {of.filter(([, minutes]) => minutes > 0).map(([signal, minutes]) => (
+          <i key={signal} className={`signal-${signal}`} style={{ width: `${(100 * minutes) / 60}%` }}>
+            <Sign signal={signal} />
+          </i>
+        ))}
+      </span>
+    </td>
+  );
+}
+
 /**
  * The notice itself, on a page of A4 proportions. Every size is a share of the page's width, so
  * the screen shows what the printer prints.
@@ -73,7 +90,10 @@ function Page({ notice: n, language, fit, mark }: {
           </p>
         </div>
         {n.too_hot ? (
-          <p className="notice-stop">{n.too_hot}</p>
+          <p className="notice-stop">
+            <Sign signal="stop" />
+            <span>{n.too_hot}</span>
+          </p>
         ) : (
           <div className="notice-work">
             <p>{n.work}</p>
@@ -86,11 +106,14 @@ function Page({ notice: n, language, fit, mark }: {
         )}
         {n.ban && (
           <p className="notice-ban">
-            {sentences(dash(n.ban)).map((s) => (
-              <Fragment key={s}>
-                <span className="inline-block">{s}</span>{" "}
-              </Fragment>
-            ))}
+            <Sign signal="stop" />
+            <span>
+              {sentences(dash(n.ban)).map((s) => (
+                <Fragment key={s}>
+                  <span className="inline-block">{s}</span>{" "}
+                </Fragment>
+              ))}
+            </span>
           </p>
         )}
         {n.rows.length > 0 && (
@@ -105,18 +128,20 @@ function Page({ notice: n, language, fit, mark }: {
                     {r.task && <b>{r.task}</b>}
                     <span>{r.how}</span>
                   </td>
-                  <td className="notice-hour" aria-hidden="true">
-                    <span>
-                      <i style={{ width: `${(100 * r.work_min) / 60}%` }} />
-                    </span>
-                  </td>
+                  <Hour of={[["work", r.work_min], ["rest", 60 - r.work_min]]} />
                 </tr>
               ))}
+              {n.water && (
+                <tr>
+                  <td colSpan={2}>{n.water}</td>
+                  <Hour of={[["drink", 60]]} />
+                </tr>
+              )}
             </tbody>
           </table>
         )}
         <div className="notice-text">
-          {n.water && <p>{n.water}</p>}
+          {n.water && !n.rows.length && <p>{n.water}</p>}
           {n.new_workers && <p>{dash(n.new_workers)}</p>}
           <p>{n.signs}</p>
         </div>

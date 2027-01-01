@@ -78,7 +78,7 @@ hosted service. [Runbooks](RUNBOOKS.md) covers them.
 - `impact.py`, `economics.py`, `scale.py`: the June 2026 model of injuries and money. The figures are
   [withdrawn](ROI_AND_CLAIMS.md#what-weve-withdrawn). Don't build on them.
 - `risk_model.py`: a personal risk score learned from the ISO 7933 model's own output. It adds no
-  evidence, the planner doesn't use it, and it never changes a signal.
+  evidence, the planner doesn't use it, and it never changes a signal. The public server doesn't return it.
 - `streamlit_app.py`: the first demo.
 
 ## Common changes

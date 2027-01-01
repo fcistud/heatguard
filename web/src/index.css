@@ -1213,6 +1213,18 @@ button.tile:hover .tile-time {
   font-weight: 750;
   line-height: 1.15;
 }
+.notice-stop,
+.notice-ban {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.notice-stop svg,
+.notice-ban svg {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+}
 .notice-ban,
 .notice-emergency {
   padding: 0.6em 0.75em;
@@ -1264,17 +1276,22 @@ button.tile:hover .tile-time {
   text-transform: uppercase;
 }
 .notice .notice-hour {
-  width: 7em;
+  width: 9em;
   padding-inline-start: 1em;
 }
 .notice .notice-hour span {
-  height: 1.2em;
-  border: 0.12em solid #17181b;
+  display: flex;
+  height: 2em;
 }
 .notice-hour i {
-  display: block;
-  height: 100%;
-  background: #17181b;
+  display: grid;
+  place-items: center;
+  background: var(--field);
+  color: var(--on);
+}
+.notice-hour svg {
+  width: 1.15em;
+  height: 1.15em;
 }
 .notice-text {
   margin-top: auto;
@@ -1299,7 +1316,15 @@ button.tile:hover .tile-time {
     width: 8.2em;
   }
   .notice .notice-hour {
-    width: 4.4em;
+    width: 6em;
+    padding-inline-start: 0.6em;
+  }
+  .notice .notice-hour span {
+    height: 1.7em;
+  }
+  .notice-hour svg {
+    width: 0.95em;
+    height: 0.95em;
   }
 }
 

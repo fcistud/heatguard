@@ -318,6 +318,7 @@ def test_the_live_board_never_waits_for_a_report_and_a_long_line_is_turned_away(
         return {}
 
     monkeypatch.setattr(planning, "_site_check", long_report)
+    monkeypatch.setattr(planning, "_ROOM", threading.BoundedSemaphore(5))
     ask = planning.ShiftQuestion.model_validate(QUESTION)
     with ThreadPoolExecutor(5) as people:
         waiting = [people.submit(planning.site_check, ask) for _ in range(5)]
@@ -332,6 +333,25 @@ def test_the_live_board_never_waits_for_a_report_and_a_long_line_is_turned_away(
         finally:
             done.set()
         assert [x.result(timeout=20) for x in waiting] == [{}] * 5
+
+
+def test_a_meeting_can_open_the_plan_together(monkeypatch):
+    everyone = threading.Barrier(25)
+
+    def ask(_):
+        everyone.wait(timeout=20)
+        return client.post("/plan", json=QUESTION).status_code
+
+    with ThreadPoolExecutor(25) as people:
+        assert list(people.map(ask, range(25))) == [200] * 25
+
+
+def test_nobody_waits_for_long(monkeypatch):
+    monkeypatch.setattr(planning, "PATIENCE_S", 0.05)
+    with planning._turn():
+        busy = client.post("/plan", json=QUESTION)
+    assert busy.status_code == 503 and "busy" in busy.json()["detail"]
+    assert client.post("/plan", json=QUESTION).status_code == 200
 
 
 @pytest.mark.parametrize("path", ["/plan", "/site-check"])

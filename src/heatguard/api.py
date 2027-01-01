@@ -354,12 +354,25 @@ def sites() -> list[dict]:
     return service.list_sites()
 
 
-@app.get("/demos")
+def _working_notes() -> None:
+    """The product doesn't use these. Some are estimates we withdrew, and some score one person's risk."""
+    if os.environ.get("HEATGUARD_ENV") == "production" and os.environ.get("HEATGUARD_WORKING_NOTES") != "1":
+        raise HTTPException(404, "Not Found")
+
+
+# Kept for the record and for work on the engine, and not public.
+_NOT_PUBLIC = {
+    "dependencies": [Depends(_working_notes)],
+    "include_in_schema": os.environ.get("HEATGUARD_ENV") != "production",
+}
+
+
+@app.get("/demos", **_NOT_PUBLIC)
 def demos() -> list[str]:
     return list(service.DEMOS)
 
 
-@app.get("/demo/{site_key}")
+@app.get("/demo/{site_key}", **_NOT_PUBLIC)
 def demo(site_key: str, crew: int = Query(100, ge=1, le=100000)) -> dict:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'. Try: {', '.join(service.DEMOS)}")
@@ -380,6 +393,7 @@ def _check_intensity(intensity: str | None) -> None:
 @app.get(
     "/timeline/{site_key}/{day}",
     responses={200: {"model": TimelineResponse}},
+    **_NOT_PUBLIC,
 )
 def timeline(
     site_key: str,
@@ -399,6 +413,7 @@ def timeline(
 @app.get(
     "/hour/{site_key}/{day}/{hour}",
     responses={200: {"model": HourAdvisoryPayload}},
+    **_NOT_PUBLIC,
 )
 def hour(
     site_key: str,
@@ -426,34 +441,28 @@ def hour(
         raise HTTPException(404, str(exc).strip('"')) from exc
 
 
-def _working_notes() -> None:
-    """Estimates from the hackathon that we no longer stand behind. Kept for the record, and not public."""
-    if os.environ.get("HEATGUARD_ENV") == "production" and os.environ.get("HEATGUARD_WORKING_NOTES") != "1":
-        raise HTTPException(404, "Not Found")
-
-
-@app.get("/impact/{site_key}", dependencies=[Depends(_working_notes)])
+@app.get("/impact/{site_key}", **_NOT_PUBLIC)
 def impact(site_key: str, crew: int = Query(100, ge=1, le=100000)) -> dict:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'.")
     return service.season_impact(site_key, crew)
 
 
-@app.get("/economics/{site_key}", dependencies=[Depends(_working_notes)])
+@app.get("/economics/{site_key}", **_NOT_PUBLIC)
 def economics(site_key: str, crew: int = Query(100, ge=1, le=100000)) -> dict:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'.")
     return service.business_case(site_key, crew)
 
 
-@app.get("/sensitivity/{site_key}", dependencies=[Depends(_working_notes)])
+@app.get("/sensitivity/{site_key}", **_NOT_PUBLIC)
 def sensitivity(site_key: str, crew: int = Query(100, ge=1, le=100000)) -> list[dict]:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'.")
     return service.impact_sensitivity(site_key, crew)
 
 
-@app.get("/scale/{site_key}", dependencies=[Depends(_working_notes)])
+@app.get("/scale/{site_key}", **_NOT_PUBLIC)
 def scale(
     site_key: str,
     workforce: int = Query(5000, ge=1, le=50_000_000, description="workers to project the impact to"),
@@ -469,7 +478,7 @@ def scale(
     }
 
 
-@app.get("/backtest")
+@app.get("/backtest", **_NOT_PUBLIC)
 def backtest() -> dict:
     return service.backtest()
 
@@ -479,7 +488,7 @@ def datasets() -> dict:
     return service.list_datasets()
 
 
-@app.get("/forecast/{site_key}")
+@app.get("/forecast/{site_key}", **_NOT_PUBLIC)
 def forecast(site_key: str) -> dict:
     try:
         get_site(site_key)
@@ -528,7 +537,16 @@ def site_check(question: planning.ShiftQuestion) -> dict:
     return _answer(planning.site_check, question)
 
 
-@app.get("/policy/corpus")
+@app.post("/meter-check", summary="Hold a site's heat-meter log against the live board")
+def meter_check(question: planning.MeterLogQuestion) -> dict:
+    """What the live board would have shown at each reading, and the stops that it would have missed.
+
+    Nothing sent here is stored.
+    """
+    return _answer(planning.check_log, question)
+
+
+@app.get("/policy/corpus", **_NOT_PUBLIC)
 def policy_corpus() -> list[dict]:
     from .datasets import load_policy_corpus
 
@@ -538,7 +556,7 @@ def policy_corpus() -> list[dict]:
     ]
 
 
-@app.get("/policy/demo-questions")
+@app.get("/policy/demo-questions", **_NOT_PUBLIC)
 def policy_demo_questions() -> list[str]:
     return service.policy_demo_questions()
 
@@ -548,14 +566,14 @@ class PolicyQueryRequest(BaseModel):
     top_k: int = 3
 
 
-@app.post("/policy/query")
+@app.post("/policy/query", **_NOT_PUBLIC)
 def policy_query(req: PolicyQueryRequest) -> dict:
     if not req.question.strip():
         raise HTTPException(400, "question must not be empty")
     return service.policy_query(req.question.strip(), top_k=req.top_k)
 
 
-@app.get("/compliance/{site_key}/export")
+@app.get("/compliance/{site_key}/export", **_NOT_PUBLIC)
 def compliance_export(site_key: str, fmt: str = Query("csv", pattern="^(csv|jsonl)$")) -> Response:
     if site_key not in service.DEMOS:
         raise HTTPException(404, f"Unknown demo '{site_key}'.")
@@ -589,6 +607,7 @@ class DecideRequest(BaseModel):
 @app.post(
     "/decide",
     responses={200: {"model": HourAdvisoryPayload}},
+    **_NOT_PUBLIC,
 )
 def decide(req: DecideRequest) -> dict:
     if req.intensity not in {m.value for m in MetabolicCategory}:

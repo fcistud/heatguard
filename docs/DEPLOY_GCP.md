@@ -141,11 +141,14 @@ processor. In our test on one processor the server was ready 3 seconds after its
 A first plan took 3 seconds more, forecast included. Cloud Run adds its own time for starting a
 container.
 
-Plans and summer checks are worked out one at a time. Six people asking at once waited 14 to 17
-seconds in all, on one processor.
+Plans and season reports are worked out one at a time. When 20 people asked at once, on one processor, every
+plan came within 5 seconds and every live board within 1. A report takes longer: 12 of 20 came within 20
+seconds, and the other 8 were told that the server is busy.
 
-`GET /demo/{city}` replays a whole summer the first time, which takes about ten seconds. The product does not
-call it. Set `HEATGUARD_WARM_DEMOS=1` to do that for every city before the server says that it is ready.
+The product uses `/live`, `/plan`, `/site-check` and `/sites`. In production the server answers 404 at the
+older engine addresses, such as `/demo`, `/decide` and `/policy`, unless `HEATGUARD_WORKING_NOTES=1`. With
+that set, `GET /demo/{city}` replays a whole summer the first time, which takes about ten seconds. Set
+`HEATGUARD_WARM_DEMOS=1` to do that for every city before the server says that it is ready.
 
 ---
 
@@ -158,6 +161,7 @@ call it. Set `HEATGUARD_WARM_DEMOS=1` to do that for every city before the serve
 | `HEATGUARD_CACHE_DIR` | `/var/cache/heatguard` | Writable weather cache (tmpfs / in-memory volume) |
 | `NUMBA_CACHE_DIR` | `/tmp/numba_cache` | Where the compiled body-heat model is used from. The entrypoint copies it there. Needs a writable `/tmp` under a read-only root. |
 | `NUMBA_CPU_NAME` | `generic` | The model is compiled for any processor. Another value makes every new copy of the server compile it again. |
+| `HEATGUARD_WORKING_NOTES` | unset | `1` opens the older engine addresses in production. They include estimates we withdrew and a risk score for one person. |
 | `HEATGUARD_WARM_DEMOS` | unset | `1` replays each city's summer before the server is ready. |
 | `HEATGUARD_LIVE_WEATHER` | `1` on Cloud Run, unset elsewhere | `1` fetches real forecasts and past summers for any site, from Open-Meteo's open data on Amazon S3, and what airports and Singapore's heat meters report now for the live board. No key needed. Unset serves the committed samples, labelled as samples, so CI and offline demos repeat exactly. |
 | `HEATGUARD_OPENMETEO_API_KEY` | unset | Optional. With a key, Open-Meteo's paid service is asked first and the open data is the fallback. Past summers need a plan that includes the historical API. Inject from Secret Manager. |

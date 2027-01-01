@@ -13,7 +13,7 @@ structured event names.
 | SLI | Query (over WO-014 series) | SLO target | Window | Error budget | Owner |
 |-----|----------------------------|------------|--------|--------------|-------|
 | **Availability** (non-5xx) | `1 - (sum(rate(heatguard_http_requests_total{status_class="5xx"}[5m])) / sum(rate(heatguard_http_requests_total[5m])))` | ≥ 99.5% successful (non-5xx) requests | 30 d rolling | 0.5% ≈ 3.6 h / 30 d | platform |
-| **Warm latency p95** (panel routes) | `histogram_quantile(0.95, sum by (le, route) (rate(heatguard_http_request_duration_seconds_bucket{route=~"/demo/.*|/timeline/.*|/forecast/.*|/hour/.*"}[5m])))` | p95 \< 500 ms when process is warm | 7 d rolling | 5% of 5-minute samples may exceed | platform |
+| **Warm latency p95** (live board and plan) | `histogram_quantile(0.95, sum by (le, route) (rate(heatguard_http_request_duration_seconds_bucket{route=~"/live|/plan"}[5m])))` | p95 \< 500 ms when process is warm | 7 d rolling | 5% of 5-minute samples may exceed | platform |
 | **Cold first-paint / start** | `heatguard_process_start_duration_seconds` (lifespan warm-up gauge) | \< 5 s per process start | per deploy / scale-from-zero | exclude from warm p95 pages; track separately | platform |
 | **Panel cache 304 ratio** | `sum(rate(heatguard_http_not_modified_total[5m])) / sum(rate(heatguard_http_requests_total[5m]))` | ≥ 90% on cacheable panel routes once caching ships | 7 d | 10% | platform |
 | **Response compression ratio** | `histogram_quantile(0.5, rate(heatguard_response_compression_ratio_bucket[5m]))` | median ≥ 6× when gzip applies | 7 d | 10% of samples | platform |

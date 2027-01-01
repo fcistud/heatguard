@@ -88,6 +88,7 @@ _ROUTE_SPEC: tuple[tuple[str, str, bool], ...] = (
     (r"^/live$", "advisory", False),
     (r"^/plan$", "advisory", False),
     (r"^/site-check$", "advisory", False),
+    (r"^/meter-check$", "advisory", False),
     (r"^/sites$", "reference", False),
     (r"^/demos$", "reference", False),
     (r"^/backtest$", "reference", False),

@@ -265,19 +265,38 @@ class LiveWeather:
         fall back to the summer committed with the code, which may be an older one.
         """
         if enabled():
-            start, end = last_summer_window(self._clock().date())
-            key = (*_place(site), start.year)
-            with self._lock_for(key):
-                held = self._seasons.get(key)
-                if held:
-                    return held
-                try:
-                    feed = self._load(site, "archive", start, end)
-                except WeatherUnavailable as exc:
-                    log.warning("weather.archive_failed", reason=str(exc))
-                else:
-                    self._remember(self._seasons, key, feed, MAX_SEASONS)
-                    return feed
+            try:
+                return self._archive(site, *last_summer_window(self._clock().date()))
+            except WeatherUnavailable as exc:
+                log.warning("weather.archive_failed", reason=str(exc))
+        return self._committed_summer(site)
+
+    def past(self, site: Site, first: date, last: date) -> WeatherFeed:
+        """These days gone by, and the rest of their months. Sample cities only have their one summer."""
+        if not enabled():
+            return self._committed_summer(site)
+        today = self._clock().astimezone(ZoneInfo(site.tz)).date()
+        until = (last.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        try:
+            return self._archive(site, first.replace(day=1), max(first, min(until, today)))
+        except WeatherUnavailable as exc:
+            log.warning("weather.archive_failed", reason=str(exc))
+            raise WeatherUnavailable(
+                f"We could not get the weather for {first} to {last}. Our records begin in 2023. "
+                "Try again in a minute, or try later days.", exc.outcome,
+            ) from None
+
+    def _archive(self, site: Site, first: date, last: date) -> WeatherFeed:
+        key = (*_place(site), first, last)
+        with self._lock_for(key):
+            held = self._seasons.get(key)
+            if held:
+                return held
+            feed = self._load(site, "archive", first, last)
+            self._remember(self._seasons, key, feed, MAX_SEASONS)
+            return feed
+
+    def _committed_summer(self, site: Site) -> WeatherFeed:
         committed = _committed(site, "20*.json")
         if committed is None:
             raise WeatherUnavailable(

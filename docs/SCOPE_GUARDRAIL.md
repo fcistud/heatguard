@@ -25,7 +25,7 @@ The engine may compute physiological safety independently. **User-facing operati
 ## 3. Decision precedence (normative)
 
 1. **Legal/regulatory hard constraints** (non-overridable)
-2. **Safety-science constraints** (WBGT, PHS, acclimatization, personal-risk advisories)
+2. **Safety-science constraints** (WBGT, PHS, acclimatization)
 3. **Optimization/analytics** (shift design, productivity recovery, season comparisons)
 
 When levels conflict:

@@ -143,6 +143,8 @@ Sample forecasts: `dubai`, `riyadh`, `doha`, `abu_dhabi` (2 forecast days + 1 pa
 curl http://localhost:8000/forecast/dubai
 ```
 
+In production this address and `/policy` answer 404, because the product doesn't use them.
+
 Returns hourly signals and the longest lawful run of full-work hours on one day, for workers used
 to the heat. For a shift you could run, with rest breaks and task order, use `POST /plan`.
 

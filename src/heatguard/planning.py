@@ -1,7 +1,7 @@
 """Planner service: a site's answers in, a live board, a plan, a crew notice or a season check out.
 
-Joins the pure engine (``planner``, ``board``, ``season_check``, ``crew_card``, ``meter``) to weather
-and the site list. Nothing a customer types is stored or logged.
+Joins the pure engine (``planner``, ``board``, ``season_check``, ``crew_card``, ``meter``, ``meter_log``) to
+weather and the site list. Nothing a customer types is stored or logged.
 """
 from __future__ import annotations
 
@@ -19,7 +19,9 @@ import numpy as np
 import tzfpy
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from . import board, borders, calendar_ban, crew_card, meter, planner, season_check, singapore, site_meter, worktables
+from . import (
+    board, borders, calendar_ban, crew_card, meter, meter_log, planner, season_check, singapore, site_meter, worktables,
+)
 from .sites import get_site
 from .slots import SLOT_MINUTES, build_slots
 from .types import Exposure, MetabolicCategory, Site
@@ -28,6 +30,7 @@ from .weather.live import ATTRIBUTION, LIVE, WeatherFeed, WeatherUnavailable, en
 
 PLAN_DAYS = 4
 MAX_TASKS = 4  # the task-order search grows with every extra task
+MAX_READINGS, MAX_LOG_DAYS = 4000, 214  # a summer's log, seven months, with a reading every half hour
 
 # An estimate can be too low, so the board and the plan act as if it were this much hotter. What that saves and
 # what it costs is in docs/ROI_AND_CLAIMS.md. After a reading at the site it starts from nothing and comes back
@@ -309,18 +312,26 @@ _grids_lock = threading.Lock()
 _TURN = threading.Lock()
 # The live board has a turn of its own, so that it never waits for somebody's season report.
 _LIVE_TURN = threading.Lock()
-# One at work and four in line. More than that would be given up on before their turn came.
-_ROOM = threading.BoundedSemaphore(5)
+# A plan takes a fraction of a second and a report a few seconds. A page that shows nothing for longer than
+# this looks broken, so then it says why.
+PATIENCE_S = 20.0
+# The server answers 40 questions at once. Some of that is kept free for the live board.
+_ROOM = threading.BoundedSemaphore(30)
 
 
 @contextmanager
 def _turn():
     """A turn to work out a plan or a report."""
+    busy = Busy("HeatGuard is busy with other plans. Try again in a minute.")
     if not _ROOM.acquire(blocking=False):
-        raise Busy("HeatGuard is busy with other plans. Try again in a minute.")
+        raise busy
     try:
-        with _TURN:
+        if not _TURN.acquire(timeout=PATIENCE_S):
+            raise busy
+        try:
             yield
+        finally:
+            _TURN.release()
     finally:
         _ROOM.release()
 
@@ -594,6 +605,83 @@ def _plan(q: PlanQuestion, site: Site, feed: WeatherFeed, past: bool) -> dict:
         "days": [_day_payload(grid, p, request, name, q.emergency_contact) for p in plans],
         "levers": [_lever_payload(x) for x in _levers(grid, by_meter, days, request)],
         "languages": crew_card.languages(),
+    }
+
+
+# --- a log of the site's own meter ----------------------------------------------
+
+
+class LogDayInput(_Input):
+    date: date
+    readings: list[tuple[
+        Annotated[int, Field(ge=0, le=1439)], Annotated[float, Field(ge=0, le=60)],
+    ]] = Field(..., min_length=1, max_length=1440, description="[minutes after midnight, WBGT in degC]")
+
+
+class MeterLogQuestion(_Input):
+    """What a heat meter read at the site, by the site's own clock."""
+
+    site: SiteInput
+    place: Place = "sun"
+    stop_c: float = Field(32.1, ge=20, le=45, description="the reading at which the site stops work, degC")
+    days: list[LogDayInput] = Field(..., min_length=1, max_length=MAX_LOG_DAYS)
+
+    @model_validator(mode="after")
+    def _fits(self) -> "MeterLogQuestion":
+        if sum(len(d.readings) for d in self.days) > MAX_READINGS:
+            raise ValueError(f"send at most {MAX_READINGS:,} readings at a time")
+        if (max(d.date for d in self.days) - min(d.date for d in self.days)).days >= MAX_LOG_DAYS:
+            raise ValueError(f"send at most {MAX_LOG_DAYS} days at a time")
+        return self
+
+
+def check_log(q: MeterLogQuestion) -> dict:
+    """What the live board would have shown at each of these readings."""
+    site = resolve_site(q.site)
+    zone = ZoneInfo(site.tz)
+    first, last = min(d.date for d in q.days), max(d.date for d in q.days)
+    if first > datetime.now(zone).date():
+        raise PlanningError("These readings are in the future. Check whether the day or the month comes first.")
+    feed = LIVE.past(site, first, last)
+    with _turn():
+        return _check_log(q, site, feed, zone)
+
+
+def _check_log(q: MeterLogQuestion, site: Site, feed: WeatherFeed, zone: ZoneInfo) -> dict:
+    readings = [
+        (datetime.combine(d.date, time(minute // 60, minute % 60), zone), wbgt_c)
+        for d in q.days for minute, wbgt_c in d.readings
+    ]
+    found = meter_log.replay(build_slots(feed.samples, site), Exposure(q.place), readings)
+    if not found.starts:
+        held = sorted({w.timestamp.date() for w in feed.samples})
+        raise PlanningError(f"Our weather for this site covers {held[0]} to {held[-1]}. The log has no reading then.")
+    figures = {"alone": found.alone_c, "hourly": found.hourly_c}
+    hours = {
+        name: meter_log.stops(found.starts, figure, found.meter_c, q.stop_c, EARLY_C)
+        for name, figure in figures.items()
+    }
+    rows = np.round(np.column_stack([found.meter_c, found.alone_c, found.hourly_c]), 1).tolist()
+    return {
+        "site": _site_payload(site, q.site),
+        "weather": _weather_payload(feed),
+        "place": q.place,
+        "stop_c": q.stop_c,
+        "early_c": EARLY_C,
+        "marks": meter_log.MARKS,
+        "readings": len(readings),
+        "days": len({at.date() for at in found.starts}),
+        "hours": len(hours["alone"]),
+        "near_hours": sum(near for _, _, near, _ in hours["alone"]),
+        "stop_hours": sum(stop for _, stop, _, _ in hours["alone"]),
+        **{
+            name: meter_log.how_close(figure, found.meter_c) | {
+                "missed": [k for k, stop, _, ours in hours[name] if stop and not ours],
+                "sooner": sum(ours and not stop for _, stop, _, ours in hours[name]),
+            }
+            for name, figure in figures.items()
+        },
+        "rows": [[at.strftime("%Y-%m-%dT%H:%M"), *row] for at, row in zip(found.starts, rows)],
     }
 
 

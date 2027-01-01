@@ -136,7 +136,7 @@ demo ops channel. No compliance escalation.
 ### Verified recovery
 
 - Ingest success ratio back above SLO; forecast cache mtime \< 26 h.
-- `GET /forecast/{site}` returns rows for registered sites.
+- The live board on `/dashboard/` names the newest forecast, not a saved one.
 - Alert auto-closes after sustained OK (see policy `auto_close`).
 
 ---
@@ -305,7 +305,7 @@ increase(heatguard_compliance_chain_verify_total{result="failed"}[5m])
 # Log filter
 # event="compliance.verify" AND verified=false
 
-# CLI / API verify for a site (adjust to environment)
+# CLI / API verify for a site (adjust to environment; needs HEATGUARD_WORKING_NOTES=1 in production)
 curl -sf "$SERVICE_URL/compliance/dubai/export?fmt=json" | head
 ```
 

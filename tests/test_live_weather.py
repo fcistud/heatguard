@@ -188,6 +188,25 @@ def test_every_sample_city_has_a_past_summer_offline(monkeypatch):
         assert summer.samples[0].timestamp.month in (5, 6)
 
 
+def test_days_gone_by_are_fetched_in_whole_months_and_kept(feed):
+    weather, upstream, _ = feed
+    for _ in range(2):
+        assert weather.past(SITE, date(2026, 3, 9), date(2026, 4, 2)).source == "archive"
+    weather.past(SITE, date(2026, 6, 20), date(2026, 7, 1))  # and never past today
+    assert [c[1:] for c in upstream.calls] == [
+        ("archive", date(2026, 3, 1), date(2026, 4, 30)), ("archive", date(2026, 6, 1), date(2026, 7, 1)),
+    ]
+    upstream.down = True
+    with pytest.raises(WeatherUnavailable, match="2021-07-01 to 2021-07-09. Our records begin in 2023"):
+        weather.past(SITE, date(2021, 7, 1), date(2021, 7, 9))
+
+
+def test_days_gone_by_come_from_the_committed_summer_when_live_weather_is_off(monkeypatch):
+    monkeypatch.delenv(live.ENV_ENABLED, raising=False)
+    found = LiveWeather().past(get_site("dubai"), date(2026, 3, 9), date(2026, 4, 2))
+    assert found.samples[0].timestamp.date() == date(2025, 5, 1)
+
+
 def test_last_summer_means_the_last_complete_one():
     assert live.last_summer_window(date(2026, 12, 22)) == (date(2026, 5, 1), date(2026, 9, 30))
     assert live.last_summer_window(date(2026, 7, 1)) == (date(2025, 5, 1), date(2025, 9, 30))
