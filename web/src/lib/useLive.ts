@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import type { LiveQuestion, LiveResponse } from "../types";
 import { boardMinute, keepPromise } from "./board";
+import { real } from "./clock";
 import { boardOf, covers, keep, keptAfter, keptFor, sameHours } from "./kept";
 import { laneKey } from "./lane";
 import { apart, earlier, since, tick } from "./useTick";
@@ -110,7 +111,7 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
   const standIn = useCallback((asked: LiveQuestion, missed: Missed, error: Error | null = null): boolean => {
     const mine = shown.current.scope === scope ? shown.current : NOTHING;
     if (asked.replay) return mine.question !== null && JSON.stringify(mine.question) === JSON.stringify(asked);
-    const date = Date.now();
+    const date = real();
     let { answer, question: answered, at, eased } = mine;
     if (!answer || !answered || answered.replay || !covers(answer, date)) {
       const kept = keptFor(scope, asked, date);
@@ -119,7 +120,7 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
     }
     const { reading } = asked;
     if (reading && reading.at !== answered.reading?.at) {
-      answer = withReading(answer, at.date, reading);
+      answer = withReading(answer, real(at.date), reading);
       answered = { ...answered, reading };
       eased = null;
       keep(scope, answered, answer, at.date);
@@ -139,7 +140,7 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
     const told = (at: number): LiveResponse | null => {
       const before = mine();
       if (before.answer && before.question) return onlyFresher(before.question, asked) ? before.answer : null;
-      const kept = asked.replay ? null : keptFor(scope, asked, at);
+      const kept = asked.replay ? null : keptFor(scope, asked, real(at));
       return kept?.scope === scope && at - kept.at < JUST_NOW_MS && onlyFresher(kept.question, asked) ? kept.answer : null;
     };
 

@@ -7,6 +7,7 @@ import {
 } from "../../lib/board";
 import type { Group } from "../../lib/board";
 import { hoursNow, placeOf, readingNow, scopeOf, useMemory, usePicked } from "../../lib/boardMemory";
+import { real } from "../../lib/clock";
 import { exampleDay } from "../../lib/heatSheet";
 import type { SiteForm } from "../../lib/question";
 import { formProblem, liveQuestion, siteName, usualBlocks } from "../../lib/question";
@@ -167,10 +168,10 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   const now = useTick(playing ? 200 : 500);
   const clock = now.date;
 
-  const today = playing ? null : hoursNow(memory, clock);
+  const today = playing ? null : hoursNow(memory, real(clock));
   const extras = {
     today,
-    reading: readingNow(memory, clock),
+    reading: readingNow(memory, real(clock)),
     newArrivalsFrom: memory.arrivals?.from_min ?? null,
     past: taught.past,
   };
@@ -273,7 +274,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   };
   const measure = async (reading: MeterReading) => {
     if (!answer) return;
-    const taken = takenOn(answer, live.at.date, reading);
+    const taken = takenOn(answer, real(live.at.date), reading);
     const wrong = readingProblem(answer, reading, taken);
     setMeterProblem(wrong);
     if (wrong) return;
@@ -321,7 +322,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
 
   const startToday = () => {
     if (!answer) return;
-    const t = localTime(answer.tz, clock);
+    const t = localTime(answer.tz, real(clock));
     save({ hours: { date: t.date, tz: answer.tz, today: startNow(form, t.minute) }, ended: null });
   };
   const leaveForm = () => {
@@ -400,7 +401,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
       ? `The board goes by the forecast it had then, made stricter by your reading at ${reading.at.slice(11, 16)}.`
       : `The board goes by the forecast it had then. Your reading at ${reading.at.slice(11, 16)} is lower and has to wait.`;
   };
-  const had = localTime(answer?.tz ?? "UTC", live.at.date);
+  const had = localTime(answer?.tz ?? "UTC", real(live.at.date));
   const old = !playing && answer !== null && age > OLD_MS;
   const answers = groups.filter((g) => g.lanes.some((l) => calls.some((c) => c.crew === laneKey(l))));
 

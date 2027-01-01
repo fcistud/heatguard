@@ -87,6 +87,7 @@ web/src/
   lib/useLive.ts           # asks for the board again every five minutes, and goes on without an answer
   lib/withReading.ts       # a meter reading taken without a connection: it can only make the board stricter
   lib/ticking.ts           # the board's clock, on time in a background tab too
+  lib/clock.ts             # the real time from the server, for a device whose own clock is wrong
   lib/alarm.ts, useAlarm.ts, sign.ts   # the sounds, when they play, and the four shapes
   lib/boardMemory.ts, kept.ts, record.ts   # what this browser keeps: sites, readings, today's hours, the record
   lib/scoped.ts, useCalls.ts           # the same for each board apart, and which stops still need an answer

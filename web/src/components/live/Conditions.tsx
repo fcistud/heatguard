@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent, Ref } from "react";
 import type { LiveLane, LiveResponse, MeterReading, Place } from "../../types";
 import { heatAt, localTime, paceAt } from "../../lib/board";
+import { real } from "../../lib/clock";
 import { laneKey, laneName, laneNames, WHERE } from "../../lib/lane";
 import { hhmm, longDate } from "../../lib/time";
 import { BUTTON, Check, CONTROL } from "../ui/Field";
@@ -144,7 +145,7 @@ export function Meter({
   const send = (e: FormEvent) => {
     e.preventDefault();
     const wbgt = Number(value.replace(",", "."));
-    if (value.trim() && Number.isFinite(wbgt)) onReading({ wbgt_c: wbgt, at: new Date().toISOString(), place });
+    if (value.trim() && Number.isFinite(wbgt)) onReading({ wbgt_c: wbgt, at: new Date(real()).toISOString(), place });
   };
   return (
     <form onSubmit={send}>

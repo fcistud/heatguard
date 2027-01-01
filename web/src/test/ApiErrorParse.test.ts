@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, api } from "../api";
+import { real } from "../lib/clock";
+
+const replies = (body: string, init?: ResponseInit) =>
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(body, init)));
 
 describe("ApiError parse_error", () => {
   afterEach(() => {
@@ -9,18 +13,7 @@ describe("ApiError parse_error", () => {
   });
 
   it("raises typed parse_error when success-path JSON is invalid", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        statusText: "OK",
-        json: async () => {
-          throw new SyntaxError("Unexpected token");
-        },
-      }),
-    );
-
+    replies("<html>");
     await expect(api.sites()).rejects.toEqual(
       expect.objectContaining({
         name: "ApiError",
@@ -31,16 +24,7 @@ describe("ApiError parse_error", () => {
   });
 
   it("keeps http kind for non-OK responses", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 503,
-        statusText: "Unavailable",
-        json: async () => ({ detail: "down" }),
-      }),
-    );
-
+    replies('{"detail": "down"}', { status: 503 });
     try {
       await api.sites();
       expect.unreachable();
@@ -56,5 +40,21 @@ describe("ApiError parse_error", () => {
     expect(err.kind).toBe("network");
     expect(new ApiError("boom", 500).kind).toBe("http");
     expect(new ApiError("parse", 200, "parse_error").kind).toBe("parse_error");
+  });
+
+  it("takes the real time from every answer, and leaves a clock that is right alone", async () => {
+    const said = async (ahead_ms: number, status = 200) => {
+      replies("[]", { status, headers: { Date: new Date(Date.now() + ahead_ms).toUTCString() } });
+      await api.sites().catch(() => undefined);
+      return Math.round((real(0) / 3600e3) * 100) / 100;
+    };
+    expect(await said(12 * 3600e3)).toBe(12);
+    expect(localStorage.getItem("heatguard-clock")).not.toBeNull();
+    replies("[]"); // no time in it: what is known still holds
+    await api.sites();
+    expect(real(0)).toBeGreaterThan(11 * 3600e3);
+    expect(await said(-3600e3, 503)).toBe(-1);
+    expect(await said(20_000)).toBe(0);
+    expect(localStorage.getItem("heatguard-clock")).toBeNull();
   });
 });

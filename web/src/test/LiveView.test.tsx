@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "../api";
 import { LiveView } from "../components/live/LiveView";
 import type { BoardMemory } from "../lib/boardMemory";
+import { setClock } from "../lib/clock";
 import { DEFAULT_FORM } from "../lib/question";
 import type { Entry } from "../lib/record";
 import type { LiveResponse, Stretch } from "../types";
@@ -264,6 +265,51 @@ describe("LiveView", () => {
     expect(rows.every((r) => r.textContent?.match(/, now/g)?.length === 1)).toBe(true); // one mark for each task
     expect(text()).toContain("Rebar and formwork: the figure now is an estimate");
     expect(text()).toContain("Blockwork: heat has built up in the body");
+  });
+
+  describe("on a computer that is twelve hours slow", () => {
+    const SLOW = 12 * 3600e3;
+    beforeEach(() => {
+      vi.setSystemTime(new Date("2025-05-17T06:10:00+04:00").getTime() - SLOW);
+      setClock(new Date(Date.now() + SLOW).toUTCString());
+      serve(liveAnswer("06:10:00"), SLOW);
+    });
+    afterEach(() => setClock(new Date().toUTCString()));
+
+    it("keeps the board up without a connection, and opens with it again", async () => {
+      const first = await open("");
+      expect(bands()).toHaveLength(3);
+      offline();
+      await minutes(10);
+      expect(screen.getByText(/No connection since 06:10/)).toBeInTheDocument();
+      expect(document.querySelector(".board-clock")).toHaveTextContent(/06:20$/);
+      first.unmount();
+      await open("");
+      expect(document.querySelector(".board-clock")).toHaveTextContent(/06:20$/);
+    });
+
+    it("dates a meter reading by the real time", async () => {
+      const first = await open("");
+      fireEvent.change(screen.getByLabelText("WBGT, °C"), { target: { value: "26" } });
+      press("Use this reading");
+      await settle();
+      expect(Math.abs(Date.parse(memory().reading!.at) - Date.now() - SLOW)).toBeLessThan(5000);
+      expect(asked()[0].reading).toMatchObject({ wbgt_c: 26, at: memory().reading!.at });
+      first.unmount();
+      vi.setSystemTime(Date.now() + 6 * 3600e3); // it says little by now
+      await open("");
+      expect(asked()[0].reading).toBeNull();
+    });
+
+    it("starts work at the real time", async () => {
+      vi.setSystemTime(new Date("2025-05-17T04:40:00+04:00").getTime() - SLOW);
+      serve(liveAnswer("04:40:00"), SLOW);
+      await open("");
+      press("Start work now");
+      await settle();
+      expect(memory().hours).toMatchObject({ date: "2025-05-17", today: { start_min: 280 } });
+      expect(asked()[0].today).toMatchObject({ start_min: 280 });
+    });
   });
 
   describe("without a connection", () => {

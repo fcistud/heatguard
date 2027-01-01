@@ -1,5 +1,6 @@
 /** What a site's own meter has shown, kept in this browser so that the board can learn from it. */
 import type { LiveResponse, PastReading } from "../types";
+import { real } from "./clock";
 
 const KEY = "heatguard-readings";
 const KEEP_MS = 30 * 864e5;
@@ -25,7 +26,7 @@ function store(sites: Sites): void {
 }
 
 /** The readings of the last month at one site, the oldest first. */
-export const pastReadings = (scope: string, now = Date.now()): PastReading[] =>
+export const pastReadings = (scope: string, now = real()): PastReading[] =>
   (load()[scope] ?? []).filter((r) => now - Date.parse(r.at) < KEEP_MS);
 
 export function learnFrom(scope: string, { reading }: LiveResponse): PastReading[] {

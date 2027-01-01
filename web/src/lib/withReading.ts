@@ -25,7 +25,7 @@ export interface Taken {
   ours_c: number | null;
 }
 
-/** `heard` is when this device had the answer, by the same clock as the reading. */
+/** `heard` is the real time at which this device had the answer. */
 export function takenOn(answer: LiveResponse, heard: number, { at, place }: MeterReading): Taken {
   const now = answer.now ?? `${answer.date}T00:00:00`;
   const minute = boardMinute(answer.date, now) + (Date.parse(at) - heard) / 60_000;

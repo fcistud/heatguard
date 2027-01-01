@@ -19,6 +19,7 @@ import type {
   SiteSummary,
   Timeline,
 } from "./types";
+import { setClock } from "./lib/clock";
 
 type WorkerKey = "veteran" | "newcomer";
 
@@ -79,6 +80,7 @@ async function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new ApiError("HeatGuard could not be reached. Check the connection and try again.", 0, "network");
   }
+  setClock(res.headers.get("Date"));
   if (!res.ok) {
     let detail = `HeatGuard could not answer that (error ${res.status}). Try again in a minute.`;
     try {
