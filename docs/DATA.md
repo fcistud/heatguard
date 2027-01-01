@@ -117,7 +117,7 @@ python -c "from heatguard.cache_integrity import write_checksums_manifest; write
 | Gulf country borders | Real (Natural Earth 1:10m, public domain) | `data/gcc_borders.json` | `borders.py`: which country's law covers a pair of coordinates |
 | Crew card phrases | Written for this project | `data/crew_card_phrases.json` | `crew_card.py`. English is reviewed; Arabic, Hindi, Urdu, Bengali and Nepali are drafts until a fluent speaker checks them and `review` is set to `reviewed` |
 | Gulf airports | Real (NOAA station lists, public domain) | `data/airports.json` | `weather/nearby.py`: whose reports can correct a site's forecast |
-| Gulf weather stations, May to September 2025, with our weather for the same places | Real (NOAA, Open-Meteo) | `data/now_check.npz` | `scripts/now_check.py`, which writes `data/now_check.json` |
+| Gulf weather stations, May to September of 2024, 2025 and 2026, with our weather for the same places | Real (NOAA, Open-Meteo) | `data/now_check_2024.npz`, `_2025`, `_2026` | `scripts/now_check.py`, which writes `data/now_check.json` |
 | Past forecasts, weather stations and heat meters, 2026 | Real (Open-Meteo, NOAA, Singapore's NEA) | `data/instruments.npz` | `scripts/instrument_check.py`, which writes `data/instrument_check.json` |
 | ML personal risk model | PHS-labelled, real weather inputs | `data/models/risk_model.joblib` | `risk_model.assess()` on each `Advisory` |
 
@@ -184,9 +184,10 @@ Contains information from the National Environment Agency's
 
 ## Weather stations, for the live board's figure
 
-`data/now_check.npz` holds what `scripts/now_check.py` compares the board with in the Gulf: hourly readings at 23
-weather stations and airports from May to September 2025, and our weather for the same places and hours. To
-collect it again, run `scripts/fetch_now_check.py`.
+`data/now_check_2024.npz`, `data/now_check_2025.npz` and `data/now_check_2026.npz` hold what `scripts/now_check.py`
+compares the board with in the Gulf: hourly readings at up to 23 weather stations and airports from May to
+September, and our weather for the same places and hours. To collect one again, run
+`scripts/fetch_now_check.py 2025`.
 
 | What | From | Licence |
 |---|---|---|

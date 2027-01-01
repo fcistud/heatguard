@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Collect the Gulf half of what ``scripts/now_check.py`` works on, into ``data/now_check.npz``.
+"""Collect the Gulf half of what ``scripts/now_check.py`` works on, into ``data/now_check_<summer>.npz``.
 
-- Hourly air temperature, dew point and wind from May to September 2025 at weather stations that have an
-  airport 3 to 50 km away, and at those airports: NOAA GHCNh (public domain). Closer than 3 km, the two can
-  be the same instrument under two names.
+- Hourly air temperature, dew point and wind from May to September at weather stations that have an airport
+  3 to 50 km away, and at those airports: NOAA GHCNh (public domain). Closer than 3 km, the two can be the same
+  instrument under two names. A station with no file for a summer is left out of it.
 - Our own weather for each one's place in the same hours: Open-Meteo's open data (CC BY 4.0).
 
-Downloads about 250 MB and takes a few minutes.
+Downloads about 250 MB for a summer and takes a few minutes.
 
-    uv run --extra api --extra ml python scripts/fetch_now_check.py
+    uv run --extra api --extra ml python scripts/fetch_now_check.py 2025
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import csv
 import json
 import math
 import sys
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -30,8 +31,6 @@ from station_check import ARCHIVE, read_reports  # noqa: E402
 
 from heatguard.weather.opendata import as_the_service_gives_it, nearest_land, series  # noqa: E402
 
-OUT = ROOT / "data" / "now_check.npz"
-FIRST, LAST = datetime(2025, 5, 1, tzinfo=timezone.utc), datetime(2025, 10, 1, tzinfo=timezone.utc)
 # The code of an airport ends its id. The last two are here for their reports alone.
 STATIONS = {
     "AEI0000OMAA": "Abu Dhabi Intl", "AEI0000OMAD": "Al Bateen", "AEI0000OMDB": "Dubai Intl",
@@ -58,11 +57,17 @@ def unpacked(whole: np.ndarray, scale: tuple[int, ...]) -> np.ndarray:
     return np.where(whole == BLANK, np.nan, whole / np.array(scale)[None, :, None])
 
 
-def station(job: tuple[str, str, np.ndarray]) -> tuple[dict, np.ndarray]:
-    """A station, and its air temperature, dew point and wind for ``hours``."""
+def station(job: tuple[str, str, np.ndarray]) -> tuple[dict, np.ndarray] | None:
+    """A station, and its air temperature, dew point and wind for ``hours``. None if that year has no file."""
     sid, name, hours = job
-    with urllib.request.urlopen(ARCHIVE.format(id=sid, year=FIRST.year), timeout=300) as reply:
-        lines = [line.decode() for line in reply]
+    year = datetime.fromtimestamp(int(hours[0]) * 3600, timezone.utc).year
+    try:
+        with urllib.request.urlopen(ARCHIVE.format(id=sid, year=year), timeout=300) as reply:
+            lines = [line.decode() for line in reply]
+    except urllib.error.HTTPError as missing:
+        if missing.code in (403, 404):
+            return None
+        raise
     row = next(csv.DictReader(lines, delimiter="|"))
     place = {
         "id": sid, "name": name, "lat": float(row["LATITUDE"]), "lon": float(row["LONGITUDE"]),
@@ -73,10 +78,12 @@ def station(job: tuple[str, str, np.ndarray]) -> tuple[dict, np.ndarray]:
     return place, np.array([reports.get(t, blank) for t in at], float).T
 
 
-def main() -> None:
-    hours = np.arange(int(FIRST.timestamp()) // 3600, int(LAST.timestamp()) // 3600)
+def main(summer: int) -> None:
+    first, last = (int(datetime(summer, month, 1, tzinfo=timezone.utc).timestamp()) // 3600 for month in (5, 10))
+    hours, out = np.arange(first, last), ROOT / "data" / f"now_check_{summer}.npz"
     with ThreadPoolExecutor(6) as pool:
-        places, air = zip(*pool.map(station, [(sid, name, hours) for sid, name in STATIONS.items()]))
+        found = pool.map(station, [(sid, name, hours) for sid, name in STATIONS.items()])
+        places, air = zip(*filter(None, found))
     points = [nearest_land(p["lat"], p["lon"]) for p in places]
     squares = sorted({p.index for p in points})
     with ThreadPoolExecutor(16) as pool:
@@ -86,11 +93,12 @@ def main() -> None:
         for place, at in zip(places, points)
     ])
     np.savez_compressed(
-        OUT, about=json.dumps({"places": places}, ensure_ascii=False), hours=hours,
+        out, about=json.dumps({"places": places}, ensure_ascii=False), hours=hours,
         air=packed(np.array(air), AIR_SCALE), ours=packed(ours, OURS_SCALE),
     )
-    print(f"{OUT.relative_to(ROOT)}: {OUT.stat().st_size / 1e6:.1f} MB, {len(places)} stations")
+    print(f"{out.relative_to(ROOT)}: {out.stat().st_size / 1e6:.1f} MB, {len(places)} stations")
 
 
 if __name__ == "__main__":
-    main()
+    for year in sys.argv[1:] or ["2025"]:
+        main(int(year))

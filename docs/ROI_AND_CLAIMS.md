@@ -16,7 +16,7 @@ Neither holds up. Both are withdrawn, and the reasons are below.
 | Our heat estimate was **within 2 °C 88% of the time** against those stations. | The same check | That a building site can differ from an airport |
 | On **30 real forecasts** in autumn 2026, our shift times and a heat meter fitted **4.8 hours a day inside the limits**. A meter at today's times fitted **3.7**. | [The forecast test](#checked-against-heat-meters-and-past-forecasts) | "At 13 Gulf weather stations", and that it is a calculation |
 | Against **31 government heat meters** in Singapore, our heat estimate was **within 2 °C 79% of the time**. | The same test | That it read 1.1 °C too cool when it was hottest |
-| For right now, the live board's heat figure was **within 1 °C 71% of the time** at 21 Gulf weather stations, and 64% of the time at 31 government heat meters in Singapore. From the forecast alone it was 66% and 51%. | [The board's test](#how-close-the-boards-figure-for-right-now-is) | That it was still too cool when it was hottest, so a site needs its own meter |
+| For right now, the live board's heat figure was **within 1 °C 69% of the time** at 21 Gulf weather stations, and 64% of the time at 31 government heat meters in Singapore. From the forecast alone it was 64% and 51%. With a meter on the spot, read every hour, it was 84% and 74%. | [The board's test](#how-close-the-boards-figure-for-right-now-is) | That it was still too cool when it was hottest, so a site needs its own meter |
 | In summer 2024, Qatar's own law would have stopped **214 of the 848 hours** of an ordinary Doha shift. | [Our engine and Qatar's rule](#what-qatars-own-rule-stops) | That it is a calculation, and that the rule has to be read off a meter on site |
 | HeatGuard never plans outdoor work in banned hours. The live board shows stop for as long as a ban is on. | The code, and tests that fail if it does not | Nothing |
 | New arrivals are at the highest risk: 50–70% of outdoor heat deaths happen in the first few days of working in the heat. | [OSHA](https://www.osha.gov/heat) | That these are US figures |
@@ -143,15 +143,17 @@ crew rests by the heat at the station. On a site, a heat meter would show that.
 | Our plan, had the weather been known in advance | 5.0 h |
 
 - **Every station gained**, by 0.6 to 1.5 hours a day.
-- **A plan needs a meter.** If nobody reads one, 13% of the planned work falls past the limits, or 0.7
-  hours a day. A crew that works straight through today's shift is past them for 4.3 hours.
+- **A plan needs a meter.** If nobody reads one, 9% of the planned work falls past the limits, or 0.5 hours a
+  day, although the plan then acts half a degree early. A crew that works straight through today's shift is
+  past them for 4.3 hours.
 - **A meter alone isn't enough.** It says when to stop, not when to start. That is the difference
   between 3.7 and 4.8 hours.
-- **The forecast failed in Muscat.** It was 2.0 °C too cool, and 41% of the planned work was past the
+- **The forecast failed in Muscat.** It was 2.0 °C too cool, and 36% of the planned work was past the
   limits. Don't run a plan there without a meter.
 - **Correct our figure only if it is 1 °C or more out**, on average over three days of readings. In Muscat
-  that cut the planned work past the limits to 24%, and the plan promised 4.6 hours instead of 6.4, much
-  closer to the 3.5 the crew could keep. Smaller corrections did no good.
+  that cut the planned work past the limits from 41% to 24%, and the plan promised 4.6 hours instead of 6.4,
+  much closer to the 3.5 the crew could keep. Smaller corrections did no good. These are plans for a site with
+  a meter, which don't act early.
 - **The forecast itself** was within 2 °C of the station 90% of the time a day ahead, and 85% of the time
   three days ahead.
 
@@ -160,19 +162,19 @@ Hours in this table are again for a crew that rests by the heat at the station:
 <!-- forecasts:start -->
 | Station | Forecast heat minus theirs | Planned work past the limits, if nobody reads a meter | Today's times | Our plan | Weather known in advance |
 |---|---:|---:|---:|---:|---:|
-| Dubai Intl | 0.0 °C | 10% | 3.4 h | 4.5 h | 4.8 h |
-| Sharjah Intl | +0.1 °C | 7% | 3.7 h | 5.0 h | 5.2 h |
-| Al Maktoum Intl | −0.2 °C | 6% | 4.0 h | 5.5 h | 5.7 h |
-| Al Bateen | +0.1 °C | 14% | 3.2 h | 4.1 h | 4.5 h |
-| Abu Dhabi Intl | +0.3 °C | 10% | 4.3 h | 5.0 h | 5.6 h |
+| Dubai Intl | 0.0 °C | 5% | 3.4 h | 4.5 h | 4.8 h |
+| Sharjah Intl | +0.1 °C | 5% | 3.7 h | 5.0 h | 5.2 h |
+| Al Maktoum Intl | −0.2 °C | 2% | 4.0 h | 5.5 h | 5.7 h |
+| Al Bateen | +0.1 °C | 9% | 3.2 h | 4.1 h | 4.5 h |
+| Abu Dhabi Intl | +0.3 °C | 7% | 4.3 h | 5.0 h | 5.6 h |
 | King Khalid Intl | −0.1 °C | 1% | 6.8 h | 7.7 h | 7.7 h |
-| Doha Intl | −0.5 °C | 24% | 2.4 h | 3.2 h | 3.3 h |
-| Hamad Intl | +0.2 °C | 12% | 3.1 h | 3.7 h | 4.0 h |
-| Umm Said | −0.4 °C | 15% | 3.2 h | 3.9 h | 4.3 h |
-| Kuwait Intl | −0.3 °C | 6% | 5.4 h | 6.8 h | 7.0 h |
-| Muscat Intl | −2.0 °C | 41% | 2.4 h | 3.8 h | 3.8 h |
-| Bahrain Intl | −0.2 °C | 19% | 2.5 h | 3.5 h | 3.6 h |
-| Dhahran (King Abdulaziz) | −0.3 °C | 12% | 3.6 h | 5.1 h | 5.3 h |
+| Doha Intl | −0.5 °C | 17% | 2.4 h | 3.2 h | 3.3 h |
+| Hamad Intl | +0.2 °C | 6% | 3.1 h | 3.7 h | 4.0 h |
+| Umm Said | −0.4 °C | 8% | 3.2 h | 3.9 h | 4.3 h |
+| Kuwait Intl | −0.3 °C | 5% | 5.4 h | 6.8 h | 7.0 h |
+| Muscat Intl | −2.0 °C | 36% | 2.4 h | 3.8 h | 3.8 h |
+| Bahrain Intl | −0.2 °C | 12% | 2.5 h | 3.5 h | 3.6 h |
+| Dhahran (King Abdulaziz) | −0.3 °C | 8% | 3.6 h | 5.1 h | 5.3 h |
 <!-- forecasts:end -->
 
 **In Singapore** we scored the same plans on 30 of the meters, for a day shift from 08:00 to 17:00 that
@@ -196,31 +198,60 @@ collects the data again.
 The live board starts from the newest forecast and corrects it with whatever is measured nearby. We ran the
 board's own code at places that have an instrument, as if each were a site, and compared the two in every half
 hour of the working day. In the Gulf that was 21 weather stations between 3 and 50 km from an airport, from
-May to September 2025. In Singapore it was the 31 government heat meters on 60 days of 2026, each worked out
-from the others.
+May to September of 2024, 2025 and 2026. In Singapore it was the 31 government heat meters on 60 days of 2026,
+each worked out from the others. We chose the board's numbers on the Gulf's summer of 2025. The other two
+summers and Singapore only tested them.
 
 <!-- now:start -->
 | Place, and where the figure came from | Within 1 °C | Within 2 °C | Average error | Within 1 °C when it was 32 °C or more |
 |---|---:|---:|---:|---:|
-| Gulf: the forecast alone | 66% | 91% | 0.9 °C | 65% |
-| Gulf: with the nearest airport's last report | 71% | 92% | 0.8 °C | 68% |
+| Gulf: the forecast alone | 64% | 90% | 1.0 °C | 63% |
+| Gulf: with the nearest airport's last report | 69% | 91% | 0.9 °C | 67% |
+| Gulf: with a meter on the spot, read every hour | 84% | 97% | 0.6 °C | 86% |
 | Singapore: the forecast alone | 51% | 79% | 1.3 °C | 34% |
 | Singapore: the highest of the three nearest meters | 64% | 90% | 0.9 °C | 53% |
-| Singapore: in the hour after a reading on the spot | 74% | 93% | 0.8 °C | 59% |
+| Singapore: with a meter on the spot, read every hour | 74% | 94% | 0.7 °C | 62% |
 <!-- now:end -->
 
 - **An airport's report helps a little**, and more when the airport is close. A report up to three hours old
   still did better than the forecast alone.
 - **Singapore's meters help more**, because they measure WBGT itself. The board takes the highest of the three
   nearest, so that it errs towards the hotter reading.
-- **A reading on the spot helps most.** It is worth taking every hour, because it counts for less as time
-  passes.
-- **Averaging several weather models helps only a little.** We tried it once, on 24 December 2026: ECMWF with
-  the German, French and Canadian models. In the Gulf, with the airport's report, the typical error went from
-  0.83 to 0.78 °C. In Singapore, after a reading on the spot, it went from 0.77 to 0.68 °C. The board stays
-  with ECMWF, which the plans were tested on.
-- **It was still too cool when it was hottest**: by 0.5 °C in the Gulf with the airport's report, and by 0.9 °C
-  in Singapore, even after a reading on the spot. A supervisor has to watch the crew as well as the board.
+- **A meter on the spot helps most, if it is read every hour.** Read every three hours, the board was within
+  1 °C 78% of the time in the Gulf. Read once, at noon, it was 71%, hardly better than without a meter. These
+  figures leave out the half hours of the readings themselves, where the board only repeats the meter.
+- **The board learns from earlier days.** Without what the readings of the last 30 days showed, 84% would
+  have been 81%.
+- **Averaging several weather models doesn't help.** We tried it in December 2026: ECMWF with the German, French
+  and Canadian models. It did better on the summer of 2025, which we chose it on, and no better on 2026. That
+  trial is not in this repository. The board stays with ECMWF.
+- **It was still too cool when it was hottest**: by 0.5 °C in the Gulf with the airport's report, and by 0.7 °C
+  in Singapore, even with a meter read every hour. Part of that comes from picking out the instrument's highest
+  readings. In the half hours that the board itself put at 32 °C or more, it was 0.0 °C off on average in the
+  Gulf. A supervisor has to watch the crew as well as the board.
+
+### Why the board acts half a degree early
+
+An estimate is sometimes too low, and then the board gives more work than the limits allow. So without a fresh
+reading, the board and the plan for the coming days act as if it were 0.5 °C hotter. After a reading the margin
+starts from nothing and comes back over an hour. A plan for a site that says it reads a meter every hour leaves it
+out.
+
+This is how often the board's minutes of work an hour differed from what the instrument's own reading allows, at
+the Gulf stations over the three summers. Each cell is for light, moderate and heavy work.
+
+<!-- margin:start -->
+| The board | More work than the limits allow | Less work than they allow |
+|---|---:|---:|
+| On its estimate as it stands | 12% / 17% / 15% | 7% / 11% / 10% |
+| **Acting 0.5 °C early, as it does** | 7% / 9% / 8% | 14% / 20% / 17% |
+| Acting 1 °C early | 4% / 5% / 5% | 22% / 30% / 26% |
+| **As it does, with a meter on the spot read every hour** | 3% / 5% / 5% | 11% / 17% / 15% |
+<!-- margin:end -->
+
+- **The margin nearly halves the half hours with too much work**, and nearly doubles those with too little.
+- **A whole degree would cost far more than it saves**: about three half hours lost for each one put right.
+- **A meter does better than any margin.** It cuts both.
 
 What this can't settle:
 
@@ -228,6 +259,8 @@ What this can't settle:
   cloud or dust, doesn't show.
 - A station stands in the open. A building site has less wind, and walls and concrete that give off heat.
 - Weather models may already use airport readings, so a site far from any airport could do worse.
+- The meter in this test is the station's own instrument, so it agrees with itself. A cheap meter on a site has
+  errors of its own.
 
 `scripts/now_check.py` repeats it without the network. `scripts/fetch_now_check.py` collects the data again.
 

@@ -1067,6 +1067,10 @@ def with_nights(request: PlanRequest) -> PlanRequest:
     return replace(request, limits=replace(request.limits, split_ok=True, latest_min=latest))
 
 
+# A change that adds less than this to a person's day is not worth asking a site for.
+WORTH_A_CHANGE_H = 0.25
+
+
 def levers(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> list[Lever]:
     """What each concession would add, averaged over ``days``, largest first."""
     limits = request.limits
@@ -1095,6 +1099,6 @@ def levers(grid: HeatGrid, days: Sequence[date], request: PlanRequest) -> list[L
         if option == request:
             continue
         gain = sum(p.inside_h for p in plan_days(grid, days, option)) / len(days) - now
-        if gain >= 0.25:
+        if gain >= WORTH_A_CHANGE_H:
             found.append(Lever(key, gain, option))
     return sorted(found, key=lambda x: -x.gain_h)

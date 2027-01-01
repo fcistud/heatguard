@@ -33,7 +33,9 @@ SHIFT = {
     "clothing": "normal",
 }
 QUESTIONS = {
-    "plan": ("/plan", SHIFT | {"replay": False, "emergency_contact": "", "past_readings": []}),
+    "plan": ("/plan", SHIFT | {
+        "replay": False, "meter_on_site": False, "emergency_contact": "", "past_readings": [],
+    }),
     "site_check": ("/site-check", SHIFT),
     # A day in May, before the midday ban begins, on which the board shows every signal.
     "live": ("/live", SHIFT | {

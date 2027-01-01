@@ -96,6 +96,8 @@ function Choices({
         Hours of work inside heat limits for each person, averaged over these days, out of {hours(a.scheduled)}{" "}
         scheduled.
         {a.over > 0 && ` If nobody took the rests, ${hours(a.over)} of the usual shift would be past those limits.`}
+        {plan.levers.some((l) => l.id === "meter_on_site") &&
+          " Without a meter on site, the plan acts half a degree early, because a forecast can be too low."}
         {plan.levers.some((l) => l.id === "night_work") &&
           " Night work brings risks of its own: lighting, sleep and transport. Check permits and noise rules first."}
       </p>

@@ -83,7 +83,7 @@ and whether other work is available indoors or in shade.
 
 **"Is the heat figure right?"** It is an estimate. For the coming days it was within 2 °C 88% of the time
 against 14 weather stations, and 79% of the time against 31 heat meters in Singapore. For right now, with an
-airport's report, it was within 1 °C 71% of the time at 21 Gulf weather stations. It was too cool when it was
+airport's report, it was within 1 °C 69% of the time at 21 Gulf weather stations. It was too cool when it was
 hottest. Offer to compare it with a meter on their site. That is the cheapest first step we have.
 
 **"What if the connection drops?"** The board goes on with its last timetable and says since when. If the page

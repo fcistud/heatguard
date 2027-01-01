@@ -246,7 +246,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   const changed = useJustChanged(showing, Object.fromEntries(crews.map((c) => [c.key, c.now.signal])), clock);
   const calling = calls.filter((c) => c.later === null || clock - c.later >= NOT_YET_MS).map((c) => c.crew);
   const blinks = (g: Group) => g.lanes.some((l) => changed.includes(laneKey(l)) || calling.includes(laneKey(l)));
-  const due = board && !playing && memory.hourly ? readingDue(board, memory.read_at, minute) : null;
+  const due = board && !playing && form.hourlyMeter ? readingDue(board, memory.read_at, minute) : null;
   const unread = due === null || minute < due + LATE_MIN ? null : due + 60 * Math.floor((minute - due - LATE_MIN) / 60);
   const record = useRecord({
     scope, site: where, board: playing ? null : board, minute, clock, crews: playing ? [] : crews, calls, unread,
@@ -625,7 +625,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                     forgetReadings(scope);
                     setTaught({ scope, past: [] });
                   }}
-                  hourly={memory.hourly} onHourly={(hourly) => save({ hourly })}
+                  hourly={form.hourlyMeter} onHourly={(hourlyMeter) => onChange({ ...form, hourlyMeter })}
                 />
               )}
               <section>

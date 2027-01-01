@@ -104,6 +104,25 @@ def test_each_lever_can_be_applied_as_it_is_offered():
     assert average(after) - average(body) == pytest.approx(lever["gain_h"], abs=0.11)
 
 
+def test_a_meter_read_every_hour_takes_the_margin_out_of_the_plan():
+    def levers(body):
+        return {x["id"]: x["gain_h"] for x in body["levers"]}
+
+    tasks = [task | {"place": "sun"} for task in QUESTION["tasks"]]
+    without, with_one = ask(tasks=tasks).json(), ask(tasks=tasks, meter_on_site=True).json()
+    average = lambda b: sum(d["inside_h"] for d in b["days"]) / len(b["days"])  # noqa: E731
+    gain = levers(without)["meter_on_site"]
+    assert gain >= 0.25 and gain == pytest.approx(average(with_one) - average(without), abs=0.11)
+    assert list(levers(without).values()) == sorted(levers(without).values(), reverse=True)
+    assert "meter_on_site" not in levers(with_one)
+    heat = [[[s["wbgt_c"] for s in d["strip"]] for d in body["days"]] for body in (without, with_one)]
+    assert heat[0] == heat[1]  # the margin is never shown as heat
+
+    past = ask(tasks=tasks, replay=True).json()
+    assert "meter_on_site" not in levers(past)  # recorded weather is no estimate
+    assert past["days"] == ask(tasks=tasks, replay=True, meter_on_site=True).json()["days"]
+
+
 def test_a_site_meter_reading_moves_the_plan():
     """A site hotter than the forecast must get fewer hours, never more."""
     base = ask(replay=True).json()["days"]

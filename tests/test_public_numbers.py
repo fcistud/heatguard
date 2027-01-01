@@ -97,7 +97,7 @@ def test_the_words_around_that_board_are_true_of_that_day(board):
     rest = next(start for start, _, signal, _ in day["stretches"] if signal == "rest" and start > first)
     shown = _flat_text(_between(page, '<div class="board signal signal-work">', '<div class="day"'))
     for text in (
-        day["task"], public_numbers._clock(first), f"{rest - first}:00", f"Rest at {public_numbers._clock(rest)}",
+        day["task"], public_numbers._clock(first), f"{rest - first} min", f"Rest at {public_numbers._clock(rest)}",
         f"{day['work_min'][half_hour]} minutes of work, then {60 - day['work_min'][half_hour]} of rest, "
         f"each hour at {day['wbgt_c'][half_hour]:.1f} °C WBGT.",
     ):
@@ -248,8 +248,9 @@ def test_the_claims_page_quotes_the_heat_meters_and_the_forecasts_as_they_came_o
         f"{f['planned_past_pct']}% of the planned work falls past the limits, or {f['planned_past_h']} hours a day",
         f"past them for {f['straight_through_past_h']} hours",
         f"It was {-muscat['difference_c']} °C too cool, and {muscat['planned_past_pct']}% of the planned work",
-        f"past the limits to {muscat['corrected']['planned_past_pct']}%, and the plan promised "
-        f"{muscat['corrected']['planned_h']} hours instead of {muscat['planned_h']}, much closer to the "
+        f"past the limits from {muscat['corrected']['instead_of']['planned_past_pct']}% to "
+        f"{muscat['corrected']['planned_past_pct']}%, and the plan promised {muscat['corrected']['planned_h']} hours "
+        f"instead of {muscat['corrected']['instead_of']['planned_h']}, much closer to the "
         f"{muscat['corrected']['inside_h']} the crew could keep",
         f"within 2 °C of the station {ahead[1]}% of the time a day ahead, and {ahead[3]}% of the time three days",
         f"scored the same plans on {single['instruments']} of the meters",
@@ -268,22 +269,32 @@ def test_the_claims_page_and_the_readme_say_how_close_the_board_came():
     path, gulf, city = ROOT / "docs" / "ROI_AND_CLAIMS.md", NOW["gulf"], NOW["singapore"]
     shown = _between(path.read_text(encoding="utf-8"), public_numbers.NOW_START, public_numbers.NOW_END)
     assert shown == public_numbers.now_table(NOW)
+    shown = _between(path.read_text(encoding="utf-8"), public_numbers.MARGIN_START, public_numbers.MARGIN_END)
+    assert shown == public_numbers.margin_table(NOW)
     alone, airport = gulf["forecast"]["within_1c_pct"], gulf["airport"][0]["within_1c_pct"]
     guess, others, own = (city[k]["within_1c_pct"] for k in ("forecast", "highest_of_three", "own_meter"))
+    habit = gulf["own_meter"]
+    gulf_own = habit["every_hour"]["within_1c_pct"]
     claims, readme = _flat(path), _flat(ROOT / "README.md")
     for sentence in (
         f"heat figure was within 1 °C {airport}% of the time at {gulf['places']} Gulf weather stations, and "
         f"{others}% of the time at {city['sensors']} government heat meters in Singapore. From the forecast "
-        f"alone it was {alone}% and {guess}%",
+        f"alone it was {alone}% and {guess}%. With a meter on the spot, read every hour, it was {gulf_own}% and {own}%",
         f"In the Gulf that was {gulf['places']} weather stations between 3 and 50 km from an airport, from May to "
-        f"September {gulf['summer']}",
+        f"September of {gulf['summers'][0]}, {gulf['summers'][1]} and {gulf['summers'][2]}",
         f"the {city['sensors']} government heat meters on {city['days']} days of 2026",
         f"by {-gulf['airport'][0]['hot']['difference_c']} °C in the Gulf with the airport's report, and by "
-        f"{-city['own_meter']['hot']['difference_c']} °C in Singapore, even after a reading on the spot",
+        f"{-city['own_meter']['hot']['difference_c']} °C in Singapore, even with a meter read every hour",
+        f"it was {gulf['when_it_shows_heat']['difference_c']} °C off on average in the Gulf",
+        f"Read every three hours, the board was within 1 °C {habit['every_three_hours']['within_1c_pct']}% of the time "
+        f"in the Gulf. Read once, at noon, it was {habit['at_noon']['within_1c_pct']}%",
+        f"{gulf_own}% would have been {habit['nothing_learned']['within_1c_pct']}%",
+        f"act as if it were {gulf['work']['early_c']} °C hotter",
     ):
         assert sentence in claims, sentence
     for row in (
-        f"| {gulf['places']} Gulf weather stations, summer {gulf['summer']} | {alone}% | {airport}% | not tested |",
+        f"| {gulf['places']} Gulf weather stations, summers of {gulf['summers'][0]} to {gulf['summers'][-1]} "
+        f"| {alone}% | {airport}% | {gulf_own}% |",
         f"| {city['sensors']} government heat meters in Singapore, {city['days']} days of 2026 | {guess}% | {others}% "
         f"| {own}% |",
     ):

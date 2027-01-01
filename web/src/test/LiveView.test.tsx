@@ -477,9 +477,12 @@ describe("LiveView", () => {
 
   describe("a meter reading every hour", () => {
     it("is asked for on the board when it is due, and goes on record when it is missed", async () => {
-      await show("07:10:00", day("work:360:660 off:660:1800"));
+      const { onChange, rerender } = await show("07:10:00", day("work:360:660 off:660:1800"));
       expect(text()).not.toMatch(/Meter reading due/);
-      fireEvent.click(screen.getByLabelText(/We take a reading every hour/));
+      fireEvent.click(screen.getByLabelText(/We read a heat meter on site every hour/));
+      const form = { ...DEFAULT_FORM, hourlyMeter: true };
+      expect(onChange).toHaveBeenLastCalledWith(form);
+      rerender(<LiveView form={form} onChange={onChange} replay={null} onReplay={vi.fn()} />);
       await minutes(1);
       expect(text()).toMatch(/Meter reading due since 06:00\. Until it is in, go by the site’s own heat rule/);
       expect(recorded().map((e) => e.what)).toContain("Meter reading due at 06:00, not taken");

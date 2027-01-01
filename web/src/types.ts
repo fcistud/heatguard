@@ -362,6 +362,8 @@ export interface PlanQuestion extends ShiftQuestion {
   past_readings: PastReading[];
   /** Plan the hottest days of last summer instead of the coming days. */
   replay: boolean;
+  /** The site reads a heat meter every hour, so the plan needs no margin. */
+  meter_on_site: boolean;
   emergency_contact: string;
 }
 
@@ -464,7 +466,7 @@ export interface CrewNotice {
   text: string;
 }
 
-export type LeverId = "start_earlier" | "split_shift" | "night_work" | "shade_tasks";
+export type LeverId = "start_earlier" | "split_shift" | "night_work" | "shade_tasks" | "meter_on_site";
 
 export interface CardLanguage {
   code: string;

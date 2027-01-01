@@ -31,7 +31,7 @@ MAX_TASKS = 4  # the task-order search grows with every extra task
 
 # An estimate can be too low, so the board and the plan act as if it were this much hotter. What that saves and
 # what it costs is in docs/ROI_AND_CLAIMS.md. After a reading at the site it starts from nothing and comes back
-# over an hour.
+# over an hour. A plan for a site that reads its meter every hour leaves it out: the meter will catch the heat.
 EARLY_C = 0.5
 
 # What clothes add to the heat (ISO 7243:2017, annex F). No such figure makes a sealed suit safe to plan for.
@@ -214,6 +214,9 @@ class PlanQuestion(ForecastQuestion):
         None, description="plan past days starting here instead of the coming days"
     )
     replay: bool = Field(False, description="plan the hottest days of last summer")
+    meter_on_site: bool = Field(False, description=(
+        "the site reads a heat meter every hour and works by it, so the plan does not act early on an estimate"
+    ))
     emergency_contact: Line = Field("", max_length=40)
 
 
@@ -323,14 +326,15 @@ def _turn():
 
 
 def _grid(
-    site: Site, feed: WeatherFeed, q: ShiftQuestion, past: tuple[site_meter.PastReading, ...] | None = None
+    site: Site, feed: WeatherFeed, q: ShiftQuestion, past: tuple[site_meter.PastReading, ...] = (),
+    early_c: float = 0.0,
 ) -> planner.HeatGrid:
     """Heat limits for a site's weather, shared by requests that only differ in the shift.
 
-    ``past`` is given for days still to come: what the site's readings showed so far. Weather that has been
-    recorded needs no correction, and no margin.
+    ``past`` is what the site's readings showed so far, and ``early_c`` the margin. Both are for days still to
+    come: weather that has been recorded needs neither.
     """
-    key = (site.lat, site.lon, site.country, feed.source, feed.as_of, q.meter_offset_c, q.clothing, past)
+    key = (site.lat, site.lon, site.country, feed.source, feed.as_of, q.meter_offset_c, q.clothing, past, early_c)
     with _grids_lock:
         if key in _grids:
             _grids.move_to_end(key)
@@ -340,7 +344,7 @@ def _grid(
     if past:
         offset = dict.fromkeys(Exposure, offset + site_meter.usually_above(past, slots.starts))
     grid = planner.HeatGrid(
-        slots, meter_offset_c=offset, early_c=0.0 if past is None else EARLY_C, clothing_c=CLOTHING_C[q.clothing]
+        slots, meter_offset_c=offset, early_c=early_c, clothing_c=CLOTHING_C[q.clothing]
     )
     with _grids_lock:
         _grids[key] = grid
@@ -511,6 +515,20 @@ def _pattern_blocks(pattern: planner.Shape | None) -> list[dict]:
     return blocks
 
 
+def _levers(
+    grid: planner.HeatGrid, by_meter: planner.HeatGrid, days: list[date], request: planner.PlanRequest
+) -> list[planner.Lever]:
+    """What each change would add, a meter read every hour among them. ``by_meter`` is the heat without the margin."""
+    found = planner.levers(grid, days, request)
+    if days and by_meter is not grid:
+        with_one, without = (
+            sum(p.inside_h for p in planner.plan_days(g, days, request)) / len(days) for g in (by_meter, grid)
+        )
+        if with_one - without >= planner.WORTH_A_CHANGE_H:
+            found.append(planner.Lever("meter_on_site", with_one - without, request))
+    return sorted(found, key=lambda x: -x.gain_h)
+
+
 def _lever_payload(lever: planner.Lever) -> dict:
     """The gain, and the exact settings that earn it so the page can apply them."""
     limits = lever.request.limits
@@ -554,7 +572,9 @@ def plan(q: PlanQuestion) -> dict:
 
 
 def _plan(q: PlanQuestion, site: Site, feed: WeatherFeed, past: bool) -> dict:
-    grid = _grid(site, feed, q, None if past else q.learned(site))
+    learned = () if past else q.learned(site)
+    by_meter = _grid(site, feed, q, learned)
+    grid = by_meter if past or q.meter_on_site else _grid(site, feed, q, learned, EARLY_C)
     request = q.to_request()
     if past and q.crew.new_arrival_day < 0:  # "from tomorrow" means nothing for days gone by
         request = replace(request, crew=replace(request.crew, new_arrival_day=0))
@@ -572,7 +592,7 @@ def _plan(q: PlanQuestion, site: Site, feed: WeatherFeed, past: bool) -> dict:
         "legal": _legal_payload(site.country, (days or [feed.today])[-1].year),
         "pattern": next((_pattern_blocks(p.pattern) for p in plans if p.pattern), []),
         "days": [_day_payload(grid, p, request, name, q.emergency_contact) for p in plans],
-        "levers": [_lever_payload(x) for x in planner.levers(grid, days, request)],
+        "levers": [_lever_payload(x) for x in _levers(grid, by_meter, days, request)],
         "languages": crew_card.languages(),
     }
 

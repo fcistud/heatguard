@@ -386,6 +386,14 @@ export function SiteFormPanel({ form, onChange }: Props) {
             onChange={(e) => set({ contact: e.target.value })}
           />
         </Field>
+        <Check checked={form.hourlyMeter} onChange={(hourlyMeter) => set({ hourlyMeter })}>
+          <span>
+            We read a heat meter on site every hour.{" "}
+            <span className="text-mid">
+              Without one, the plan acts half a degree early. With one, the board says when a reading is due.
+            </span>
+          </span>
+        </Check>
         <Field
           label="Heat meter, difference in °C"
           hint="How far your WBGT meter reads above our forecast, averaged over three days. Use a minus if it reads below, and 0 if the difference is under 1 °C."

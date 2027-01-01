@@ -13,8 +13,6 @@ export interface BoardMemory {
   reading: MeterReading | null;
   /** When that was, by the clock at the site. */
   read_at: string | null;
-  /** The site takes a meter reading every hour, and the board says when one is due. */
-  hourly: boolean;
   /** When new arrivals began work today: a new forecast must not hand them a second share. */
   arrivals: { date: string; from_min: number } | null;
   /** The one task this screen shows, or null for all of them. */
@@ -30,7 +28,7 @@ export const placeOf = (form: SiteForm) => form.key || `${form.lat},${form.lon},
 export const scopeOf = (form: SiteForm) => `${form.id} ${placeOf(form)}`.trim();
 
 const empty = (scope: string): BoardMemory => ({
-  scope, hours: null, ended: null, reading: null, read_at: null, hourly: false, arrivals: null, task: null, ill: null,
+  scope, hours: null, ended: null, reading: null, read_at: null, arrivals: null, task: null, ill: null,
 });
 
 function all(): BoardMemory[] {

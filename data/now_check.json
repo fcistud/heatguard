@@ -1,33 +1,37 @@
 {
- "about": "Written by scripts/now_check.py. Differences are ours minus the instrument's, in C of WBGT, by half hour of the working day, and in the hot ones: those that the instrument put at 32 C or more. typical_c is the average size of the difference. up_to_h is the age of the airport's report. The instrument is a heat sensor in Singapore. In the Gulf it is a weather station, whose WBGT is worked out from its air, humidity and wind.",
+ "about": "Written by scripts/now_check.py. Differences are ours minus the instrument's, in C of WBGT, by half hour of the working day, and in the hot ones: those that the instrument put at 32 C or more. typical_c is the average size of the difference. up_to_h is the age of the airport's report. own_meter reads the instrument itself at full hours, as a site would, and leaves out the half hours of those readings. when_it_shows_heat is about the half hours that the board put at that heat. work is how often the board gives more or less work than it would at the instrument's reading: acting early by so many C, and as it is with a meter read every hour. The instrument is a heat sensor in Singapore. In the Gulf it is a weather station, whose WBGT is worked out from its air, humidity and wind.",
  "gulf": {
   "places": 21,
-  "summer": 2025,
+  "summers": [
+   2024,
+   2025,
+   2026
+  ],
   "forecast": {
-   "typical_c": 0.9,
+   "typical_c": 1.0,
    "difference_c": -0.2,
-   "within_1c_pct": 66,
-   "within_2c_pct": 91,
-   "half_hours": 100060,
+   "within_1c_pct": 64,
+   "within_2c_pct": 90,
+   "half_hours": 274662,
    "hot": {
     "typical_c": 1.0,
-    "difference_c": -0.4,
-    "within_1c_pct": 65,
+    "difference_c": -0.5,
+    "within_1c_pct": 63,
     "within_2c_pct": 89
    }
   },
   "airport": [
    {
     "up_to_h": 1,
-    "typical_c": 0.8,
+    "typical_c": 0.9,
     "difference_c": -0.2,
-    "within_1c_pct": 71,
-    "within_2c_pct": 92,
-    "half_hours": 98682,
+    "within_1c_pct": 69,
+    "within_2c_pct": 91,
+    "half_hours": 268052,
     "hot": {
      "typical_c": 0.9,
      "difference_c": -0.5,
-     "within_1c_pct": 68,
+     "within_1c_pct": 67,
      "within_2c_pct": 90
     }
    },
@@ -35,13 +39,13 @@
     "up_to_h": 2,
     "typical_c": 0.9,
     "difference_c": -0.2,
-    "within_1c_pct": 69,
-    "within_2c_pct": 92,
-    "half_hours": 98598,
+    "within_1c_pct": 67,
+    "within_2c_pct": 91,
+    "half_hours": 267520,
     "hot": {
      "typical_c": 0.9,
-     "difference_c": -0.4,
-     "within_1c_pct": 67,
+     "difference_c": -0.5,
+     "within_1c_pct": 66,
      "within_2c_pct": 90
     }
    },
@@ -49,19 +53,1035 @@
     "up_to_h": 3,
     "typical_c": 0.9,
     "difference_c": -0.2,
-    "within_1c_pct": 68,
-    "within_2c_pct": 91,
-    "half_hours": 98602,
+    "within_1c_pct": 66,
+    "within_2c_pct": 90,
+    "half_hours": 267414,
     "hot": {
-     "typical_c": 0.9,
-     "difference_c": -0.4,
-     "within_1c_pct": 66,
+     "typical_c": 1.0,
+     "difference_c": -0.5,
+     "within_1c_pct": 65,
      "within_2c_pct": 90
+    }
+   }
+  ],
+  "when_it_shows_heat": {
+   "half_hours": 68368,
+   "difference_c": 0.0,
+   "within_1c_pct": 71,
+   "within_2c_pct": 93
+  },
+  "own_meter": {
+   "every_hour": {
+    "typical_c": 0.6,
+    "difference_c": 0.0,
+    "within_1c_pct": 84,
+    "within_2c_pct": 97,
+    "half_hours": 176732,
+    "hot": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 86,
+     "within_2c_pct": 98
+    }
+   },
+   "every_three_hours": {
+    "typical_c": 0.7,
+    "difference_c": -0.1,
+    "within_1c_pct": 78,
+    "within_2c_pct": 95,
+    "half_hours": 237749,
+    "hot": {
+     "typical_c": 0.7,
+     "difference_c": -0.3,
+     "within_1c_pct": 75,
+     "within_2c_pct": 94
+    }
+   },
+   "at_noon": {
+    "typical_c": 0.8,
+    "difference_c": -0.2,
+    "within_1c_pct": 71,
+    "within_2c_pct": 92,
+    "half_hours": 267283,
+    "hot": {
+     "typical_c": 0.8,
+     "difference_c": -0.4,
+     "within_1c_pct": 71,
+     "within_2c_pct": 93
+    }
+   },
+   "nothing_learned": {
+    "typical_c": 0.6,
+    "difference_c": -0.2,
+    "within_1c_pct": 81,
+    "within_2c_pct": 95,
+    "half_hours": 176732,
+    "hot": {
+     "typical_c": 0.6,
+     "difference_c": -0.2,
+     "within_1c_pct": 83,
+     "within_2c_pct": 97
+    }
+   }
+  },
+  "work": {
+   "early_c": 0.5,
+   "0.0": {
+    "light": {
+     "too_much_pct": 12,
+     "too_little_pct": 7
+    },
+    "moderate": {
+     "too_much_pct": 17,
+     "too_little_pct": 11
+    },
+    "heavy": {
+     "too_much_pct": 15,
+     "too_little_pct": 10
+    }
+   },
+   "0.5": {
+    "light": {
+     "too_much_pct": 7,
+     "too_little_pct": 14
+    },
+    "moderate": {
+     "too_much_pct": 9,
+     "too_little_pct": 20
+    },
+    "heavy": {
+     "too_much_pct": 8,
+     "too_little_pct": 17
+    }
+   },
+   "1.0": {
+    "light": {
+     "too_much_pct": 4,
+     "too_little_pct": 22
+    },
+    "moderate": {
+     "too_much_pct": 5,
+     "too_little_pct": 30
+    },
+    "heavy": {
+     "too_much_pct": 5,
+     "too_little_pct": 26
+    }
+   },
+   "own_meter": {
+    "light": {
+     "too_much_pct": 3,
+     "too_little_pct": 11
+    },
+    "moderate": {
+     "too_much_pct": 5,
+     "too_little_pct": 17
+    },
+    "heavy": {
+     "too_much_pct": 5,
+     "too_little_pct": 15
+    }
+   }
+  },
+  "by_summer": [
+   {
+    "summer": 2024,
+    "places": 17,
+    "forecast": {
+     "typical_c": 1.0,
+     "difference_c": -0.4,
+     "within_1c_pct": 61,
+     "within_2c_pct": 89,
+     "half_hours": 79842,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": -0.8,
+      "within_1c_pct": 59,
+      "within_2c_pct": 89
+     }
+    },
+    "airport": {
+     "typical_c": 0.9,
+     "difference_c": -0.3,
+     "within_1c_pct": 67,
+     "within_2c_pct": 91,
+     "half_hours": 78074,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.6,
+      "within_1c_pct": 66,
+      "within_2c_pct": 92
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": -0.1,
+     "within_1c_pct": 82,
+     "within_2c_pct": 96,
+     "half_hours": 51497,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 86,
+      "within_2c_pct": 97
+     }
+    }
+   },
+   {
+    "summer": 2025,
+    "places": 21,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": -0.2,
+     "within_1c_pct": 66,
+     "within_2c_pct": 91,
+     "half_hours": 100060,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": -0.4,
+      "within_1c_pct": 65,
+      "within_2c_pct": 89
+     }
+    },
+    "airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.2,
+     "within_1c_pct": 71,
+     "within_2c_pct": 92,
+     "half_hours": 98682,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.5,
+      "within_1c_pct": 68,
+      "within_2c_pct": 90
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.0,
+     "within_1c_pct": 85,
+     "within_2c_pct": 97,
+     "half_hours": 62489,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 86,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "places": 20,
+    "forecast": {
+     "typical_c": 1.0,
+     "difference_c": -0.1,
+     "within_1c_pct": 65,
+     "within_2c_pct": 89,
+     "half_hours": 94760,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.3,
+      "within_1c_pct": 66,
+      "within_2c_pct": 90
+     }
+    },
+    "airport": {
+     "typical_c": 0.9,
+     "difference_c": -0.1,
+     "within_1c_pct": 68,
+     "within_2c_pct": 90,
+     "half_hours": 91296,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.4,
+      "within_1c_pct": 67,
+      "within_2c_pct": 90
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.0,
+     "within_1c_pct": 84,
+     "within_2c_pct": 97,
+     "half_hours": 62746,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 86,
+      "within_2c_pct": 98
+     }
     }
    }
   ],
   "by_place": [
    {
+    "summer": 2024,
+    "place": "Abu Dhabi Intl",
+    "airport": "Al Bateen",
+    "km": 20,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.3,
+     "within_1c_pct": 69,
+     "within_2c_pct": 93,
+     "half_hours": 4862,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.3,
+      "within_1c_pct": 70,
+      "within_2c_pct": 92
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": -0.2,
+     "within_1c_pct": 77,
+     "within_2c_pct": 96,
+     "half_hours": 4766,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": -0.2,
+      "within_1c_pct": 77,
+      "within_2c_pct": 96
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 86,
+     "within_2c_pct": 98,
+     "half_hours": 2931,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 89,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Al Bateen",
+    "airport": "Abu Dhabi Intl",
+    "km": 20,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.4,
+     "within_1c_pct": 71,
+     "within_2c_pct": 95,
+     "half_hours": 4874,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.6,
+      "within_1c_pct": 66,
+      "within_2c_pct": 93
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": -0.3,
+     "within_1c_pct": 79,
+     "within_2c_pct": 97,
+     "half_hours": 4764,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.5,
+      "within_1c_pct": 72,
+      "within_2c_pct": 95
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 91,
+     "within_2c_pct": 99,
+     "half_hours": 2936,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 90,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Dubai Intl",
+    "airport": "Sharjah Intl",
+    "km": 17,
+    "forecast": {
+     "typical_c": 1.0,
+     "difference_c": -0.7,
+     "within_1c_pct": 58,
+     "within_2c_pct": 90,
+     "half_hours": 4860,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": -0.9,
+      "within_1c_pct": 54,
+      "within_2c_pct": 92
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.6,
+     "within_1c_pct": 70,
+     "within_2c_pct": 94,
+     "half_hours": 4762,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.7,
+      "within_1c_pct": 67,
+      "within_2c_pct": 96
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.2,
+     "within_1c_pct": 86,
+     "within_2c_pct": 98,
+     "half_hours": 2917,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": -0.1,
+      "within_1c_pct": 90,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Al Maktoum Intl",
+    "airport": "Dubai Intl",
+    "km": 45,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.3,
+     "within_1c_pct": 70,
+     "within_2c_pct": 94,
+     "half_hours": 4844,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.6,
+      "within_1c_pct": 66,
+      "within_2c_pct": 94
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.2,
+     "within_1c_pct": 73,
+     "within_2c_pct": 94,
+     "half_hours": 4778,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.5,
+      "within_1c_pct": 71,
+      "within_2c_pct": 95
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.0,
+     "within_1c_pct": 85,
+     "within_2c_pct": 97,
+     "half_hours": 2912,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 87,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Sharjah Intl",
+    "airport": "Dubai Intl",
+    "km": 17,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.3,
+     "within_1c_pct": 69,
+     "within_2c_pct": 93,
+     "half_hours": 4874,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.6,
+      "within_1c_pct": 68,
+      "within_2c_pct": 93
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.6,
+     "difference_c": -0.1,
+     "within_1c_pct": 80,
+     "within_2c_pct": 97,
+     "half_hours": 4792,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": -0.3,
+      "within_1c_pct": 79,
+      "within_2c_pct": 96
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 85,
+     "within_2c_pct": 97,
+     "half_hours": 2941,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 86,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Buraimi",
+    "airport": "Al Ain Intl",
+    "km": 18,
+    "forecast": {
+     "typical_c": 1.4,
+     "difference_c": 0.9,
+     "within_1c_pct": 60,
+     "within_2c_pct": 84,
+     "half_hours": 4494,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": 0.1,
+      "within_1c_pct": 72,
+      "within_2c_pct": 95
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.4,
+     "difference_c": 1.0,
+     "within_1c_pct": 60,
+     "within_2c_pct": 85,
+     "half_hours": 4404,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": 0.2,
+      "within_1c_pct": 75,
+      "within_2c_pct": 95
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.8,
+     "difference_c": 0.3,
+     "within_1c_pct": 77,
+     "within_2c_pct": 93,
+     "half_hours": 2762,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 87,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Bahrain Intl",
+    "airport": "Dhahran (King Abdulaziz)",
+    "km": 48,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.5,
+     "within_1c_pct": 70,
+     "within_2c_pct": 95,
+     "half_hours": 4866,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.7,
+      "within_1c_pct": 65,
+      "within_2c_pct": 93
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.5,
+     "within_1c_pct": 70,
+     "within_2c_pct": 95,
+     "half_hours": 4692,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.7,
+      "within_1c_pct": 64,
+      "within_2c_pct": 93
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 89,
+     "within_2c_pct": 99,
+     "half_hours": 2919,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": -0.1,
+      "within_1c_pct": 92,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Ali Al Salem",
+    "airport": "Kuwait Intl",
+    "km": 45,
+    "forecast": {
+     "typical_c": 0.7,
+     "difference_c": -0.6,
+     "within_1c_pct": 78,
+     "within_2c_pct": 96,
+     "half_hours": 4844,
+     "hot": {
+      "typical_c": 1.5,
+      "difference_c": -1.3,
+      "within_1c_pct": 44,
+      "within_2c_pct": 74
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": -0.5,
+     "within_1c_pct": 83,
+     "within_2c_pct": 96,
+     "half_hours": 4782,
+     "hot": {
+      "typical_c": 1.4,
+      "difference_c": -1.2,
+      "within_1c_pct": 48,
+      "within_2c_pct": 75
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.4,
+     "difference_c": -0.1,
+     "within_1c_pct": 91,
+     "within_2c_pct": 97,
+     "half_hours": 2892,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.4,
+      "within_1c_pct": 75,
+      "within_2c_pct": 84
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Kuwait Intl",
+    "airport": "Ali Al Salem",
+    "km": 45,
+    "forecast": {
+     "typical_c": 1.2,
+     "difference_c": -1.0,
+     "within_1c_pct": 46,
+     "within_2c_pct": 89,
+     "half_hours": 4848,
+     "hot": {
+      "typical_c": 1.3,
+      "difference_c": -1.2,
+      "within_1c_pct": 41,
+      "within_2c_pct": 87
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.1,
+     "difference_c": -1.0,
+     "within_1c_pct": 51,
+     "within_2c_pct": 91,
+     "half_hours": 4786,
+     "hot": {
+      "typical_c": 1.2,
+      "difference_c": -1.1,
+      "within_1c_pct": 48,
+      "within_2c_pct": 90
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.2,
+     "within_1c_pct": 84,
+     "within_2c_pct": 97,
+     "half_hours": 2897,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": -0.2,
+      "within_1c_pct": 93,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Mina Sultan Qaboos",
+    "airport": "Muscat Intl",
+    "km": 29,
+    "forecast": {
+     "typical_c": 1.8,
+     "difference_c": -1.6,
+     "within_1c_pct": 38,
+     "within_2c_pct": 68,
+     "half_hours": 4378,
+     "hot": {
+      "typical_c": 1.9,
+      "difference_c": -1.8,
+      "within_1c_pct": 31,
+      "within_2c_pct": 64
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.6,
+     "difference_c": -1.5,
+     "within_1c_pct": 41,
+     "within_2c_pct": 73,
+     "half_hours": 4284,
+     "hot": {
+      "typical_c": 1.7,
+      "difference_c": -1.6,
+      "within_1c_pct": 35,
+      "within_2c_pct": 70
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.8,
+     "difference_c": -0.4,
+     "within_1c_pct": 72,
+     "within_2c_pct": 90,
+     "half_hours": 3835,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": -0.2,
+      "within_1c_pct": 79,
+      "within_2c_pct": 94
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Al Amerat",
+    "airport": "Muscat Intl",
+    "km": 23,
+    "forecast": {
+     "typical_c": 1.0,
+     "difference_c": -0.6,
+     "within_1c_pct": 56,
+     "within_2c_pct": 89,
+     "half_hours": 3836,
+     "hot": {
+      "typical_c": 1.1,
+      "difference_c": -1.0,
+      "within_1c_pct": 54,
+      "within_2c_pct": 88
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.0,
+     "difference_c": -0.5,
+     "within_1c_pct": 57,
+     "within_2c_pct": 91,
+     "half_hours": 3744,
+     "hot": {
+      "typical_c": 1.1,
+      "difference_c": -0.9,
+      "within_1c_pct": 53,
+      "within_2c_pct": 91
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.8,
+     "difference_c": -0.1,
+     "within_1c_pct": 72,
+     "within_2c_pct": 95,
+     "half_hours": 3362,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.2,
+      "within_1c_pct": 79,
+      "within_2c_pct": 96
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Samail",
+    "airport": "Muscat Intl",
+    "km": 49,
+    "forecast": {
+     "typical_c": 1.6,
+     "difference_c": -1.4,
+     "within_1c_pct": 34,
+     "within_2c_pct": 70,
+     "half_hours": 4046,
+     "hot": {
+      "typical_c": 1.2,
+      "difference_c": -0.9,
+      "within_1c_pct": 50,
+      "within_2c_pct": 79
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.5,
+     "difference_c": -1.3,
+     "within_1c_pct": 35,
+     "within_2c_pct": 70,
+     "half_hours": 3936,
+     "hot": {
+      "typical_c": 1.2,
+      "difference_c": -1.0,
+      "within_1c_pct": 51,
+      "within_2c_pct": 79
+     }
+    },
+    "own_meter": {
+     "typical_c": 1.0,
+     "difference_c": -0.5,
+     "within_1c_pct": 63,
+     "within_2c_pct": 87,
+     "half_hours": 3549,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": -0.1,
+      "within_1c_pct": 79,
+      "within_2c_pct": 95
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Doha Intl",
+    "airport": "Hamad Intl",
+    "km": 4,
+    "forecast": {
+     "typical_c": 1.1,
+     "difference_c": -0.9,
+     "within_1c_pct": 57,
+     "within_2c_pct": 87,
+     "half_hours": 4842,
+     "hot": {
+      "typical_c": 1.1,
+      "difference_c": -1.0,
+      "within_1c_pct": 52,
+      "within_2c_pct": 88
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.7,
+     "within_1c_pct": 68,
+     "within_2c_pct": 95,
+     "half_hours": 4736,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.8,
+      "within_1c_pct": 65,
+      "within_2c_pct": 95
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 86,
+     "within_2c_pct": 98,
+     "half_hours": 2913,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 88,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Hamad Intl",
+    "airport": "Doha Intl",
+    "km": 4,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.5,
+     "within_1c_pct": 69,
+     "within_2c_pct": 93,
+     "half_hours": 4858,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.6,
+      "within_1c_pct": 68,
+      "within_2c_pct": 93
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.6,
+     "difference_c": -0.1,
+     "within_1c_pct": 83,
+     "within_2c_pct": 98,
+     "half_hours": 4746,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.2,
+      "within_1c_pct": 82,
+      "within_2c_pct": 99
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 90,
+     "within_2c_pct": 99,
+     "half_hours": 2925,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": -0.1,
+      "within_1c_pct": 90,
+      "within_2c_pct": 100
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Umm Said",
+    "airport": "Doha Intl",
+    "km": 35,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.2,
+     "within_1c_pct": 69,
+     "within_2c_pct": 91,
+     "half_hours": 4804,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": -0.7,
+      "within_1c_pct": 62,
+      "within_2c_pct": 89
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": 0.0,
+     "within_1c_pct": 71,
+     "within_2c_pct": 92,
+     "half_hours": 4726,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.5,
+      "within_1c_pct": 68,
+      "within_2c_pct": 90
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": 0.1,
+     "within_1c_pct": 79,
+     "within_2c_pct": 95,
+     "half_hours": 2910,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.2,
+      "within_1c_pct": 81,
+      "within_2c_pct": 97
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "King Fahd Intl",
+    "airport": "Dhahran (King Abdulaziz)",
+    "km": 42,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": 0.4,
+     "within_1c_pct": 64,
+     "within_2c_pct": 92,
+     "half_hours": 4868,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.3,
+      "within_1c_pct": 69,
+      "within_2c_pct": 92
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.9,
+     "difference_c": 0.4,
+     "within_1c_pct": 67,
+     "within_2c_pct": 93,
+     "half_hours": 4692,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.2,
+      "within_1c_pct": 69,
+      "within_2c_pct": 92
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.2,
+     "within_1c_pct": 83,
+     "within_2c_pct": 97,
+     "half_hours": 2960,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 80,
+      "within_2c_pct": 96
+     }
+    }
+   },
+   {
+    "summer": 2024,
+    "place": "Dhahran (King Abdulaziz)",
+    "airport": "King Fahd Intl",
+    "km": 42,
+    "forecast": {
+     "typical_c": 1.0,
+     "difference_c": 0.3,
+     "within_1c_pct": 59,
+     "within_2c_pct": 88,
+     "half_hours": 4844,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": -0.8,
+      "within_1c_pct": 58,
+      "within_2c_pct": 88
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.9,
+     "difference_c": 0.2,
+     "within_1c_pct": 62,
+     "within_2c_pct": 90,
+     "half_hours": 4684,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": -0.8,
+      "within_1c_pct": 58,
+      "within_2c_pct": 89
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": 0.2,
+     "within_1c_pct": 79,
+     "within_2c_pct": 96,
+     "half_hours": 2936,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.2,
+      "within_1c_pct": 82,
+      "within_2c_pct": 97
+     }
+    }
+   },
+   {
+    "summer": 2025,
     "place": "Abu Dhabi Intl",
     "airport": "Al Bateen",
     "km": 20,
@@ -90,9 +1110,23 @@
       "within_1c_pct": 74,
       "within_2c_pct": 95
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 90,
+     "within_2c_pct": 99,
+     "half_hours": 2938,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 88,
+      "within_2c_pct": 100
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Al Bateen",
     "airport": "Abu Dhabi Intl",
     "km": 20,
@@ -121,9 +1155,23 @@
       "within_1c_pct": 75,
       "within_2c_pct": 97
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 88,
+     "within_2c_pct": 99,
+     "half_hours": 2913,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 88,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Dubai Intl",
     "airport": "Sharjah Intl",
     "km": 17,
@@ -152,9 +1200,23 @@
       "within_1c_pct": 79,
       "within_2c_pct": 98
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 88,
+     "within_2c_pct": 99,
+     "half_hours": 2922,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 90,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Al Maktoum Intl",
     "airport": "Dubai Intl",
     "km": 45,
@@ -183,9 +1245,23 @@
       "within_1c_pct": 75,
       "within_2c_pct": 96
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 87,
+     "within_2c_pct": 99,
+     "half_hours": 2913,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 88,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Sharjah Intl",
     "airport": "Dubai Intl",
     "km": 17,
@@ -214,9 +1290,23 @@
       "within_1c_pct": 82,
       "within_2c_pct": 96
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.1,
+     "within_1c_pct": 87,
+     "within_2c_pct": 98,
+     "half_hours": 2922,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": 0.0,
+      "within_1c_pct": 86,
+      "within_2c_pct": 96
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Buraimi",
     "airport": "Al Ain Intl",
     "km": 18,
@@ -245,9 +1335,23 @@
       "within_1c_pct": 66,
       "within_2c_pct": 90
      }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.1,
+     "within_1c_pct": 85,
+     "within_2c_pct": 97,
+     "half_hours": 2850,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": 0.1,
+      "within_1c_pct": 83,
+      "within_2c_pct": 100
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Bahrain Intl",
     "airport": "Dhahran (King Abdulaziz)",
     "km": 48,
@@ -276,9 +1380,23 @@
       "within_1c_pct": 75,
       "within_2c_pct": 95
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 89,
+     "within_2c_pct": 98,
+     "half_hours": 2931,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": 0.0,
+      "within_1c_pct": 92,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Ali Al Salem",
     "airport": "Kuwait Intl",
     "km": 45,
@@ -307,9 +1425,23 @@
       "within_1c_pct": 36,
       "within_2c_pct": 52
      }
+    },
+    "own_meter": {
+     "typical_c": 0.4,
+     "difference_c": -0.1,
+     "within_1c_pct": 92,
+     "within_2c_pct": 98,
+     "half_hours": 2825,
+     "hot": {
+      "typical_c": 1.3,
+      "difference_c": -0.7,
+      "within_1c_pct": 58,
+      "within_2c_pct": 75
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Kuwait Intl",
     "airport": "Ali Al Salem",
     "km": 45,
@@ -338,9 +1470,23 @@
       "within_1c_pct": 43,
       "within_2c_pct": 87
      }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": -0.2,
+     "within_1c_pct": 80,
+     "within_2c_pct": 95,
+     "half_hours": 2835,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.2,
+      "within_1c_pct": 86,
+      "within_2c_pct": 97
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Mina Sultan Qaboos",
     "airport": "Muscat Intl",
     "km": 29,
@@ -369,9 +1515,23 @@
       "within_1c_pct": 52,
       "within_2c_pct": 75
      }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": -0.3,
+     "within_1c_pct": 81,
+     "within_2c_pct": 93,
+     "half_hours": 3205,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.2,
+      "within_1c_pct": 84,
+      "within_2c_pct": 96
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Al Amerat",
     "airport": "Muscat Intl",
     "km": 23,
@@ -400,9 +1560,23 @@
       "within_1c_pct": 69,
       "within_2c_pct": 94
      }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.1,
+     "within_1c_pct": 82,
+     "within_2c_pct": 97,
+     "half_hours": 3319,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 85,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Samail",
     "airport": "Muscat Intl",
     "km": 49,
@@ -431,9 +1605,23 @@
       "within_1c_pct": 35,
       "within_2c_pct": 70
      }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": -0.3,
+     "within_1c_pct": 76,
+     "within_2c_pct": 93,
+     "half_hours": 3037,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.2,
+      "within_1c_pct": 85,
+      "within_2c_pct": 98
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Doha Intl",
     "airport": "Hamad Intl",
     "km": 4,
@@ -462,9 +1650,23 @@
       "within_1c_pct": 84,
       "within_2c_pct": 98
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 89,
+     "within_2c_pct": 98,
+     "half_hours": 2897,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": 0.0,
+      "within_1c_pct": 91,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Hamad Intl",
     "airport": "Doha Intl",
     "km": 4,
@@ -493,9 +1695,23 @@
       "within_1c_pct": 82,
       "within_2c_pct": 98
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 90,
+     "within_2c_pct": 100,
+     "half_hours": 2921,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 90,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Al Khor",
     "airport": "Hamad Intl",
     "km": 40,
@@ -524,9 +1740,23 @@
       "within_1c_pct": 67,
       "within_2c_pct": 84
      }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.3,
+     "within_1c_pct": 80,
+     "within_2c_pct": 96,
+     "half_hours": 2996,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 84,
+      "within_2c_pct": 98
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Doha Port",
     "airport": "Doha Intl",
     "km": 5,
@@ -555,9 +1785,23 @@
       "within_1c_pct": 52,
       "within_2c_pct": 72
      }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.1,
+     "within_1c_pct": 84,
+     "within_2c_pct": 97,
+     "half_hours": 3024,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": -0.1,
+      "within_1c_pct": 79,
+      "within_2c_pct": 96
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Qatar University",
     "airport": "Doha Intl",
     "km": 16,
@@ -586,9 +1830,23 @@
       "within_1c_pct": 68,
       "within_2c_pct": 91
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 86,
+     "within_2c_pct": 98,
+     "half_hours": 3052,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": 0.0,
+      "within_1c_pct": 85,
+      "within_2c_pct": 98
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Al Wakrah",
     "airport": "Hamad Intl",
     "km": 9,
@@ -617,9 +1875,23 @@
       "within_1c_pct": 64,
       "within_2c_pct": 92
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 86,
+     "within_2c_pct": 97,
+     "half_hours": 3043,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 90,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Umm Said",
     "airport": "Doha Intl",
     "km": 35,
@@ -648,9 +1920,23 @@
       "within_1c_pct": 64,
       "within_2c_pct": 92
      }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.1,
+     "within_1c_pct": 79,
+     "within_2c_pct": 95,
+     "half_hours": 3034,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 82,
+      "within_2c_pct": 98
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "King Fahd Intl",
     "airport": "Dhahran (King Abdulaziz)",
     "km": 42,
@@ -679,9 +1965,23 @@
       "within_1c_pct": 66,
       "within_2c_pct": 95
      }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.1,
+     "within_1c_pct": 87,
+     "within_2c_pct": 97,
+     "half_hours": 2942,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 85,
+      "within_2c_pct": 99
+     }
     }
    },
    {
+    "summer": 2025,
     "place": "Dhahran (King Abdulaziz)",
     "airport": "King Fahd Intl",
     "km": 42,
@@ -709,6 +2009,919 @@
       "difference_c": -0.8,
       "within_1c_pct": 52,
       "within_2c_pct": 84
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": 0.2,
+     "within_1c_pct": 78,
+     "within_2c_pct": 94,
+     "half_hours": 2970,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.3,
+      "within_1c_pct": 72,
+      "within_2c_pct": 92
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Abu Dhabi Intl",
+    "airport": "Al Bateen",
+    "km": 20,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": 0.2,
+     "within_1c_pct": 68,
+     "within_2c_pct": 94,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": 0.2,
+      "within_1c_pct": 69,
+      "within_2c_pct": 94
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": 0.1,
+     "within_1c_pct": 76,
+     "within_2c_pct": 97,
+     "half_hours": 4894,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": 0.1,
+      "within_1c_pct": 75,
+      "within_2c_pct": 96
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 88,
+     "within_2c_pct": 99,
+     "half_hours": 2908,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 89,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Al Bateen",
+    "airport": "Abu Dhabi Intl",
+    "km": 20,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": 0.3,
+     "within_1c_pct": 67,
+     "within_2c_pct": 94,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": 0.2,
+      "within_1c_pct": 71,
+      "within_2c_pct": 94
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": 0.2,
+     "within_1c_pct": 73,
+     "within_2c_pct": 96,
+     "half_hours": 4894,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": 0.1,
+      "within_1c_pct": 73,
+      "within_2c_pct": 95
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 87,
+     "within_2c_pct": 99,
+     "half_hours": 2908,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 86,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Dubai Intl",
+    "airport": "Sharjah Intl",
+    "km": 17,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": 0.1,
+     "within_1c_pct": 72,
+     "within_2c_pct": 95,
+     "half_hours": 4874,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": 0.2,
+      "within_1c_pct": 78,
+      "within_2c_pct": 97
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": 0.0,
+     "within_1c_pct": 78,
+     "within_2c_pct": 97,
+     "half_hours": 4874,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": 0.1,
+      "within_1c_pct": 81,
+      "within_2c_pct": 98
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 86,
+     "within_2c_pct": 99,
+     "half_hours": 2893,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 89,
+      "within_2c_pct": 100
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Al Maktoum Intl",
+    "airport": "Dubai Intl",
+    "km": 45,
+    "forecast": {
+     "typical_c": 0.7,
+     "difference_c": 0.2,
+     "within_1c_pct": 78,
+     "within_2c_pct": 97,
+     "half_hours": 4874,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 81,
+      "within_2c_pct": 98
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.6,
+     "difference_c": 0.2,
+     "within_1c_pct": 80,
+     "within_2c_pct": 98,
+     "half_hours": 4874,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 83,
+      "within_2c_pct": 98
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.1,
+     "within_1c_pct": 88,
+     "within_2c_pct": 99,
+     "half_hours": 2894,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": -0.1,
+      "within_1c_pct": 88,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Sharjah Intl",
+    "airport": "Dubai Intl",
+    "km": 17,
+    "forecast": {
+     "typical_c": 0.7,
+     "difference_c": 0.2,
+     "within_1c_pct": 74,
+     "within_2c_pct": 96,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": 0.1,
+      "within_1c_pct": 75,
+      "within_2c_pct": 96
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.6,
+     "difference_c": 0.2,
+     "within_1c_pct": 82,
+     "within_2c_pct": 97,
+     "half_hours": 4876,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": 0.0,
+      "within_1c_pct": 81,
+      "within_2c_pct": 97
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.1,
+     "within_1c_pct": 86,
+     "within_2c_pct": 98,
+     "half_hours": 2907,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 83,
+      "within_2c_pct": 97
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Buraimi",
+    "airport": "Al Ain Intl",
+    "km": 18,
+    "forecast": {
+     "typical_c": 1.2,
+     "difference_c": 0.7,
+     "within_1c_pct": 71,
+     "within_2c_pct": 86,
+     "half_hours": 4580,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": 0.1,
+      "within_1c_pct": 92,
+      "within_2c_pct": 100
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.1,
+     "difference_c": 0.7,
+     "within_1c_pct": 75,
+     "within_2c_pct": 86,
+     "half_hours": 4576,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": -0.1,
+      "within_1c_pct": 91,
+      "within_2c_pct": 100
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": 0.3,
+     "within_1c_pct": 82,
+     "within_2c_pct": 93,
+     "half_hours": 3159,
+     "hot": {
+      "typical_c": 0.3,
+      "difference_c": -0.1,
+      "within_1c_pct": 97,
+      "within_2c_pct": 100
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Bahrain Intl",
+    "airport": "Dhahran (King Abdulaziz)",
+    "km": 48,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": 0.4,
+     "within_1c_pct": 65,
+     "within_2c_pct": 93,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": 0.4,
+      "within_1c_pct": 68,
+      "within_2c_pct": 92
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": 0.3,
+     "within_1c_pct": 68,
+     "within_2c_pct": 94,
+     "half_hours": 4894,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": 0.3,
+      "within_1c_pct": 71,
+      "within_2c_pct": 93
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.0,
+     "within_1c_pct": 87,
+     "within_2c_pct": 98,
+     "half_hours": 2908,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 87,
+      "within_2c_pct": 97
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Ali Al Salem",
+    "airport": "Kuwait Intl",
+    "km": 45,
+    "forecast": {
+     "typical_c": 0.6,
+     "difference_c": 0.1,
+     "within_1c_pct": 84,
+     "within_2c_pct": 96,
+     "half_hours": 4226,
+     "hot": {
+      "typical_c": 1.3,
+      "difference_c": -0.9,
+      "within_1c_pct": 57,
+      "within_2c_pct": 71
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.6,
+     "difference_c": 0.1,
+     "within_1c_pct": 85,
+     "within_2c_pct": 96,
+     "half_hours": 1574,
+     "hot": {
+      "typical_c": 1.2,
+      "difference_c": -0.8,
+      "within_1c_pct": 57,
+      "within_2c_pct": 78
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.1,
+     "within_1c_pct": 87,
+     "within_2c_pct": 96,
+     "half_hours": 2548,
+     "hot": {
+      "typical_c": 1.3,
+      "difference_c": -0.6,
+      "within_1c_pct": 61,
+      "within_2c_pct": 71
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Kuwait Intl",
+    "airport": "Ali Al Salem",
+    "km": 45,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.3,
+     "within_1c_pct": 74,
+     "within_2c_pct": 96,
+     "half_hours": 4820,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.7,
+      "within_1c_pct": 72,
+      "within_2c_pct": 98
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.3,
+     "within_1c_pct": 74,
+     "within_2c_pct": 96,
+     "half_hours": 4134,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.7,
+      "within_1c_pct": 69,
+      "within_2c_pct": 97
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.0,
+     "within_1c_pct": 83,
+     "within_2c_pct": 96,
+     "half_hours": 4219,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": 0.0,
+      "within_1c_pct": 90,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Mina Sultan Qaboos",
+    "airport": "Muscat Intl",
+    "km": 29,
+    "forecast": {
+     "typical_c": 1.3,
+     "difference_c": -0.6,
+     "within_1c_pct": 56,
+     "within_2c_pct": 81,
+     "half_hours": 4568,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": -0.2,
+      "within_1c_pct": 63,
+      "within_2c_pct": 87
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.1,
+     "difference_c": -0.5,
+     "within_1c_pct": 61,
+     "within_2c_pct": 85,
+     "half_hours": 4554,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.2,
+      "within_1c_pct": 68,
+      "within_2c_pct": 89
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": -0.1,
+     "within_1c_pct": 82,
+     "within_2c_pct": 94,
+     "half_hours": 3098,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.1,
+      "within_1c_pct": 88,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Al Amerat",
+    "airport": "Muscat Intl",
+    "km": 23,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": 0.5,
+     "within_1c_pct": 64,
+     "within_2c_pct": 90,
+     "half_hours": 4660,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": 0.2,
+      "within_1c_pct": 81,
+      "within_2c_pct": 98
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.9,
+     "difference_c": 0.5,
+     "within_1c_pct": 67,
+     "within_2c_pct": 90,
+     "half_hours": 4644,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": 0.1,
+      "within_1c_pct": 83,
+      "within_2c_pct": 99
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.3,
+     "within_1c_pct": 83,
+     "within_2c_pct": 95,
+     "half_hours": 3137,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": 0.1,
+      "within_1c_pct": 92,
+      "within_2c_pct": 99
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Samail",
+    "airport": "Muscat Intl",
+    "km": 49,
+    "forecast": {
+     "typical_c": 2.2,
+     "difference_c": -2.1,
+     "within_1c_pct": 12,
+     "within_2c_pct": 44,
+     "half_hours": 4664,
+     "hot": {
+      "typical_c": 2.3,
+      "difference_c": -2.3,
+      "within_1c_pct": 9,
+      "within_2c_pct": 38
+     }
+    },
+    "with_airport": {
+     "typical_c": 2.2,
+     "difference_c": -2.1,
+     "within_1c_pct": 12,
+     "within_2c_pct": 43,
+     "half_hours": 4648,
+     "hot": {
+      "typical_c": 2.4,
+      "difference_c": -2.3,
+      "within_1c_pct": 8,
+      "within_2c_pct": 36
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": -0.3,
+     "within_1c_pct": 82,
+     "within_2c_pct": 95,
+     "half_hours": 3005,
+     "hot": {
+      "typical_c": 0.4,
+      "difference_c": -0.3,
+      "within_1c_pct": 94,
+      "within_2c_pct": 100
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Doha Intl",
+    "airport": "Hamad Intl",
+    "km": 4,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": -0.4,
+     "within_1c_pct": 65,
+     "within_2c_pct": 92,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": 0.0,
+      "within_1c_pct": 72,
+      "within_2c_pct": 95
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.6,
+     "within_1c_pct": 70,
+     "within_2c_pct": 96,
+     "half_hours": 4890,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": -0.5,
+      "within_1c_pct": 75,
+      "within_2c_pct": 97
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 89,
+     "within_2c_pct": 99,
+     "half_hours": 2911,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.0,
+      "within_1c_pct": 87,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Hamad Intl",
+    "airport": "Doha Intl",
+    "km": 4,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": 0.4,
+     "within_1c_pct": 63,
+     "within_2c_pct": 89,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": 0.7,
+      "within_1c_pct": 60,
+      "within_2c_pct": 87
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": 0.6,
+     "within_1c_pct": 69,
+     "within_2c_pct": 94,
+     "half_hours": 4884,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": 0.6,
+      "within_1c_pct": 69,
+      "within_2c_pct": 92
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": 0.1,
+     "within_1c_pct": 87,
+     "within_2c_pct": 99,
+     "half_hours": 2910,
+     "hot": {
+      "typical_c": 0.5,
+      "difference_c": 0.1,
+      "within_1c_pct": 88,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Doha Port",
+    "airport": "Doha Intl",
+    "km": 5,
+    "forecast": {
+     "typical_c": 0.9,
+     "difference_c": -0.6,
+     "within_1c_pct": 66,
+     "within_2c_pct": 92,
+     "half_hours": 4624,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.7,
+      "within_1c_pct": 66,
+      "within_2c_pct": 93
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": -0.5,
+     "within_1c_pct": 74,
+     "within_2c_pct": 95,
+     "half_hours": 4616,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.8,
+      "within_1c_pct": 66,
+      "within_2c_pct": 92
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.5,
+     "difference_c": -0.1,
+     "within_1c_pct": 87,
+     "within_2c_pct": 98,
+     "half_hours": 3658,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 85,
+      "within_2c_pct": 98
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Qatar University",
+    "airport": "Doha Intl",
+    "km": 16,
+    "forecast": {
+     "typical_c": 1.1,
+     "difference_c": -0.5,
+     "within_1c_pct": 70,
+     "within_2c_pct": 89,
+     "half_hours": 4616,
+     "hot": {
+      "typical_c": 1.4,
+      "difference_c": -0.9,
+      "within_1c_pct": 71,
+      "within_2c_pct": 90
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.0,
+     "difference_c": -0.4,
+     "within_1c_pct": 74,
+     "within_2c_pct": 90,
+     "half_hours": 4608,
+     "hot": {
+      "typical_c": 1.4,
+      "difference_c": -1.0,
+      "within_1c_pct": 71,
+      "within_2c_pct": 89
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": -0.1,
+     "within_1c_pct": 82,
+     "within_2c_pct": 95,
+     "half_hours": 3651,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 81,
+      "within_2c_pct": 94
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Al Wakrah",
+    "airport": "Hamad Intl",
+    "km": 9,
+    "forecast": {
+     "typical_c": 1.1,
+     "difference_c": -0.9,
+     "within_1c_pct": 54,
+     "within_2c_pct": 86,
+     "half_hours": 4616,
+     "hot": {
+      "typical_c": 1.2,
+      "difference_c": -1.1,
+      "within_1c_pct": 49,
+      "within_2c_pct": 84
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.2,
+     "difference_c": -1.1,
+     "within_1c_pct": 50,
+     "within_2c_pct": 83,
+     "half_hours": 4610,
+     "hot": {
+      "typical_c": 1.5,
+      "difference_c": -1.5,
+      "within_1c_pct": 34,
+      "within_2c_pct": 75
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": -0.3,
+     "within_1c_pct": 81,
+     "within_2c_pct": 96,
+     "half_hours": 3651,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.2,
+      "within_1c_pct": 82,
+      "within_2c_pct": 96
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Umm Said",
+    "airport": "Doha Intl",
+    "km": 35,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": -0.2,
+     "within_1c_pct": 71,
+     "within_2c_pct": 94,
+     "half_hours": 4470,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.5,
+      "within_1c_pct": 70,
+      "within_2c_pct": 94
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.8,
+     "difference_c": -0.1,
+     "within_1c_pct": 70,
+     "within_2c_pct": 92,
+     "half_hours": 4462,
+     "hot": {
+      "typical_c": 0.8,
+      "difference_c": -0.5,
+      "within_1c_pct": 68,
+      "within_2c_pct": 93
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": 0.1,
+     "within_1c_pct": 79,
+     "within_2c_pct": 95,
+     "half_hours": 3566,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 79,
+      "within_2c_pct": 96
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "King Fahd Intl",
+    "airport": "Dhahran (King Abdulaziz)",
+    "km": 42,
+    "forecast": {
+     "typical_c": 0.8,
+     "difference_c": 0.2,
+     "within_1c_pct": 71,
+     "within_2c_pct": 93,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": 0.0,
+      "within_1c_pct": 62,
+      "within_2c_pct": 91
+     }
+    },
+    "with_airport": {
+     "typical_c": 0.7,
+     "difference_c": 0.1,
+     "within_1c_pct": 75,
+     "within_2c_pct": 94,
+     "half_hours": 4894,
+     "hot": {
+      "typical_c": 0.9,
+      "difference_c": -0.1,
+      "within_1c_pct": 64,
+      "within_2c_pct": 91
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.6,
+     "difference_c": 0.0,
+     "within_1c_pct": 85,
+     "within_2c_pct": 97,
+     "half_hours": 2907,
+     "hot": {
+      "typical_c": 0.6,
+      "difference_c": -0.1,
+      "within_1c_pct": 84,
+      "within_2c_pct": 97
+     }
+    }
+   },
+   {
+    "summer": 2026,
+    "place": "Dhahran (King Abdulaziz)",
+    "airport": "King Fahd Intl",
+    "km": 42,
+    "forecast": {
+     "typical_c": 1.1,
+     "difference_c": 0.7,
+     "within_1c_pct": 51,
+     "within_2c_pct": 85,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": 0.1,
+      "within_1c_pct": 58,
+      "within_2c_pct": 87
+     }
+    },
+    "with_airport": {
+     "typical_c": 1.1,
+     "difference_c": 0.7,
+     "within_1c_pct": 54,
+     "within_2c_pct": 87,
+     "half_hours": 4896,
+     "hot": {
+      "typical_c": 1.0,
+      "difference_c": 0.1,
+      "within_1c_pct": 59,
+      "within_2c_pct": 88
+     }
+    },
+    "own_meter": {
+     "typical_c": 0.7,
+     "difference_c": 0.3,
+     "within_1c_pct": 77,
+     "within_2c_pct": 93,
+     "half_hours": 2908,
+     "hot": {
+      "typical_c": 0.7,
+      "difference_c": 0.0,
+      "within_1c_pct": 77,
+      "within_2c_pct": 96
      }
     }
    }
@@ -744,16 +2957,16 @@
    }
   },
   "own_meter": {
-   "typical_c": 0.8,
-   "difference_c": 0.2,
+   "typical_c": 0.7,
+   "difference_c": 0.1,
    "within_1c_pct": 74,
-   "within_2c_pct": 93,
-   "half_hours": 72089,
+   "within_2c_pct": 94,
+   "half_hours": 18089,
    "hot": {
     "typical_c": 1.0,
-    "difference_c": -0.9,
-    "within_1c_pct": 59,
-    "within_2c_pct": 88
+    "difference_c": -0.7,
+    "within_1c_pct": 62,
+    "within_2c_pct": 89
    }
   },
   "by_sensor": [

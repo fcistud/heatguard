@@ -39,6 +39,7 @@ START, END = "<!-- public-numbers:start -->", "<!-- public-numbers:end -->"
 STATIONS_START, STATIONS_END = "<!-- stations:start -->", "<!-- stations:end -->"
 FORECASTS_START, FORECASTS_END = "<!-- forecasts:start -->", "<!-- forecasts:end -->"
 NOW_START, NOW_END = "<!-- now:start -->", "<!-- now:end -->"
+MARGIN_START, MARGIN_END = "<!-- margin:start -->", "<!-- margin:end -->"
 DATA_START, DATA_END = '<script type="application/json" id="cities">', "</script>"
 DAY_START, DAY_END = '<script type="application/json" id="day">', "</script>"
 ROWS_START, ROWS_END = '<tbody id="city-rows">', "</tbody>"
@@ -182,12 +183,35 @@ def now_table(checked: dict) -> str:
         for name, c in (
             ("Gulf: the forecast alone", gulf["forecast"]),
             ("Gulf: with the nearest airport's last report", gulf["airport"][0]),
+            ("Gulf: with a meter on the spot, read every hour", gulf["own_meter"]["every_hour"]),
             ("Singapore: the forecast alone", city["forecast"]),
             ("Singapore: the highest of the three nearest meters", city["highest_of_three"]),
-            ("Singapore: in the hour after a reading on the spot", city["own_meter"]),
+            ("Singapore: with a meter on the spot, read every hour", city["own_meter"]),
         )
     ]
     return "\n".join(rows)
+
+
+def margin_table(checked: dict) -> str:
+    """How often the board gives too much or too little work, for each way it could act on an estimate."""
+    work = checked["gulf"]["work"]
+
+    def shares(row: dict, which: str) -> str:
+        return " / ".join(f"{kind[which]}%" for kind in row.values())
+
+    return "\n".join([
+        "| The board | More work than the limits allow | Less work than they allow |",
+        "|---|---:|---:|",
+        *(
+            f"| {name} | {shares(work[key], 'too_much_pct')} | {shares(work[key], 'too_little_pct')} |"
+            for name, key in (
+                ("On its estimate as it stands", "0.0"),
+                (f"**Acting {work['early_c']} °C early, as it does**", f"{work['early_c']:.1f}"),
+                ("Acting 1 °C early", "1.0"),
+                ("**As it does, with a meter on the spot read every hour**", "own_meter"),
+            )
+        ),
+    ])
 
 
 def _signed(value: float) -> str:
@@ -284,6 +308,7 @@ def web_figures(cities: dict[str, dict]) -> dict[str, dict]:
         # The figure for right now: from the forecast alone, then with somebody nearby measuring.
         "gulf_now": gulf["forecast"] | {"places": gulf["places"]},
         "airport_now": gulf["airport"][0],
+        "gulf_meter_now": gulf["own_meter"]["every_hour"],
         "singapore_now": city["forecast"] | {"sensors": city["sensors"], "days": city["days"]},
         "sensors_now": city["highest_of_three"],
         "meter_now": city["own_meter"],
@@ -305,6 +330,7 @@ def main() -> None:
         cities = dict(zip(USUAL, pool.map(measure, USUAL)))
     stations = json.loads(STATION_CHECK.read_text(encoding="utf-8"))["stations"]
     places = json.loads(INSTRUMENT_CHECK.read_text(encoding="utf-8"))["plans"]["gulf"]["by_place"]
+    now = json.loads(NOW_CHECK.read_text(encoding="utf-8"))
     rows = table(list(cities.values()))
     OUT.write_text(json.dumps({
         "about": "Per person. Limits are published hourly work and rest times for people used to the "
@@ -317,7 +343,8 @@ def main() -> None:
         *((page, START, END, f"\n{rows}\n") for page in TABLE_PAGES),
         (TABLE_PAGES[1], STATIONS_START, STATIONS_END, f"\n{station_table(stations)}\n"),
         (TABLE_PAGES[1], FORECASTS_START, FORECASTS_END, f"\n{forecast_table(places)}\n"),
-        (TABLE_PAGES[1], NOW_START, NOW_END, f"\n{now_table(json.loads(NOW_CHECK.read_text(encoding='utf-8')))}\n"),
+        (TABLE_PAGES[1], NOW_START, NOW_END, f"\n{now_table(now)}\n"),
+        (TABLE_PAGES[1], MARGIN_START, MARGIN_END, f"\n{margin_table(now)}\n"),
         (LANDING, DATA_START, DATA_END, landing_data(cities)),
         (LANDING, DAY_START, DAY_END, json.dumps(board_day(), ensure_ascii=False, separators=(",", ":"))),
         (LANDING, ROWS_START, ROWS_END, landing_rows(cities)),

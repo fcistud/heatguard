@@ -43,9 +43,9 @@ overrides them all.
 We tried the same corrections at places that have an instrument of their own. This is how often the board's
 figure would have been within 1 °C of it, in working hours:
 
-| Where | From the forecast alone | With what is measured nearby | In the hour after a reading on the spot |
+| Where | From the forecast alone | With what is measured nearby | With a meter on the spot, read every hour |
 |---|---:|---:|---:|
-| 21 Gulf weather stations, summer 2025 | 66% | 71% | not tested |
+| 21 Gulf weather stations, summers of 2024 to 2026 | 64% | 69% | 84% |
 | 31 government heat meters in Singapore, 60 days of 2026 | 51% | 64% | 74% |
 
 It was still too cool when it was hottest, so a site needs a heat meter.

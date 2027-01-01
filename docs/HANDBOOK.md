@@ -160,8 +160,8 @@ Read the difference before you commit it. Say in the pull request why the new fi
   has compared it with a meter on a building site. So the board and the plan need a meter on the day.
 - **The board can only sound on an open page.** A locked phone or a closed tab is silent. It is as loud as the
   device it runs on.
-- **A forecast can be wrong.** On 30 past forecasts, 13% of the planned work would have been past the
-  limits with nobody reading a meter. In Muscat it was 41%.
+- **A forecast can be wrong.** On 30 past forecasts, 9% of the planned work would have been past the
+  limits with nobody reading a meter. In Muscat it was 36%.
 - **The limits are for groups.** They protect most healthy people who are used to the heat. Someone who
   is ill, older or on some medicines can be in danger well inside them.
 - **It doesn't see the crew.** It knows what it advised, not what happened.

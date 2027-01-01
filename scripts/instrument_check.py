@@ -6,7 +6,8 @@
    those days, the correction that the dashboard asks for, and a check on the other two.
 2. Does a plan made from a forecast hold? Takes the forecast as it stood on each of 30 days, plans
    the next three days from it, and scores the plans on what weather stations in the Gulf and the
-   meters in Singapore then measured. Each plan uses the forecast for the instrument's own place.
+   meters in Singapore then measured. Each plan uses the forecast for the instrument's own place. It
+   does so for a site that reads a meter every hour, and for one without, whose plan acts early.
 3. Do a few readings help? Makes the Gulf plans again after correcting our figure by the average
    difference over the last three days, if it is a degree or more, as the dashboard asks a site to do.
 4. What does not knowing the weather cost? Plans the same Gulf days from the stations' own records,
@@ -41,7 +42,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 from public_numbers import question  # noqa: E402
 from station_check import bridge, on_station  # noqa: E402
 
-from heatguard import meter, planner, worktables  # noqa: E402
+from heatguard import meter, planner, planning, worktables  # noqa: E402
 from heatguard.sites import get_site  # noqa: E402
 from heatguard.slots import build_slots  # noqa: E402
 from heatguard.types import Exposure, Site, Weather  # noqa: E402
@@ -216,7 +217,7 @@ def score(
         "scheduled_h": len(today) / planner.SLOTS_PER_HOUR,
         "usual_h": usual / per_hour,    # resting by the reading at today's times
         "planned_h": plan.inside_h,
-        "past_h": past / per_hour,      # if nobody reads a meter
+        "past_h": past / per_hour,      # if the crew works to the plan and nobody reads a meter
         "inside_h": inside / per_hour,  # if the crew follows the meter sheet
     }
 
@@ -257,22 +258,27 @@ def score_square(job: tuple[str, int]) -> list[dict]:
         grid, today = planner.HeatGrid(slots), _issued(run).date()
         days = [today + timedelta(days=i + 1) for i in range(e["days_ahead"])]
         said |= {days[0]: _of_day(grid, days[0])}
-        plans = planner.plan_days(grid, days, request)
+        # A site that reads a meter plans on the forecast itself. One without plans half a degree early.
+        early = planner.HeatGrid(slots, early_c=planning.EARLY_C)
+        plans, unread = (planner.plan_days(g, days, request) for g in (grid, early))
         for there in readings:
             better, again, perfect = grid, plans, plans
             if there.grid:
                 better = planner.HeatGrid(slots, meter_offset_c=correction(there, said, today))
                 again = planner.plan_days(better, days, request)
                 perfect = planner.plan_days(there.grid, days, request)
-            for ahead, (plan, corrected, known) in enumerate(zip(plans, again, perfect), 1):
-                scores = score(grid, plan, request, there), score(better, corrected, request, there)
+            for ahead, (plan, alone, corrected, known) in enumerate(zip(plans, unread, again, perfect), 1):
+                read, not_read, with_offset = scores = [
+                    score(g, p, request, there) for g, p in ((grid, plan), (early, alone), (better, corrected))
+                ]
                 if all(scores) and known.status != "no_data":
                     midnight = there.midnight[plan.day]
                     gap = (_of_day(grid, plan.day) - there.wbgt_c[midnight:midnight + 48])[SHIFT_HOURS]
                     rows.append({
                         "place": there.name, "ahead": ahead, "gap": gap[np.isfinite(gap)],
-                        "hours": scores[0] | ({"known_h": known.inside_h} if there.grid else {}),
-                        "corrected": scores[1],
+                        "hours": read | {k: not_read[k] for k in ("planned_h", "past_h")}
+                        | ({"known_h": known.inside_h} if there.grid else {}),
+                        "read": read, "corrected": with_offset,
                     })
     return rows
 
@@ -310,9 +316,12 @@ def report(rows: Sequence[dict]) -> dict:
     kept = [r for of in places.values() for r in of]
 
     def hours(of: Sequence[dict]) -> dict:
-        first, again = totals([r["hours"] for r in of]), totals([r["corrected"] for r in of])
+        first, before, again = (totals([r[k] for r in of]) for k in ("hours", "read", "corrected"))
         corrected = {k: again[k] for k in ("planned_h", "planned_past_pct", "inside_h")}
-        return first if corrected.items() <= first.items() else first | {"corrected": corrected}
+        if corrected.items() <= before.items():
+            return first
+        instead_of = {k: before[k] for k in ("planned_h", "planned_past_pct")}
+        return first | {"corrected": corrected | {"instead_of": instead_of}}
 
     return {
         "instruments": len(places), "plans": len(kept), **hours(kept),
@@ -338,10 +347,11 @@ def main() -> None:
     result = {
         "about": "Written by scripts/instrument_check.py. Differences are ours minus the instrument's, "
                  "in C of WBGT. Hours are per person per day out of eight: usual_h and inside_h when the "
-                 "crew rests by the reading, planned_past_h when it doesn't. 'Corrected' plans use "
+                 "crew rests by the reading. planned_h and planned_past_h are for a site without a meter, "
+                 "whose plan acts early. 'Corrected' plans, for a site with one, use "
                  "the average difference over the three days before, where it was 1 C or more, and are "
-                 "left out where that changed nothing; the 'corrected' heat figure does the same "
-                 "with the first three of each month's days, on the other two. known_h is the best plan had "
+                 "left out where that changed nothing; instead_of is the plan without it. The 'corrected' "
+                 "heat figure does the same with the first three of each month's days, on the other two. known_h is the best plan had "
                  "the weather been known in advance, and gain_kept_pct how much of its gain over "
                  "usual_h the forecast and a meter kept.",
         "heat_figure": {

@@ -47,12 +47,14 @@ def test_middleware_order_correlation_cors_enforcement() -> None:
     names = _middleware_names()
     assert names == [
         "CorrelationMiddleware",
+        "HeadersMiddleware",
+        "GZipMiddleware",
         "CORSMiddleware",
         "EnforcementMiddleware",
     ]
     assert app.user_middleware[0].cls is CorrelationMiddleware
-    assert app.user_middleware[1].cls is CORSMiddleware
-    assert app.user_middleware[2].cls is EnforcementMiddleware
+    assert app.user_middleware[3].cls is CORSMiddleware
+    assert app.user_middleware[4].cls is EnforcementMiddleware
 
 
 def test_probe_health_alias_unchanged() -> None:

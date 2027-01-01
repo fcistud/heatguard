@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "../api";
 import { PlanView } from "../components/plan/PlanView";
-import { DEFAULT_FORM } from "../lib/question";
+import { DEFAULT_FORM, planQuestion } from "../lib/question";
 import { planAnswer } from "./fixtures/answers";
 
 vi.mock("../api", async () => {
@@ -186,6 +186,19 @@ describe("PlanView", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     const next = onChange.mock.calls[0][0] as typeof DEFAULT_FORM;
     expect(next.tasks.map((t) => t.place)).toEqual(["shade", "shade", "shade"]);
+  });
+
+  it("says what a heat meter on site would add, and takes the site at its word", async () => {
+    const answer = planAnswer();
+    expect(answer.levers.map((l) => l.id)).toContain("meter_on_site");
+    plan.mockResolvedValue(answer);
+    const { onChange } = show();
+    const meter = (await screen.findByText("This plan with a heat meter on site, read every hour")).closest("tr")!;
+    expect(screen.getByText(/Without a meter on site, the plan acts half a degree early/)).toBeInTheDocument();
+    await userEvent.click(within(meter).getByRole("button", { name: "Try it" }));
+    const next = onChange.mock.calls[0][0] as typeof DEFAULT_FORM;
+    expect(next).toEqual({ ...DEFAULT_FORM, hourlyMeter: true });
+    expect(planQuestion(next, false).meter_on_site).toBe(true);
   });
 
   it("marks a translation nobody has checked as a draft", async () => {

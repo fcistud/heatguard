@@ -86,6 +86,8 @@ export function leverText(id: LeverId, limits: ShiftLimits): string {
       return `night work until ${hhmm(limits.latest_min)}`;
     case "shade_tasks":
       return "shade over the tasks now in the sun";
+    case "meter_on_site":
+      return "a heat meter on site, read every hour";
   }
 }
 
@@ -93,5 +95,6 @@ export function applyLever(form: SiteForm, id: LeverId, limits: ShiftLimits): Si
   if (id === "shade_tasks") {
     return { ...form, tasks: form.tasks.map((t) => (t.place === "sun" ? { ...t, place: "shade" } : t)) };
   }
+  if (id === "meter_on_site") return { ...form, hourlyMeter: true };
   return { ...form, earliest: limits.earliest_min, latest: limits.latest_min, splitOk: limits.split_ok };
 }

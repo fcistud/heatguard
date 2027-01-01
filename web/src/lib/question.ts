@@ -30,6 +30,8 @@ export interface SiteForm {
   /** When that was given, as "2026-06-21", or "" in a form from before we asked. */
   newArrivalAsOf: string;
   meterOffset: number;
+  /** The site reads a heat meter every hour. The plan then needs no margin, and the board says when a reading is due. */
+  hourlyMeter: boolean;
   contact: string;
   /** What one worker-hour costs the site, in local money. 0 = not given. */
   hourCost: number;
@@ -108,6 +110,7 @@ export const DEFAULT_FORM: SiteForm = {
   newArrivalDay: -1,
   newArrivalAsOf: "",
   meterOffset: 0,
+  hourlyMeter: false,
   contact: "",
   hourCost: 0,
   clothing: "normal",
@@ -216,7 +219,10 @@ export function shiftQuestion(form: SiteForm): ShiftQuestion {
 
 /** `past`: what the site's meter has shown, for the coming days. A replay stands on recorded weather. */
 export function planQuestion(form: SiteForm, replay: boolean, past: PastReading[] = []): PlanQuestion {
-  return { ...shiftQuestion(form), replay, emergency_contact: form.contact.trim(), past_readings: replay ? [] : past };
+  return {
+    ...shiftQuestion(form), replay, meter_on_site: form.hourlyMeter, emergency_contact: form.contact.trim(),
+    past_readings: replay ? [] : past,
+  };
 }
 
 export interface LiveExtras {

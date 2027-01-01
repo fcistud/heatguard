@@ -187,8 +187,8 @@ export function Meter({
       <div className="mt-4 max-w-[56ch]">
         <Check checked={hourly} onChange={onHourly}>
           <span>
-            We take a reading every hour.{" "}
-            <span className="text-mid">The board says when one is due, and a missed one goes on record.</span>
+            We read a heat meter on site every hour.{" "}
+            <span className="text-mid">The board says when a reading is due, and a missed one goes on record.</span>
           </span>
         </Check>
       </div>
