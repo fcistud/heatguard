@@ -12,10 +12,14 @@ export interface Kept {
   question: LiveQuestion;
   /** When it arrived, by this device's clock. */
   at: number;
+  /** When a window put it up. That is later than `at` if somebody has taken a reading since, or called a crew back. */
+  up?: number;
   answer: LiveResponse;
+  /** The server's own answer, while a crew is kept from work by the time it was given before. */
+  eased?: LiveResponse | null;
 }
 
-const KEY = "heatguard-timetables";
+export const TIMETABLES_KEY = "heatguard-timetables";
 /** Two days for each of the last few sites. */
 const MOST = 6;
 
@@ -27,19 +31,23 @@ export const sameHours = (a: TodayHours | null, b: TodayHours | null) => JSON.st
 
 function load(): Kept[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Kept[];
+    const saved = JSON.parse(localStorage.getItem(TIMETABLES_KEY) ?? "[]") as Kept[];
     return Array.isArray(saved) ? saved.filter((k) => k?.question?.site && k.answer?.lanes && k.answer.shift) : [];
   } catch {
     return [];
   }
 }
 
-/** One timetable a day for each site: the last one counts, whatever the tasks were called before. */
-export function keep(scope: string, question: LiveQuestion, answer: LiveResponse, at: number): void {
-  const entry: Kept = { scope, question: { ...question, past_readings: [] }, at, answer };
+const plain = (question: LiveQuestion): LiveQuestion => ({ ...question, past_readings: [] });
+
+/** One timetable a day for each site: the last one put up counts, whatever the tasks were called before. */
+export function keep(
+  scope: string, question: LiveQuestion, answer: LiveResponse, at: number, eased: LiveResponse | null = null,
+): void {
+  const entry: Kept = { scope, question: plain(question), at, up: Date.now(), answer, eased };
   const others = load().filter((k) => k.scope !== scope || k.answer.date !== answer.date);
   try {
-    localStorage.setItem(KEY, JSON.stringify([...others, entry].slice(-MOST)));
+    localStorage.setItem(TIMETABLES_KEY, JSON.stringify([...others, entry].slice(-MOST)));
   } catch {
     /* private browsing, or no room: the board needs a connection to open */
   }
@@ -65,6 +73,15 @@ export function keptFor(scope: string, question: LiveQuestion, at: number): Kept
   const now = load().filter((k) => covers(k.answer, at)).sort((a, b) => a.answer.date.localeCompare(b.answer.date));
   return now.find((k) => k.scope === scope) ??
     now.find((k) => boardOf(k.question) === board && meterless(k.answer)) ?? null;
+}
+
+export const putUp = ({ up, at }: Kept) => up ?? at;
+
+/** What another window on this site has put up for the same question and the same day since this one put up `answer`. */
+export function keptSince(scope: string, question: LiveQuestion, answer: LiveResponse, up: number): Kept | null {
+  const kept = load().find((k) => k.scope === scope && k.answer.date === answer.date);
+  return kept && putUp(kept) >= up && JSON.stringify(kept.question) === JSON.stringify(plain(question)) &&
+    JSON.stringify(kept.answer) !== JSON.stringify(answer) ? kept : null;
 }
 
 /** The kept timetable of this very board for the day after the one on show. */

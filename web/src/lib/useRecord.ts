@@ -9,6 +9,7 @@ import type { Entry } from "./record";
 import { keepFor, loadFor } from "./scoped";
 import { hhmm } from "./time";
 import type { Call } from "./useCalls";
+import { useOthers } from "./useOthers";
 
 const KEY = "heatguard-seen";
 /** The board says so every half minute, and a silence longer than this goes on record. */
@@ -55,13 +56,7 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls, unr
   const seen = useRef<Seen | null>(null);
   const told = useRef(new Set<string>());
 
-  useEffect(() => {
-    const changed = (e: StorageEvent) => {
-      if (e.key === RECORD_KEY) setEntries(loadRecord());
-    };
-    window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
-  }, []);
+  useOthers(RECORD_KEY, () => setEntries(loadRecord()));
 
   /** Another window on the same site keeps the same record, so it is read again before anything is added. */
   const put = useCallback((lines: { what: string; task?: string; wbgt_c?: number | null; from?: number; at?: number }[]) => {
@@ -81,8 +76,10 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls, unr
   const begun = today.length > 0;
   useEffect(() => {
     if (!board || !crews.length) return;
-    const old = seen.current?.scope === scope && seen.current.date === board.date
-      ? seen.current : lastSeen(scope, board.date);
+    const mine = seen.current?.scope === scope && seen.current.date === board.date ? seen.current : null;
+    const saved = lastSeen(scope, board.date);
+    // Another window on this site may have gone on while this one slept.
+    const old = mine && saved && saved.at > mine.at ? saved : mine ?? saved;
     const lines: Parameters<typeof put>[0] = [];
     const worked = old !== null && Object.values(old.crews).some((what) => what !== SIGNAL_NAME.off);
     if (old && clock - old.at > SILENCE_MS && (worked || working)) {
@@ -109,7 +106,7 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls, unr
     for (const call of calls) {
       for (const after of UNANSWERED_MIN) {
         const name = `${board.date} ${call.crew} ${call.at_min} ${after}`;
-        if (clock - call.since < after * 60_000 || told.current.has(name)) continue;
+        if (!(minute - call.shown_min >= after) || told.current.has(name)) continue;
         told.current.add(name);
         const lane = everyone.find((l) => laneKey(l) === call.crew);
         lines.push({ what: `Stop not confirmed after ${after} minutes`, task: lane && laneNames([lane], everyone), from: call.at_min });

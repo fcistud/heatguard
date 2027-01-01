@@ -5,7 +5,7 @@
  */
 import type { LiveLane, LiveResponse, Place, TodayHours } from "../types";
 import { boardMinute, DAY, heatAt, stretchAt } from "./board";
-import { howHard, laneKey, laneName, REASON, SIGNAL_NAME } from "./lane";
+import { howHard, isArrivals, laneKey, laneName, REASON, SIGNAL_NAME, taskOf } from "./lane";
 import type { Entry } from "./record";
 import { hhmm, span } from "./time";
 
@@ -36,7 +36,7 @@ export interface SheetStop {
   asked: boolean;
   /** When somebody answered that everyone had. */
   stopped_min: number | null;
-  /** "15:30" or "Shift over". */
+  /** "15:30", "Shift over" or "Off the board at 15:30". */
   again: string | null;
 }
 
@@ -159,6 +159,11 @@ export function hourAt(before: SheetHour | undefined, board: LiveResponse, lanes
   const slot = board.slots.find((s) => s.min === Math.floor(minute / 30) * 30);
   const end_min = start_min + 60;
   const given = Object.fromEntries(lanes.map((l) => [laneKey(l), givenBy(before, l, minute)]));
+  /** What a crew that is no longer on the board had been given by then. */
+  const left = Object.entries(before?.work ?? {}).filter(([key]) => !(key in given)).map(([key, was]) => {
+    const had = before?.given?.[key];
+    return [key, had && typeof was === "number" ? Math.round(had.min) : was];
+  });
   const workOf = (l: LiveLane) => Math.round(given[laneKey(l)].min + workIn(l, minute, end_min)) || noWork(l, start_min, end_min);
   return {
     start_min,
@@ -169,7 +174,7 @@ export function hourAt(before: SheetHour | undefined, board: LiveResponse, lanes
     wind_ms: hotter || !before ? slot?.wind_ms ?? null : before.wind_ms,
     from: hotter || !before ? heatFrom(board) : before.from,
     meter: before?.meter ?? null,
-    work: Object.fromEntries(lanes.map((l) => [laneKey(l), workOf(l)])),
+    work: Object.fromEntries([...left, ...lanes.map((l) => [laneKey(l), workOf(l)])]),
     given,
   };
 }
@@ -184,19 +189,24 @@ const halted = (lane: LiveLane, minute: number) => {
  * The stops so far, with one that has just begun or ended. A stop whose reason changes is still one stop, but one that
  * began during the break ends with it: the crew has to be stopped only then. `looked` is when the board was last
  * written down: a fresh reading can say that a signal should have changed before that, and then it changed on the
- * board only now.
+ * board only now. `asCrew`: new arrivals without a row of their own, whose stop ends when the crew is at work.
  */
 function stopsAt(
-  before: SheetStop[], lanes: LiveLane[], minute: number, asked: string[], looked: number, shift: TodayHours,
+  before: SheetStop[], lanes: LiveLane[], asCrew: LiveLane[], minute: number, asked: string[], looked: number, shift: TodayHours,
 ): SheetStop[] {
   const shown = (start_min: number) => Math.floor(start_min < looked ? minute : start_min);
   const stops = before.map((s) => ({ ...s }));
   const over = shift.break_start_min === null ? null : shift.break_start_min + shift.break_min;
   const inBreak = (at: number) => over !== null && minute >= over && at >= shift.break_start_min! && at < over;
-  for (const lane of lanes) {
+  const all = [...lanes, ...asCrew];
+  for (const s of stops) {
+    if (s.again === null && !all.some((l) => laneKey(l) === s.crew)) s.again = `Off the board at ${hhmm(Math.floor(minute))}`;
+  }
+  for (const lane of all) {
     const crew = laneKey(lane);
     let open = stops.find((s) => s.crew === crew && s.again === null);
     const stop = halted(lane, minute);
+    if (!open && asCrew.includes(lane)) continue;
     if (open && stop && inBreak(open.from_min)) {
       open.again = hhmm(over!);
       open = undefined;
@@ -221,25 +231,49 @@ function stopsAt(
 
 export const onShift = (lanes: LiveLane[], minute: number) => lanes.some((l) => stretchAt(l, minute).signal !== "off");
 
+/** A task that was given another name is still the same crew: the whole day stands under the new one. */
+function renamed(day: SheetDay, lanes: LiveLane[]): SheetDay {
+  const last = day.hours[day.hours.length - 1];
+  const left = Object.keys(last?.given ?? {}).filter((key) => !isArrivals(key) && !lanes.some((l) => laneKey(l) === key));
+  const names = new Map<string, string>();
+  for (const lane of lanes) {
+    if (lane.new_arrivals || day.crews.some((c) => c.key === laneKey(lane))) continue;
+    const was = left.findIndex((key) => day.crews.find((c) => c.key === key)?.how === howHard(lane));
+    if (was >= 0) names.set(taskOf(left.splice(was, 1)[0]), lane.task);
+  }
+  if (!names.size) return day;
+  const to = (key: string) => `${names.get(taskOf(key)) ?? taskOf(key)} ${isArrivals(key)}`;
+  const keys = <T>(its: Record<string, T>) => Object.fromEntries(Object.entries(its).map(([key, value]) => [to(key), value]));
+  return {
+    ...day,
+    crews: day.crews.map((c) => ({ ...c, key: to(c.key) })),
+    hours: day.hours.map((h) => ({ ...h, work: keys(h.work), given: h.given && keys(h.given) })),
+    stops: day.stops.map((s) => ({ ...s, crew: to(s.crew) })),
+  };
+}
+
 /** A sheet with what the board shows at this minute written down. `asked`: the crews with a stop to answer. */
 export function noted(
   before: SheetDay | undefined, board: LiveResponse, lanes: LiveLane[], minute: number, site: string, asked: string[] = [],
 ): SheetDay {
   const { start_min, end_min } = board.shift;
-  const day: SheetDay = before ?? {
+  const day: SheetDay = before ? renamed(before, lanes) : {
     date: board.date, site, start_min, end_min, sample: board.weather.source === "sample", people: "", crews: [], hours: [], stops: [],
   };
+  // New arrivals who had a row of their own earlier today, and work as the crew does now.
+  const asCrew = !board.new_arrivals_as_crew ? [] : lanes.map((l) => ({ ...l, new_arrivals: true }))
+    .filter((l) => day.crews.some((c) => c.key === laneKey(l)));
   const looked = Math.max(-Infinity, ...day.hours.map((h) => h.to_min));
   const seen = new Map(day.crews.map((c) => [c.key, c]));
   for (const l of lanes) seen.set(laneKey(l), { key: laneKey(l), name: laneName(l), how: howHard(l) });
   const next: SheetDay = {
     ...day, site, start_min: Math.min(day.start_min, start_min), end_min: Math.max(start_min, end_min),
-    crews: [...seen.values()], stops: stopsAt(day.stops, lanes, minute, asked, looked, board.shift),
+    crews: [...seen.values()], stops: stopsAt(day.stops, lanes, asCrew, minute, asked, looked, board.shift),
   };
   if (minute < start_min || minute >= end_min) return next;
   const now = Math.floor(minute / 60) * 60;
   const hours = new Map(day.hours.map((h) => [h.start_min, h]));
-  hours.set(now, hourAt(hours.get(now), board, lanes, minute));
+  hours.set(now, hourAt(hours.get(now), board, [...lanes, ...asCrew], minute));
   if (board.reading) {
     const { at, wbgt_c } = board.reading;
     const taken = boardMinute(board.date, at);

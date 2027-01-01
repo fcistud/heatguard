@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LiveLane, LiveResponse } from "../types";
 import { stretchAt } from "./board";
+import { laneKey } from "./lane";
 import { answered, changeSheets, loadSheets, noted, onShift } from "./heatSheet";
 import type { SheetAbout, SheetDay } from "./heatSheet";
 import type { Call } from "./useCalls";
@@ -28,7 +29,7 @@ export function useSheet({ scope, site, board, lanes, minute, calls }: Watch) {
     change((all) => ({ ...all, days: all.days.map((d) => (d.date === date ? with_(d) : d)) }));
   }, [change]);
 
-  const signals = lanes.map((l) => `${stretchAt(l, minute).signal} ${stretchAt(l, minute).reason}`);
+  const signals = lanes.map((l) => `${laneKey(l)} ${stretchAt(l, minute).signal} ${stretchAt(l, minute).reason}`);
   const asked = calls.map((c) => c.crew);
   const now = JSON.stringify([scope, site, board?.date, Math.floor(minute), signals, board?.reading?.at, asked]);
   useEffect(() => {

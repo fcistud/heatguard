@@ -2,7 +2,7 @@
 import type { LiveResponse, PastReading } from "../types";
 import { real } from "./clock";
 
-const KEY = "heatguard-readings";
+export const READINGS_KEY = "heatguard-readings";
 const KEEP_MS = 30 * 864e5;
 const MOST = 200;
 
@@ -10,7 +10,7 @@ type Sites = Record<string, PastReading[]>;
 
 function load(): Sites {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Sites;
+    const saved = JSON.parse(localStorage.getItem(READINGS_KEY) ?? "{}") as Sites;
     return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
   } catch {
     return {};
@@ -19,7 +19,7 @@ function load(): Sites {
 
 function store(sites: Sites): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(sites));
+    localStorage.setItem(READINGS_KEY, JSON.stringify(sites));
   } catch {
     /* private browsing: nothing is learned */
   }

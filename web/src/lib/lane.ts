@@ -22,6 +22,7 @@ export const laneKey = (lane: LiveLane) => `${lane.task} ${lane.new_arrivals}`;
 export const isArrivals = (key: string) => key.endsWith(" true");
 /** The crew on the same task. */
 export const crewKey = (key: string) => key.replace(/ true$/, " false");
+export const taskOf = (key: string) => key.replace(/ (true|false)$/, "");
 /** "All tasks", or "Blockwork, Snagging" when others do something else. */
 export const laneNames = (lanes: LiveLane[], all: LiveLane[]) =>
   lanes.length > 1 && lanes.length === all.length ? "All tasks" : lanes.map(laneName).join(", ");

@@ -4,6 +4,7 @@ import type { MeterReading, TodayHours } from "../types";
 import { DAY, localTime } from "./board";
 import type { SiteForm } from "./question";
 import { keepFor, loadFor } from "./scoped";
+import { useOthers } from "./useOthers";
 
 export interface BoardMemory {
   /** The site and the place all this belongs to. Another place has other weather, and starts afresh. */
@@ -51,20 +52,14 @@ export function useMemory(scope: string): [BoardMemory, (change: Partial<BoardMe
     keep(scope, change);
     setMemory((m) => (m.scope === scope ? { ...m, ...change } : m)); // another site may have been opened since
   }, [scope]);
+  useOthers(KEY, () => setMemory(recall(scope)));
   useEffect(() => {
-    const changed = (e: StorageEvent) => {
-      if (e.key === KEY) setMemory(recall(scope));
-    };
     const told = (e: Event) => {
       const { detail } = e as CustomEvent<Partial<BoardMemory>>;
       if (detail.scope === scope) setMemory((m) => ({ ...m, ...detail }));
     };
-    window.addEventListener("storage", changed);
     window.addEventListener(KEY, told);
-    return () => {
-      window.removeEventListener("storage", changed);
-      window.removeEventListener(KEY, told);
-    };
+    return () => window.removeEventListener(KEY, told);
   }, [scope]);
   return [memory, save];
 }

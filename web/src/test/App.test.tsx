@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api";
 import App from "../App";
+import type { Kept } from "../lib/kept";
 import { DEFAULT_FORM, saveForm } from "../lib/question";
 import { shareLink } from "../lib/view";
 import { liveAnswer, planAnswer, replayAnswer, siteCheckAnswer } from "./fixtures/answers";
@@ -90,6 +91,72 @@ describe("App", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove it from this device?" }));
     expect(screen.getByLabelText(/Site name/)).toHaveValue("Yard 9");
     expect(screen.queryByLabelText("Sites on this device")).not.toBeInTheDocument();
+  });
+
+  describe("with another window open", () => {
+    const [yard, tower] = [["yard", "Yard 9"], ["tower", "Tower 4"]].map(([id, name]) => ({ ...DEFAULT_FORM, id, name }));
+    const elsewhere = (key: string, saved: unknown) => {
+      localStorage.setItem(key, JSON.stringify(saved));
+      act(() => void window.dispatchEvent(new StorageEvent("storage", { key })));
+    };
+    const pick = (site: string) => userEvent.selectOptions(screen.getByLabelText("Sites on this device"), site);
+    /** The hours of the last question about Yard 9 today. */
+    const asked = () => vi.mocked(api.live).mock.calls.map(([q]) => q).filter((q) => q.site.name === "Yard 9" && !q.days_ahead)
+      .at(-1)?.usual.end_min;
+    beforeEach(() => {
+      vi.mocked(api.live).mockResolvedValue(liveAnswer("06:10:00"));
+      saveForm(tower);
+      saveForm(yard);
+    });
+
+    it("opens a site as that one has left it", async () => {
+      window.location.hash = "#plan";
+      render(<App />);
+      await pick("Tower 4, Dubai");
+      elsewhere("heatguard-sites", [{ ...yard, end: 1020 }, tower]);
+      expect(screen.getByLabelText(/Site name/)).toHaveValue("Tower 4");
+      expect(screen.getByLabelText("Sites on this device")).toHaveDisplayValue("Tower 4, Dubai");
+      await pick("Yard 9, Dubai");
+      expect(screen.getByLabelText("Finish")).toHaveValue("1020");
+      expect(JSON.parse(localStorage.getItem("heatguard-sites")!)).toMatchObject([{ id: "yard", end: 1020 }, { id: "tower" }]);
+    });
+
+    it("keeps the site it has open when that one removes it", async () => {
+      window.location.hash = "#plan";
+      render(<App />);
+      elsewhere("heatguard-sites", [tower]);
+      expect(screen.getByLabelText(/Site name/)).toHaveValue("Yard 9");
+      expect(screen.getByLabelText("Sites on this device")).toHaveDisplayValue("Yard 9, Dubai");
+    });
+
+    it("plans with the hours that were changed in that one", async () => {
+      window.location.hash = "#plan";
+      render(<App />);
+      await screen.findByText("Notice for the crew");
+      elsewhere("heatguard-sites", [{ ...yard, end: 1020 }, tower]);
+      await userEvent.type(screen.getByLabelText(/Site name/), "b");
+      expect(JSON.parse(localStorage.getItem("heatguard-sites")!)[0]).toMatchObject({ name: "Yard 9b", end: 1020 });
+    });
+
+    it("gives new hours to the board behind a page, and leaves the page on its own site", async () => {
+      vi.setSystemTime(new Date("2025-05-17T06:10:00+04:00"));
+      render(<App />);
+      await userEvent.click(await screen.findByRole("button", { name: "Turn on the alarm" }));
+      await userEvent.click(screen.getByRole("button", { name: "Shift plan" }));
+      await pick("Tower 4, Dubai");
+      const [kept] = JSON.parse(localStorage.getItem("heatguard-timetables")!) as Kept[];
+      expect(kept.question).toMatchObject({ site: { name: "Yard 9" }, usual: { end_min: 1080 } });
+      elsewhere("heatguard-sites", [{ ...yard, end: 1020 }, tower]);
+      elsewhere("heatguard-timetables", [
+        { ...kept, at: Date.now(), question: { ...kept.question, usual: { ...kept.question.usual, end_min: 1020 } } },
+      ]);
+      expect(screen.getByLabelText(/Site name/)).toHaveValue("Tower 4");
+      await waitFor(() => expect(asked()).toBe(1020));
+      await userEvent.click(screen.getByRole("button", { name: /^Yard 9, Dubai.*Open the live board$/ }));
+      expect(screen.getByRole("heading", { level: 1, name: "Yard 9, Dubai" })).toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem("heatguard-sites")!)[0]).toMatchObject({ id: "yard", end: 1020 });
+      vi.useRealTimers();
+    });
   });
 
   it("starts each view at its top", async () => {

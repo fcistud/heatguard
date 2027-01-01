@@ -76,6 +76,44 @@ describe("the daily heat sheet", () => {
     expect(noted(day, board, [lane(DAY)], 1081, "Tower 4").stops[1].again).toBe("Shift over");
   });
 
+  describe("when the tasks change during a stop", () => {
+    const write = (day: SheetDay, lanes: LiveLane[], minute: number, asked: string[] = []) =>
+      noted(day, { ...board, new_arrivals_as_crew: lanes.length === 1 }, lanes, minute, "Tower 4", asked);
+    const stops = ({ stops: all }: SheetDay) => all.map((s) => [s.crew, s.from_min, s.asked, s.stopped_min, s.again]);
+
+    it("goes on under the new name of the task, with one line for the stop", () => {
+      const renamed = { ...lane(DAY), task: "Steel fixing" };
+      let day = write(through([470, 481], [lane(DAY), lane(DAY, blockwork)]), [renamed, lane(DAY, blockwork)], 482.5);
+      day = write(answered(day, ["Steel fixing false"], 483), [renamed, lane(DAY, blockwork)], 661);
+      expect(stops(day)).toEqual([
+        ["Steel fixing false", 480, true, 483, "11:00"], ["Blockwork false", 480, false, null, "11:00"],
+      ]);
+      expect(day.crews.map((c) => c.name)).toEqual(["Steel fixing", "Blockwork"]);
+      expect(day.hours.map((h) => h.work["Steel fixing false"])).toEqual([60, "Too hot", "Break"]);
+      expect(stops(write(day, [lane(DAY), lane(DAY, blockwork)], 670))[0][0]).toBe(KEY); // and back again
+    });
+
+    it("ends the stop of a task that is taken off, and keeps the work it had", () => {
+      const both = [lane(DAY), lane("off:0:360 work:360:1080 off:1080:1800", blockwork)];
+      const day = write(through([470, 481], both), both.slice(1), 490);
+      expect(stops(day)).toEqual([[KEY, 480, true, null, "Off the board at 08:10"]]);
+      expect(day.crews).toHaveLength(2);
+      const at_work = write(through([400], both), both.slice(1), 410);
+      expect(at_work.hours[0].work).toEqual({ [KEY]: 40, "Blockwork false": 60 });
+    });
+
+    it("ends the stop of new arrivals who go back to work with the crew", () => {
+      const row = (spec: string) => ({ ...lane(spec), new_arrivals: true });
+      const crew = lane("off:0:360 work:360:1080 off:1080:1800");
+      const out = "off:0:360 work:360:450 stop:450:1080:new off:1080:1800";
+      let day = through([440, 451], [crew, row(out)]);
+      day = write(day, [crew], 470);
+      day = write(day, [crew], 500);
+      day = write(day, [crew, row("off:0:360 work:360:510 stop:510:1080:heat off:1080:1800")], 511);
+      expect(day.stops.map((s) => [s.from_min, s.why, s.again])).toEqual([[450, "No more hours", "07:50"], [510, "Too hot", null]]);
+    });
+  });
+
   it("puts a meter reading into the hour it was taken in", () => {
     const reading = { wbgt_c: 31.2, at: "2025-05-17T07:58+04:00", place: "sun" as const, ours_c: 30, above_c: 1.2 };
     const day = through([425, 481], [lane(DAY)], (at) => (at === 481 ? { reading } : {}));

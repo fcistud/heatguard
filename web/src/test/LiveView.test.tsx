@@ -7,6 +7,8 @@ import { api, ApiError } from "../api";
 import { LiveView } from "../components/live/LiveView";
 import type { BoardMemory } from "../lib/boardMemory";
 import { setClock } from "../lib/clock";
+import type { SheetDay } from "../lib/heatSheet";
+import type { Kept } from "../lib/kept";
 import { DEFAULT_FORM } from "../lib/question";
 import type { Entry } from "../lib/record";
 import type { LiveResponse, Stretch } from "../types";
@@ -66,6 +68,15 @@ const played = () => tones.splice(0);
 async function minutes(n: number) {
   for (let i = 0; i < n * 2; i++) await act(() => vi.advanceTimersByTimeAsync(30_000));
 }
+/** Another window of the same browser writes something down, and this one hears of it unless it is asleep. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function elsewhere(key: string, change: (saved: any) => unknown, asleep = false) {
+  localStorage.setItem(key, JSON.stringify(change(JSON.parse(localStorage.getItem(key) ?? "null"))));
+  if (!asleep) act(() => void window.dispatchEvent(new StorageEvent("storage", { key })));
+}
+/** Every crew has stopped, as somebody said at this minute. */
+const stoppedAt = (last: Record<string, object>, at: number) =>
+  Object.fromEntries(Object.entries(last).map(([key, its]) => [key, { ...its, idle: true, at }]));
 /** Long enough for a changed question to be asked and answered. */
 async function settle() {
   for (let i = 0; i < 3; i++) await act(() => vi.advanceTimersByTimeAsync(500));
@@ -90,6 +101,9 @@ const bands = () => [...document.querySelectorAll<HTMLElement>(".band")].map(
 const text = () => document.body.textContent?.replaceAll("\u00a0", " ") ?? "";
 const memory = () => (JSON.parse(localStorage.getItem("heatguard-boards") ?? "[]") as BoardMemory[])[0] ?? null;
 const recorded = () => JSON.parse(localStorage.getItem("heatguard-record") ?? "[]") as Entry[];
+/** Today's heat sheet of the only site. */
+const sheet = () =>
+  Object.values(JSON.parse(localStorage.getItem("heatguard-days") ?? "{}") as Record<string, { days: SheetDay[] }>)[0].days.at(-1)!;
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const pick = (task: string) => {
   const choice = screen.getByLabelText<HTMLSelectElement>("Tasks on the board");
@@ -715,14 +729,15 @@ describe("LiveView", () => {
     it("does not ask again about a stop when nobody went back to work in between", async () => {
       await show("08:01:00", day("work:390:420 rest:420:450:cycle work:450:480 stop:480:600:heat off:600:1800"));
       press("Everyone has stopped");
+      // No work comes after the rest, so the stop goes on through it.
       serve(withReading("08:02:00", day("work:390:420 rest:420:450:cycle work:450:480 rest:480:510:cycle stop:510:600:heat off:600:1800")));
       const sure = vi.spyOn(window, "confirm").mockReturnValue(true);
       enter("29");
-      await settle();
-      expect(word()).toBe("Rest");
-      await minutes(29);
-      expect(word()).toBe("Stop");
-      expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+      for (const wait of [1.5, 29]) {
+        await minutes(wait);
+        expect(word()).toBe("Stop");
+        expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+      }
       sure.mockRestore();
     });
 
@@ -1024,6 +1039,7 @@ describe("LiveView", () => {
         serve(renamed);
         other({ ...DEFAULT_FORM, tasks: [{ ...DEFAULT_FORM.tasks[0], name: "Rebar, level 5" }] });
         await stillCalls();
+        expect(sheet().stops.map((s) => [s.crew, s.from_min, s.again])).toEqual([["Rebar, level 5 false", 540, null]]);
         const back = liveAnswer("09:05:00");
         threeHours(back);
         serve(back);
@@ -1031,6 +1047,8 @@ describe("LiveView", () => {
         await stillCalls();
         press("Everyone has stopped");
         expect(recorded().at(-1)).toMatchObject({ what: "Everyone has stopped", task: "Rebar and formwork" });
+        expect(sheet().stops).toMatchObject([{ crew: "Rebar and formwork false", from_min: 540, asked: true, again: null }]);
+        expect(sheet().stops[0].stopped_min).toBeGreaterThan(540);
       });
 
       it("waits for an answer when the hours are changed and changed back", async () => {
@@ -1062,15 +1080,52 @@ describe("LiveView", () => {
 
       it("is over once somebody answers it in another window on the same site", async () => {
         await stopped();
-        const [seen] = JSON.parse(localStorage.getItem("heatguard-stops")!);
-        for (const crew of Object.values<{ idle: boolean }>(seen.last)) crew.idle = true;
-        localStorage.setItem("heatguard-stops", JSON.stringify([{ ...seen, calls: [] }]));
-        act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "heatguard-stops" })));
+        elsewhere("heatguard-stops", ([seen]) => [{ ...seen, last: stoppedAt(seen.last, 543), calls: [] }]);
         expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
         played();
         await minutes(15);
         expect(played()).toHaveLength(0);
         expect(recorded().filter((e) => e.what.startsWith("Stop not confirmed"))).toEqual([]);
+      });
+
+      it("goes on when another window knows only of an answer to an earlier stop", async () => {
+        await stopped();
+        elsewhere("heatguard-stops", ([seen]) => [{ ...seen, last: stoppedAt(seen.last, 490), calls: [] }]);
+        await stillCalls();
+      });
+
+      it("waits with the other window after “Not yet”", async () => {
+        await stopped();
+        elsewhere("heatguard-stops", ([seen]) => [
+          { ...seen, calls: seen.calls.map((c: object) => ({ ...c, later: Date.now() })) },
+        ]);
+        expect(screen.queryByRole("button", { name: "Not yet" })).not.toBeInTheDocument();
+        played();
+        await minutes(4);
+        expect(played()).toHaveLength(0);
+        await minutes(1.5);
+        expect(played().length).toBeGreaterThan(0);
+      });
+
+      it("has waited no longer because somebody put this device's clock right", async () => {
+        vi.setSystemTime(new Date("2025-05-17T08:28:00+04:00"));
+        setClock(new Date("2025-05-17T08:58:00+04:00").toUTCString());
+        const answer = liveAnswer("08:58:00");
+        threeHours(answer);
+        serve(answer, 30 * 60_000);
+        await open("");
+        await minutes(3);
+        expect(word()).toBe("Stop");
+        vi.setSystemTime(new Date("2025-05-17T09:01:00+04:00"));
+        serve(answer);
+        await settle();
+        await minutes(1);
+        expect(word()).toBe("Stop");
+        expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
+        const waited = () => recorded().map((e) => e.what).filter((what) => what.startsWith("Stop not confirmed"));
+        expect(waited()).toEqual([]);
+        await minutes(4);
+        expect(waited()).toEqual(["Stop not confirmed after 5 minutes"]);
       });
 
       it("is not called once more by the touch that answers it", async () => {
@@ -1148,6 +1203,79 @@ describe("LiveView", () => {
       });
     });
 
+    describe("with another window open on the same site", () => {
+      /** The other window puts up another day for the only crew, now. Its forecast can be older than the one here. */
+      const putUp = (spec: string, question = {}, at = Date.now()) => elsewhere("heatguard-timetables", ([kept]: Kept[]) => {
+        const answer = structuredClone(kept.answer);
+        day(spec)(answer);
+        return [{ ...kept, at, up: Date.now(), question: { ...kept.question, ...question }, answer: { ...answer, now: here(at) } }];
+      });
+      const here = (at = Date.now()) => `${new Date(at + 4 * 3600e3).toISOString().slice(0, 19)}+04:00`;
+
+      it("stops when that one does, and is answered with it", async () => {
+        await show("08:59:00", day("work:360:1080 off:1080:1800"));
+        await soundOn();
+        await minutes(1);
+        putUp("work:360:540 stop:540:1080:heat off:1080:1800"); // a hotter forecast, which it asked for first
+        expect(word()).toBe("Stop");
+        await minutes(0.5);
+        expect(screen.getByRole("button", { name: "Everyone has stopped" })).toBeInTheDocument();
+        elsewhere("heatguard-stops", ([seen]) => [{ ...seen, last: stoppedAt(seen.last, 540.6), calls: [] }]);
+        played();
+        await minutes(3);
+        expect(word()).toBe("Stop");
+        expect(screen.queryByRole("button", { name: "Everyone has stopped" })).not.toBeInTheDocument();
+        expect(played()).toEqual([]);
+      });
+
+      it("goes back to work when the supervisor says so in that one", async () => {
+        const held = "work:360:540 stop:540:600:heat work:600:1080 off:1080:1800";
+        await show("09:02:00", day(held));
+        press("Everyone has stopped");
+        await minutes(1);
+        putUp("work:360:540 stop:540:543:heat work:543:1080 off:1080:1800", {}, Date.now() - 4 * 60_000);
+        expect(word()).toBe("Work");
+        await minutes(1);
+        expect(sheet().stops.map((s) => [s.from_min, s.again])).toEqual([[540, "09:03"]]);
+        expect(recorded().map((e) => e.what).filter((w) => w.startsWith("Stop"))).toHaveLength(1);
+      });
+
+      it("takes over the hours that were changed in that one", async () => {
+        const form = { ...DEFAULT_FORM, id: "a1" };
+        const answer = liveAnswer("09:00:00");
+        alone(answer);
+        serve(answer);
+        const { onChange } = await open("2025-05-17T09:00:00", form);
+        localStorage.setItem("heatguard-sites", JSON.stringify([{ ...form, end: 1020 }]));
+        putUp("work:360:1020 off:1020:1800");
+        expect(onChange).not.toHaveBeenCalled(); // that board still has the hours shown here
+        const [{ question }] = JSON.parse(localStorage.getItem("heatguard-timetables")!) as Kept[];
+        putUp("work:360:1020 off:1020:1800", { usual: { ...question.usual, end_min: 1020 } });
+        expect(onChange).toHaveBeenCalledWith({ ...form, end: 1020 });
+      });
+
+      it("knows that a reading waits for the server, also when that one has worked it in by itself", async () => {
+        await show("09:20:00", day("work:360:660 off:660:1800"));
+        offline();
+        await minutes(6);
+        expect(text()).toContain("No connection since 09:20.");
+        const reading = { wbgt_c: 33.5, at: new Date().toISOString(), place: "sun" };
+        elsewhere("heatguard-timetables", ([kept]: Kept[]) => {
+          const answer = structuredClone(kept.answer);
+          day("work:360:560 stop:560:660:heat off:660:1800")(answer);
+          answer.reading = { ...reading, place: "sun", at: here(), ours_c: 27, above_c: 6.5, offline: true };
+          return [{ ...kept, at: Date.now(), up: Date.now(), question: { ...kept.question, reading }, answer }];
+        });
+        elsewhere("heatguard-boards", () => [{ scope: "dubai", reading, read_at: here(), waits: true }]);
+        expect(word()).toBe("Stop");
+        expect(text()).toContain("No connection since 09:26.");
+        await settle();
+        expect(text()).toContain("No connection since 09:26.");
+        expect(memory().waits).toBe(true);
+        expect(localStorage.getItem("heatguard-readings")).toBeNull(); // only the server knows what there is to learn
+      });
+    });
+
     describe("with a stop that began while nobody looked", () => {
       const asks = () => screen.queryByRole("button", { name: "Everyone has stopped" }) !== null;
       const again = (time: string, change: (answer: LiveResponse) => void) => {
@@ -1196,6 +1324,46 @@ describe("LiveView", () => {
           expect(asks()).toBe(asked_again);
         },
       );
+
+      it("leaves out what another window did while this one slept", async () => {
+        localStorage.setItem("heatguard-alarm", "on");
+        await show("08:50:00", threeHours);
+        const now = new Date("2025-05-17T09:20:00+04:00");
+        elsewhere("heatguard-stops", ([seen]) => [{ ...seen, last: stoppedAt(seen.last, 541), calls: [] }], true);
+        elsewhere("heatguard-seen", ([seen]) => [{ ...seen, minute: 559.8, at: +now - 12_000 }], true);
+        vi.setSystemTime(now);
+        await settle();
+        await minutes(1);
+        expect(word()).toBe("Stop");
+        expect(asks()).toBe(false);
+        played(); // the change of signal, once
+        await minutes(3);
+        expect(played()).toEqual([]);
+        expect(recorded().map((e) => e.what).filter((what) => what.startsWith("No board open"))).toEqual([]);
+      });
+
+      it("asks new arrivals who went back to work with the crew", async () => {
+        const both = (row: string | null) => (answer: LiveResponse) => {
+          const crew = { ...answer.lanes[0], stretches: cut("work:360:1080 off:1080:1800"), drinks: [] };
+          answer.lanes = [crew, ...(row ? [{ ...crew, new_arrivals: true, new_arrival_day: 1, stretches: cut(row) }] : [])];
+          answer.new_arrivals_as_crew = row === null;
+        };
+        const then = async (time: string, row: string | null) => {
+          const answer = liveAnswer(time);
+          both(row)(answer);
+          serve(answer);
+          await minutes(5.5);
+        };
+        await show("08:59:00", both("work:360:540 stop:540:1080:new off:1080:1800"));
+        await minutes(1.5);
+        press("Everyone has stopped");
+        expect(asks()).toBe(false);
+        await then("09:05:00", null); // cool enough for them to work as the crew does
+        expect(word()).toBe("Work");
+        await then("09:10:00", "work:360:545 stop:545:1080:heat off:1080:1800");
+        expect(bands()).toEqual(["New arrivals: Rebar and formwork: Stop", "Rebar and formwork: Work"]);
+        expect(asks()).toBe(true);
+      });
 
       it("does not ask when the shift has yet to begin", async () => {
         await show("08:00:00", day("off:0:450 stop:450:540:heat work:540:660 off:660:1800"));

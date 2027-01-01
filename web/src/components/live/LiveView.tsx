@@ -10,10 +10,11 @@ import { hoursNow, placeOf, readingNow, scopeOf, useMemory, usePicked } from "..
 import { real } from "../../lib/clock";
 import { exampleDay } from "../../lib/heatSheet";
 import { carryOn, SOME_MIN } from "../../lib/hour";
+import { boardOf, keptFor, TIMETABLES_KEY } from "../../lib/kept";
 import type { SiteForm } from "../../lib/question";
-import { formProblem, liveQuestion, siteName, usualBlocks } from "../../lib/question";
+import { formProblem, liveQuestion, savedSites, siteName, usualBlocks } from "../../lib/question";
 import { laneKey, laneName, laneNames, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
-import { forgetReadings, learnFrom, pastReadings } from "../../lib/readings";
+import { forgetReadings, learnFrom, pastReadings, READINGS_KEY } from "../../lib/readings";
 import { download, toCsv } from "../../lib/record";
 import { signIcon } from "../../lib/sign";
 import { hhmm, longDay, spans } from "../../lib/time";
@@ -22,6 +23,7 @@ import type { Watched } from "../../lib/useAlarm";
 import { asksNow, NOT_YET_MS, useCalls } from "../../lib/useCalls";
 import { useFullScreen } from "../../lib/useFullScreen";
 import { askFor, missedBy, SLOW_MS, useLive } from "../../lib/useLive";
+import { useOthers } from "../../lib/useOthers";
 import { useRecord } from "../../lib/useRecord";
 import { useSheet } from "../../lib/useSheet";
 import { useTick } from "../../lib/useTick";
@@ -165,6 +167,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
   const [only, setTask] = usePicked(replay === null ? scope : `${scope} replay`);
   const [taught, setTaught] = useState(() => ({ scope, past: pastReadings(scope) }));
   if (taught.scope !== scope) setTaught({ scope, past: pastReadings(scope) });
+  useOthers(READINGS_KEY, () => setTaught({ scope, past: pastReadings(scope) }));
   const [editing, setEditing] = useState<SiteForm | null>(null);
   const [tape, setTape] = useState<Tape | null>(null);
   const [refusal, setRefusal] = useState<{ scope: string; why: string } | null>(null);
@@ -193,6 +196,14 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
     past: taught.past,
   };
   const live = useLive(scope, whole ? liveQuestion(form, extras, replay) : null, now);
+  // Another window has changed this site's hours or tasks, and its board already goes by them.
+  useOthers(TIMETABLES_KEY, () => {
+    const theirs = savedSites().find((s) => s.id === form.id && placeOf(s) === placeOf(form));
+    if (playing || !theirs) return;
+    const [mine, next] = [form, theirs].map((f) => boardOf(liveQuestion(f, extras)));
+    const kept = keptFor(scope, liveQuestion(theirs, extras), real());
+    if (next !== mine && kept?.scope === scope && boardOf(kept.question) === next) onChange(theirs);
+  });
   const answer = whole && live.answer && (live.answer.now === null) === playing ? live.answer : null;
 
   // The clock: the server's time at the site, carried on by this device, or the tape of a replay.
@@ -328,8 +339,9 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
       setMeasuring(false);
     }
   };
-  // A reading that waited for a connection is learned from as soon as the server has worked it in.
-  const arrived = memory.waits && !live.missed && live.question?.reading?.at === memory.reading?.at ? live.answer : null;
+  // A reading that waited for a connection is learned from as soon as the server, and not another window, has worked it in.
+  const arrived = memory.waits && !live.missed && !live.answer?.reading?.offline &&
+    live.question?.reading?.at === memory.reading?.at ? live.answer : null;
   useEffect(() => {
     if (!arrived?.reading) return;
     setTaught({ scope, past: learnFrom(scope, arrived) });
@@ -459,7 +471,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay, behin
               type="button"
               onClick={() => {
                 alarm.hush();
-                stops.answer(keys);
+                stops.answer(keys, minute);
                 if (!playing) sheet.answer(board.date, keys, minute);
                 record.write("Everyone has stopped", laneNames(g.lanes, all));
               }}

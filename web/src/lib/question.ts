@@ -258,7 +258,7 @@ export function liveQuestion(form: SiteForm, extras: LiveExtras = {}, replayOn: 
   };
 }
 
-const SITES_KEY = "heatguard-sites";
+export const SITES_KEY = "heatguard-sites";
 /** From when a browser kept one site only. */
 const OLD_KEY = "heatguard-site";
 const MOST_SITES = 12;

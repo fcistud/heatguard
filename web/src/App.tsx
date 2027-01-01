@@ -9,9 +9,10 @@ import { Brand } from "./components/ui/Brand";
 import { Notice } from "./components/ui/Notice";
 import type { SiteForm } from "./lib/question";
 import {
-  forgetSite, fromLink, loadForm, newSite, savedSites, saveForm, siteName, usualBlocks,
+  forgetSite, fromLink, loadForm, newSite, savedSites, saveForm, siteName, SITES_KEY, usualBlocks,
 } from "./lib/question";
 import { spans } from "./lib/time";
+import { useOthers } from "./lib/useOthers";
 import type { View } from "./lib/view";
 import { useView } from "./lib/view";
 
@@ -52,6 +53,13 @@ export default function App() {
   /** The board whose alarm is on goes on behind the other pages, with the site and the hours it had. */
   const [watched, setWatched] = useState<SiteForm | null>(null);
   const behind = view !== "live";
+  // Another window has changed a site. The live board sees for itself whether that one's board goes by it already.
+  useOthers(SITES_KEY, () => {
+    const saved = savedSites();
+    const theirs = saved.find((s) => s.id === form.id);
+    if (behind && theirs) setForm(theirs);
+    setSites([theirs ?? form, ...saved.filter((s) => s.id !== form.id)]);
+  });
   const toBoard = () => {
     if (watched && watched.id !== form.id) open(sites.find((s) => s.id === watched.id) ?? watched);
     go("live");
@@ -106,7 +114,8 @@ export default function App() {
           className={behind ? "sticky top-0 z-40 print:hidden" : `${PAGE} pb-16`}
         >
           <LiveView
-            form={behind && watched ? watched : form} onChange={change} sites={picker} replay={replay} onReplay={replayDay}
+            form={behind && watched ? watched : form} onChange={behind ? setWatched : change}
+            sites={picker} replay={replay} onReplay={replayDay}
             behind={behind} onOpen={toBoard} onWatch={setWatched}
           />
         </div>

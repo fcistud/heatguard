@@ -92,6 +92,7 @@ web/src/
   lib/alarm.ts, useAlarm.ts, sign.ts   # the sounds, when they play, and the four shapes
   lib/boardMemory.ts, kept.ts, record.ts   # what this browser keeps: sites, readings, today's hours, the record
   lib/scoped.ts, useCalls.ts           # the same for each board apart, and which stops still need an answer
+  lib/useOthers.ts         # hears of a change in another window: all windows on a site show one board
   lib/heatSheet.ts, useSheet.ts        # the daily heat sheet
   lib/meterLog.ts, meterCells.ts       # reads a pasted log, and says what it read or why it can't
   lib/meterMatch.ts                    # counts what the board missed
