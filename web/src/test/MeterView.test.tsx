@@ -102,6 +102,93 @@ describe("MeterView", () => {
     await waitFor(() => expect(meterCheck.mock.calls.at(-1)?.[0].days[0].date).toBe("2026-03-06"));
   });
 
+  describe("says how it read the log", () => {
+    const lines = () =>
+      within(screen.getByRole("list", { name: "How the log was read" })).queryAllByRole("listitem")
+        .map((li) => (li.textContent ?? "").replace(/\s+/g, " ").trim());
+    const sent = () => meterCheck.mock.calls[meterCheck.mock.calls.length - 1][0].days;
+    const turn = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const read = async (text: string, form = DEFAULT_FORM) => {
+      meterCheck.mockResolvedValue(answer());
+      show(form);
+      compare(text);
+      await heading();
+    };
+    const DAY = "14/06/2026";
+
+    it("only when there is something to say", async () => {
+      await read(`Date\tTime\tWBGT\n${DAY}\t12:00\t32.4\n${DAY}\t13:00\t33.1`);
+      expect(lines()).toEqual([]);
+    });
+
+    it("takes the hours after noon as the afternoon, or as they stand", async () => {
+      await read(`Date\tTime\tWBGT\n${DAY}\t11:00\t31\n${DAY}\t12:00\t32\n${DAY}\t1:00\t33`);
+      expect(lines()).toEqual([
+        "The times do not say AM or PM. Those after noon are read as the afternoon, so 1:00 is 13:00. Read them as they stand",
+      ]);
+      turn("Read them as they stand");
+      await waitFor(() => expect(sent()[0].readings).toEqual([[60, 33], [660, 31], [720, 32]]));
+      expect(lines()).toEqual([
+        "The times do not say AM or PM. They are read as they stand, so 1:00 is early in the morning. " +
+        "Read those after noon as the afternoon",
+      ]);
+      turn("Read those after noon as the afternoon");
+      await waitFor(() => expect(lines()[0]).toContain("so 1:00 is 13:00"));
+    });
+
+    it("names the column of WBGT, and reads the log by another", async () => {
+      await read(`Date\tTime\tWBGT min\tWBGT max\tWBGT avg\n${DAY}\t12:00\t30\t34\t32`);
+      expect(lines()).toEqual(["The figures are from the column “WBGT avg”. Use “WBGT min”Use “WBGT max”"]);
+      turn("Use “WBGT max”");
+      await waitFor(() => expect(sent()[0].readings).toEqual([[720, 34]]));
+      expect(lines()).toEqual(["The figures are from the column “WBGT max”. Use “WBGT min”Use “WBGT avg”"]);
+    });
+
+    it("changes times in UTC to the site’s, which another country has to give itself", async () => {
+      await read("timestamp,wbgt\n2026-06-14T10:00:00Z,33", { ...DEFAULT_FORM, key: "doha" });
+      expect(lines()).toEqual(["The times were in UTC and were changed to the site’s time: 10:00 became 13:00."]);
+      expect(sent()).toEqual([{ date: "2026-06-14", readings: [[780, 33]] }]);
+    });
+
+    it("refuses times in UTC where the site’s clock is not known", () => {
+      show({ ...DEFAULT_FORM, key: "", lat: "30", lon: "31", country: "ZZ" });
+      compare("timestamp,wbgt\n2026-06-14T10:00:00Z,33");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The times are marked UTC, and we do not know the clock of a site in another country. Change them to the site’s own time",
+      );
+    });
+
+    it.each([
+      [
+        `Date\tTime\tWBGT\n${DAY}\t23:00\t30\n\t00:00\t29`,
+        ["The log goes past midnight without a new date. We put 00:00 on 15 June 2026."],
+      ],
+      [`Date\tTime\tReading\n${DAY}\t12:00\t32`, ["The heading “Reading” does not say WBGT. The figures are read as WBGT."]],
+      [`Date\tTime\t\n${DAY}\t12:00\t32`, ["No heading says WBGT. The figures are read as WBGT."]],
+      [
+        `Date\tTime\tWBGT\n${DAY}\t12:00\t32\n15/06\t12:00\t33`,
+        ["Some dates have no year. We took it from the dates around them, so “15/06” is 15 June 2026."],
+      ],
+      [
+        `Date\tTime\tWBGT\n${[8, 9, 10, 11, 12].map((h) => `${DAY}\t${h}:00\t30\n`).join("")}#####\t13:00\t30`,
+        ["1 line had no reading that we could use, such as “##### 13:00 30”. The date could not be read: “#####”."],
+      ],
+      [`Date\tTime\tWBGT °F\n${DAY}\t12:00\t90`, ["Figures in °F were converted to °C."]],
+    ])("in one line for %j", async (text, said) => {
+      await read(text);
+      expect(lines()).toEqual(said);
+    });
+
+    it("refuses a log of something else, and one that loses many dates", () => {
+      show();
+      compare(`Date\tTime\tAir temp\n${DAY}\t12:00\t41`);
+      expect(screen.getByRole("alert")).toHaveTextContent("The figures are marked “Air temp”. This check needs the WBGT");
+      compare(`Date\tTime\tWBGT\n${DAY}\t12:00\t32\n########\t12:00\t30`);
+      expect(screen.getByRole("alert")).toHaveTextContent("We could not read the date “########”. Make the column of dates wider");
+      expect(meterCheck).not.toHaveBeenCalled();
+    });
+  });
+
   it("takes a pasted log without a button, and a file", async () => {
     meterCheck.mockResolvedValue(answer());
     const { unmount } = show();
