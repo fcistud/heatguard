@@ -28,8 +28,9 @@ To see it with working links, run `uv run scripts/run_demo.sh` from the reposito
   `python scripts/check_guardrail_copy.py`.
 - **Keep the board like the real one.** The same test compares their colours, shapes and sounds.
 - **Take new pictures** when the board or the planner changes.
-  - The board, in a replay of that day with the alarm on and full screen: resting at 07:36 on a tablet,
-    1280 × 800 (`board-tablet.webp`), and at the 10:00 stop on a phone, 390 × 844 (`board-phone.webp`).
+  - The board, in a replay of that day with the three tasks of the default form, Hindi and Urdu, the alarm on and
+    full screen: at 08:18 on a tablet, 1280 × 800 (`board-tablet.webp`), and at the 10:00 stop on a phone,
+    390 × 844 (`board-phone.webp`).
   - The default Dubai form on "Last summer's hottest", with the site name "Tower 4", six new arrivals and a
     made-up phone number: the planner at 1440 × 1102 (`planner.webp`) and 390 × 858 (`planner-phone.webp`),
     the printed notice (`notice-*.webp`) and the printed season report (`report-*.webp`).

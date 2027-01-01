@@ -7,7 +7,7 @@ published limits for the job and the local midday ban, and shows one signal: wor
 alarm sounds when the signal changes. A shift planner stands behind it, and moves the work to the hours when
 those limits allow more of it.
 
-![The live board on a tablet. It says REST in black on amber and in five more languages, with 24 minutes left. Below it are the times of the next work, drink, rest and stop.](landing/img/board-tablet.webp)
+![The live board on a tablet. Three tasks, one under the other: Rebar and formwork says REST on amber with 42 minutes left, Blockwork DRINK on blue with 2, Snagging WORK on green with 2 hours 12. Each also says it in Hindi and Urdu.](landing/img/board-tablet.webp)
 
 [Demo](https://heatguard-5ysoalxi5q-uc.a.run.app/dashboard/) · [What we claim](docs/ROI_AND_CLAIMS.md) · [Scope guardrail](docs/SCOPE_GUARDRAIL.md)
 
