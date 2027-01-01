@@ -54,7 +54,9 @@
     <p>Our model also assumes a black globe 5 cm across. The standard one is 15 cm, and reads higher in strong sun.</p>
 
     <h3 id="right-now">How close it is right now</h3>
-    <p>The live board does not leave the forecast alone. In the Gulf it takes the difference between what the nearest airport measures and what we had forecast for that airport, and adds up to 60% of it at the site: less with every kilometre, and nothing from 60 km. In Singapore, which publishes WBGT every 15 minutes, the highest of the three nearest government meters takes the place of our figure. A reading from the site’s own meter overrides both, and fades out over three hours.</p>
+    <p>The live board does not leave the forecast alone. In the Gulf it takes the difference between what the nearest airport measures and what we had forecast for that airport, and adds up to 60% of it at the site: less with every kilometre, and nothing from 60 km. In Singapore, which publishes WBGT every 15 minutes, the highest of the three nearest government meters takes the place of our figure. A reading from the site’s own meter overrides both, and its effect fades over the next six hours.</p>
+    <p>Some places keep reading hotter than the forecast, such as a walled yard. If the meter’s readings of the last 30 days show that, the board adds part of the difference on the days after. The past never lowers the figure.</p>
+    <p>An estimate can be too low, so the board and the plan for the coming days act half a degree early: they treat an estimate of 29.8 °C as 30.3 °C. Right after a meter reading nothing is added, and the margin comes back over an hour.</p>
     <p>We tried that at places that have an instrument of their own, as if each were a site:</p>
     <table>
       <caption>Share of working time in which our WBGT was close to the instrument’s</caption>
@@ -72,20 +74,21 @@
     <p>It was still too cool when it was hottest, even after a reading on the spot. The claims page has <a href="https://github.com/fcistud/heatguard/blob/main/docs/ROI_AND_CLAIMS.md#how-close-the-boards-figure-for-right-now-is">what this test cannot settle</a>.</p>
 
     <h2 id="work-rest">Work and rest in each hour</h2>
-    <p>Published tables say how much of an hour a person can work, given the heat, the job, and whether they are used to it. The hotter it is or the harder the job, the more rest.</p>
-    <table>
-      <caption>Highest WBGT, in °C, for people used to the heat (ACGIH TLV)</caption>
+    <p>Published limits say how much of an hour a person can work, given the heat, the job, and whether they are used to it. The hotter it is or the harder the job, the more rest.</p>
+    <p>HeatGuard uses the screening tables of ACGIH, the American association of industrial hygienists: the TLV for people used to the heat and the Action Limit for people who are not. They are copyrighted, so they are not printed here. <a href="https://www.cdc.gov/niosh/docs/2016-106/">NIOSH</a>, a US government institute, publishes formulas for the same limits that anyone may use. With a work rate of M watts, averaged over the hour with its rest, the highest WBGT is 56.7 − 11.5 × log<sub>10</sub>(M) for people used to the heat, and 59.9 − 14.1 × log<sub>10</sub>(M) for the others.</p>
+    <table id="niosh">
+      <caption>Highest WBGT, in °C, for people used to the heat, worked out from the NIOSH formula</caption>
       <thead><tr><th scope="col">Each hour</th><th scope="col" class="n">Light</th><th scope="col" class="n">Moderate</th><th scope="col" class="n">Heavy</th><th scope="col" class="n">Very heavy</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Work all hour</th><td class="n">31.0</td><td class="n">28.0</td><td class="n">–</td><td class="n">–</td></tr>
-        <tr><th scope="row">Work 45 min</th><td class="n">31.0</td><td class="n">29.0</td><td class="n">27.5</td><td class="n">–</td></tr>
-        <tr><th scope="row">Work 30 min</th><td class="n">32.0</td><td class="n">30.0</td><td class="n">29.0</td><td class="n">28.0</td></tr>
-        <tr><th scope="row">Work 15 min</th><td class="n">32.5</td><td class="n">31.5</td><td class="n">30.5</td><td class="n">30.0</td></tr>
+        <tr><th scope="row">Work all hour</th><td class="n">30.8</td><td class="n">28.2</td><td class="n">–</td><td class="n">–</td></tr>
+        <tr><th scope="row">Work 45 min</th><td class="n">31.2</td><td class="n">29.0</td><td class="n">27.6</td><td class="n">–</td></tr>
+        <tr><th scope="row">Work 30 min</th><td class="n">31.8</td><td class="n">30.1</td><td class="n">28.8</td><td class="n">27.9</td></tr>
+        <tr><th scope="row">Work 15 min</th><td class="n">32.3</td><td class="n">31.3</td><td class="n">30.5</td><td class="n">29.8</td></tr>
       </tbody>
     </table>
-    <p>HeatGuard takes the first row, from the top, whose limit is at or above the current WBGT. It does not interpolate between rows. Above the last row, work stops.</p>
-    <p>A second table, the Action Limit, applies to people who are not used to the heat. It is about 3 °C stricter throughout: moderate work all hour, for example, up to 25.0 °C.</p>
-    <p>A dash means that the standard gives no WBGT at which that much work is fine. So heavy work stays at 45 minutes an hour, and very heavy work at 30, until WBGT falls below the Action Limit.</p>
+    <p>These assume 180, 300, 415 and 520 W of work, and 115 W at rest. Every limit in the code is within a quarter of a degree of the formula.</p>
+    <p>HeatGuard takes the first row, from the top, whose limit is at or above the current WBGT. It does not interpolate between rows. Above the last row, work stops. The Action Limit is about 3 °C stricter throughout.</p>
+    <p>A dash means that the ACGIH table gives no WBGT at which that much work is fine. So heavy work stays at 45 minutes an hour, and very heavy work at 30, until WBGT falls below the Action Limit.</p>
 
     <h2 id="hydration">Water and strain</h2>
     <p>A model of the body’s heat balance predicts how much a person will sweat, and so how much they should drink, and how long they can work before they overheat.</p>
@@ -117,12 +120,12 @@
       <li><strong>Drink</strong> comes every 20 minutes in the heat, for two minutes, and once an hour when it is cool.</li>
       <li><strong>Stop</strong> means that a ban is on, that the limits allow no work at all, or that body heat would build up too far. A half hour that we have no weather for is a stop too.</li>
     </ul>
-    <p>It uses the same limits and the same body model as the plan, so the two cannot disagree. Each task has its own timetable, and so do new arrivals. The board asks for fresh weather every five minutes. A new forecast can bring a stop forward, but it never calls a resting crew back early.</p>
+    <p>It uses the same limits and the same body model as the plan. In the same half hour the two can still differ by one step, because the plan has the crew do its tasks in turn and the board times each task as if it went on all day. Each task has its own timetable, and so do new arrivals. The board asks for fresh weather every five minutes. A new forecast can bring a stop forward, but it never calls a resting crew back early.</p>
 
     <h2 id="plan">A whole shift: how a plan is chosen</h2>
     <p>A crew needs one start, one break and one finish that hold for several days, and the hard jobs should get the cool hours. HeatGuard tries the possible shifts and keeps the one that fits the most work.</p>
     <p>It splits each day into half hours. A half hour that touches a ban is worth nothing. Every other one is worth the minutes that the hourly limits allow for each job. For each shift pattern inside the site’s own limits, it assigns jobs to half hours (<code>scipy.optimize.linear_sum_assignment</code>) and scores the result. Small penalties for moving the start, splitting the shift or working at night keep it from changing a crew’s day for a few minutes’ gain.</p>
-    <p>Then it runs the ISO 7933 body model through the whole shift, half hour by half hour, and adds rest until core temperature stays under 38 °C. It also adds up sweat since the last long break, and warns if a crew would lose more than 5% of body mass. No block of work is longer than five hours.</p>
+    <p>Then it runs the ISO 7933 body model through the whole shift, half hour by half hour, and adds rest where core temperature would build up past 38 °C. That check takes the average of each half hour, so for a few minutes before a rest the body can be a little warmer. It also adds up sweat since the last long break, and warns if a crew would lose more than 5% of body mass. No block of work is longer than five hours.</p>
     <p>New arrivals get a share of that shift: 20% of it in the heat on day one, 100% on day five. Singapore’s example is slower, so plans there use it: two hours in the sun on each of the first two days, then an hour more each day. On some days no hour is cool enough for new arrivals, and the plan keeps them out of the heat. On a cool day they work as the crew does.</p>
 
     <h2 id="compliance">The record</h2>

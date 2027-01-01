@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import type { LiveLane, LiveResponse, MeterReading } from "../../types";
 import { api } from "../../api";
 import {
-  boardMinute, clock as clockText, DAY, endAt, grouped, heatAt, lasting, lastWork, localTime, lostToHeat, signalAt, SIGNALS, startNow,
-  stretchAt,
+  boardMinute, clock as clockText, DAY, endAt, grouped, heatAt, lasting, lastWork, localTime, lostToHeat, readingDue, signalAt,
+  SIGNALS, startNow, stretchAt,
 } from "../../lib/board";
 import type { Group } from "../../lib/board";
 import { hoursNow, placeOf, readingNow, scopeOf, useMemory } from "../../lib/boardMemory";
+import { exampleDay } from "../../lib/heatSheet";
 import type { SiteForm } from "../../lib/question";
 import { formProblem, liveQuestion, siteName, usualBlocks } from "../../lib/question";
 import { laneKey, laneName, laneNames, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
@@ -21,6 +22,7 @@ import { useCalls } from "../../lib/useCalls";
 import { useFullScreen } from "../../lib/useFullScreen";
 import { useLive } from "../../lib/useLive";
 import { useRecord } from "../../lib/useRecord";
+import { useSheet } from "../../lib/useSheet";
 import { since, useTick } from "../../lib/useTick";
 import { shareLink } from "../../lib/view";
 import { SiteFormPanel } from "../plan/SiteFormPanel";
@@ -31,6 +33,7 @@ import { Twice } from "../ui/Twice";
 import { Band } from "./Band";
 import { HeatBar, Limits, Meter } from "./Conditions";
 import { DayLanes } from "./DayLanes";
+import { HeatSheet } from "./HeatSheet";
 import { Ill } from "./Ill";
 import { TaskPick } from "./Names";
 import { Panel } from "./Panel";
@@ -45,6 +48,8 @@ const SOON_MIN = 5;
 const BLINK_MS = 4000;
 /** An answer older than this no longer counts as the weather now. */
 const OLD_MS = 10 * 60_000;
+/** A meter reading this late goes on record as missed. */
+const LATE_MIN = 15;
 
 /** A replay's own clock. */
 interface Tape {
@@ -155,6 +160,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   const [tape, setTape] = useState<Tape | null>(null);
   const [meterProblem, setMeterProblem] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [full, openFull, closeFull] = useFullScreen();
   const playing = replay !== null;
   const now = useTick(playing ? 200 : 500);
@@ -237,9 +243,12 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   const changed = useJustChanged(showing, Object.fromEntries(crews.map((c) => [c.key, c.now.signal])), clock);
   const calling = calls.filter((c) => c.later === null || clock - c.later >= NOT_YET_MS).map((c) => c.crew);
   const blinks = (g: Group) => g.lanes.some((l) => changed.includes(laneKey(l)) || calling.includes(laneKey(l)));
+  const due = board && !playing && memory.hourly ? readingDue(board, memory.read_at, minute) : null;
+  const unread = due === null || minute < due + LATE_MIN ? null : due + 60 * Math.floor((minute - due - LATE_MIN) / 60);
   const record = useRecord({
-    scope, site: where, board: playing ? null : board, minute, clock, crews: playing ? [] : crews, calls,
+    scope, site: where, board: playing ? null : board, minute, clock, crews: playing ? [] : crews, calls, unread,
   });
+  const sheet = useSheet({ scope, site: where, board: playing ? null : board, lanes: all, minute, calls: stops.calls });
 
   const words = (board?.words ?? []).filter((w) => form.languages.includes(w.code))
     .sort((a, b) => form.languages.indexOf(a.code) - form.languages.indexOf(b.code));
@@ -248,6 +257,13 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   const sign = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLInputElement>(null);
   const toSign = () => sign.current?.scrollIntoView?.({ block: "nearest" });
+  const toMeter = () => {
+    closeFull();
+    window.setTimeout(() => {
+      meter.current?.scrollIntoView?.({ block: "center" });
+      meter.current?.focus({ preventScroll: true });
+    });
+  };
   const measure = async (reading: MeterReading) => {
     setMeasuring(true);
     setMeterProblem(null);
@@ -261,7 +277,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
         `At ${reading.wbgt_c.toFixed(1)} °C WBGT the board would end the stop for ${laneNames(freed, all)}. Is the reading right?`,
       )) return;
       setTaught({ scope, past: learnFrom(scope, next) });
-      save({ reading });
+      save({ reading, read_at: next.reading?.at ?? null });
       record.write(`Meter reading ${reading.wbgt_c.toFixed(1)} °C ${WHERE[reading.place]}`);
       toSign();
     } catch (e) {
@@ -472,6 +488,11 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                   : `last work before the stop at ${hhmm(group[0].stop_min)}. Finish by ${hhmm(group[0].finish_min)} and leave it safe.`}
               </Strip>
             ))}
+            {due !== null && minute >= due && (
+              <Strip action={{ label: "Enter it", onClick: toMeter }}>
+                Meter reading due since {hhmm(due)}. Until it is in, go by the site’s own heat rule.
+              </Strip>
+            )}
             {answers.length > 0 && (
               <div className="answers" role="group" aria-label="Has everyone stopped?">
                 {answers.map((g) => {
@@ -492,6 +513,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                         onClick={() => {
                           alarm.hush();
                           stops.answer(keys);
+                          sheet.answer(board.date, keys, minute);
                           record.write("Everyone has stopped", laneNames(g.lanes, all));
                         }}
                       >
@@ -534,10 +556,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
 
           <HeatBar
             answer={board} lanes={shown} minute={minute}
-            onMeter={playing ? undefined : () => {
-              meter.current?.scrollIntoView({ block: "center" });
-              meter.current?.focus({ preventScroll: true });
-            }}
+            onMeter={playing ? undefined : toMeter}
           />
 
           <DayLanes
@@ -566,10 +585,22 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
           <div className="mt-12 grid gap-x-16 gap-y-12 lg:grid-cols-2">
             <div className="min-w-0 space-y-12 max-lg:order-last">
               <Limits lanes={shown} minute={minute} />
-              {!playing && (
+              {playing ? (
+                <section>
+                  <h2 className="text-2xl">Daily heat sheet</h2>
+                  <p className="mt-2 max-w-[60ch]">
+                    One page a day for the site’s safety file: the heat hour by hour, the work allowed, every stop and when
+                    everyone had stopped.
+                  </p>
+                  <button type="button" className="btn mt-4" onClick={() => setSheetOpen(true)}>
+                    See the sheet for this day
+                  </button>
+                </section>
+              ) : (
                 <Record
                   entries={record.today}
                   onDownload={() => download(`heatguard-record-${board.date}.csv`, toCsv(record.all))}
+                  onSheet={sheet.days.length ? () => setSheetOpen(true) : undefined}
                 />
               )}
             </div>
@@ -579,13 +610,14 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                   key={board.reading?.at ?? ""} field={meter} busy={measuring} problem={meterProblem}
                   used={board.reading !== null} onReading={measure} kept={taught.past.length}
                   onForget={() => {
-                    save({ reading: null });
+                    save({ reading: null, read_at: null });
                     record.write("Meter reading removed");
                   }}
                   onForgetAll={() => {
                     forgetReadings(scope);
                     setTaught({ scope, past: [] });
                   }}
+                  hourly={memory.hourly} onHourly={(hourly) => save({ hourly })}
                 />
               )}
               <section>
@@ -647,6 +679,13 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
           {sites}
           <SiteFormPanel form={typed} onChange={onChange} />
         </Drawer>
+      )}
+      {sheetOpen && board && (playing || sheet.days.length > 0) && (
+        <HeatSheet
+          days={playing ? [exampleDay(board, where)] : sheet.days} about={sheet.about} entries={record.all}
+          past={taught.past} today={board.date} minute={minute} example={playing}
+          onPeople={sheet.setPeople} onAbout={sheet.setAbout} onClose={() => setSheetOpen(false)}
+        />
       )}
       {memory.ill !== null && (
         <Ill

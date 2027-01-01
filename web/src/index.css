@@ -1332,14 +1332,138 @@ button.tile:hover .tile-time {
   border-left: 1px solid #8d9097;
 }
 
+/* The daily heat sheet: an A4 page on the screen and on paper. */
+.day-paper {
+  overflow-x: auto;
+  border: 1px solid #d9dadd;
+}
+.day-page {
+  width: 186mm;
+  box-sizing: content-box;
+  margin: 0 auto;
+  padding: 10mm;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.day-mark {
+  margin-bottom: 12px;
+  border: 1px solid #17181b;
+  padding: 4px 8px;
+  font-weight: 600;
+}
+.day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.day-head h2 {
+  font-size: 25px;
+  line-height: 30px;
+}
+.day-head p {
+  font-size: 14px;
+}
+.day-page dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 18px;
+  margin-top: 8px;
+  border-top: 2px solid #17181b;
+  padding-top: 10px;
+}
+.day-page dt,
+.day-page thead th,
+.day-note {
+  color: #50535a;
+  font-size: 11px;
+  line-height: 14px;
+}
+.day-page dd {
+  min-height: 19px;
+  font-weight: 600;
+}
+.day-page .day-blank {
+  border-bottom: 1px solid #17181b;
+}
+.day-two {
+  grid-column: span 2;
+}
+.day-page h3 {
+  margin: 16px 0 3px;
+  font-size: 15px;
+  line-height: 20px;
+}
+.day-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.day-page tr {
+  break-inside: avoid;
+}
+.day-page th,
+.day-page td {
+  padding: 3px 10px 3px 0;
+  border-bottom: 1px solid #d9dadd;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.day-page thead th {
+  border-bottom-color: #17181b;
+  vertical-align: bottom;
+}
+.day-page thead th b {
+  color: #17181b;
+}
+.day-page .n {
+  text-align: right;
+  white-space: nowrap;
+}
+.day-page thead .n {
+  white-space: normal;
+}
+.day-page .n + :not(.n) {
+  padding-left: 14px;
+}
+.day-note {
+  margin-top: 8px;
+}
+.day-changes {
+  columns: 2;
+  column-gap: 24px;
+}
+.day-changes li {
+  break-inside: avoid;
+  padding: 1px 0;
+}
+.day-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 20px 0 12px;
+  break-inside: avoid;
+  color: #50535a;
+  font-size: 11px;
+}
+.day-sign p {
+  height: 44px;
+  border-bottom: 1px solid #17181b;
+}
+
 /* A long list that scrolls inside itself. */
 .scroll-thin {
   scrollbar-width: thin;
 }
 
-/* Printing: the plan and the season report print as they stand; the notice and the meter sheet print alone. */
-.print-meter {
+/* Printing: the plan and the season report print as they stand; the notice, the meter sheet and the heat sheet print alone. */
+.print-meter,
+.print-day {
   display: none;
+}
+.print-day .day-page {
+  width: auto;
+  padding: 0;
 }
 /* Laid out at the size of the paper but out of sight, so that CrewNotice.tsx can measure it. */
 .print-card {
@@ -1374,7 +1498,8 @@ button.tile:hover .tile-time {
     display: none;
   }
   body[data-print="card"] .print-card,
-  body[data-print="meter"] .print-meter {
+  body[data-print="meter"] .print-meter,
+  body[data-print="day"] .print-day {
     display: block;
     position: static;
     width: auto;

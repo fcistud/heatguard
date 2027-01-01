@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import math
+import re
+from pathlib import Path
+
 import pytest
 
 from heatguard import worktables as wt
@@ -126,3 +130,31 @@ def test_the_highest_reading_is_the_table_read_backwards(cat, acclimatized):
         for tenths in range(200, 360):
             reading = tenths / 10
             assert (reading <= up_to) == (60 * frac(reading, cat, acclimatized) >= work_min), (work_min, reading)
+
+
+# NIOSH 2016-106 (US public domain) gives the same limits as a formula of the work rate, in watts.
+WATTS = {MC.LIGHT: 180, MC.MODERATE: 300, MC.HEAVY: 415, MC.VERY_HEAVY: 520}
+
+
+def niosh(share: float, cat: MC, used_to_heat: bool) -> float:
+    watts = math.log10(share * WATTS[cat] + (1 - share) * 115)
+    return 56.7 - 11.5 * watts if used_to_heat else 59.9 - 14.1 * watts
+
+
+@pytest.mark.parametrize(("table", "used_to_heat"), [(wt.WBGT_TLV, True), (wt.WBGT_AL, False)])
+def test_every_limit_is_close_to_the_public_formula(table, used_to_heat):
+    gaps = [abs(limit - niosh(int(share) / 100, cat, used_to_heat))
+            for cat, row in table.items() for share, limit in row.items() if limit is not None]
+    assert len(gaps) == 13 and max(gaps) < 0.25
+
+
+def test_the_website_prints_the_public_formula_and_not_the_copyrighted_table():
+    page = (Path(__file__).parents[1] / "website/science.html").read_text()
+    rows = re.findall(r"<tr><th scope=\"row\">Work (?:all hour|(\d+) min)</th>(.*?)</tr>", page.split('id="niosh"')[1])
+    assert len(rows) == 4
+    for minutes, cells in rows:
+        share = int(minutes or 60) / 60
+        shown = re.findall(r">([\d.]+|–)</td>", cells)
+        for cat, cell in zip(WATTS, shown, strict=True):
+            listed = wt.WBGT_TLV[cat][str(round(share * 100))]
+            assert cell == ("–" if listed is None else f"{niosh(share, cat, True):.1f}")

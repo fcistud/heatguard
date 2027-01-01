@@ -231,9 +231,26 @@ export function hoursOf(blocks: TimeBlock[]): TodayHours {
 /** The minute on the board's day, from the time at the site: past 1440 after midnight on a night shift. */
 export function boardMinute(date: string, now: string): number {
   const [day, clock] = now.split("T");
-  const [h, m, s] = clock.slice(0, 8).split(":").map(Number);
+  const [h, m, s] = (clock.match(/^[\d:]+/)?.[0] ?? "").split(":").map(Number);
   const days = Math.round((Date.parse(`${day}T00:00Z`) - Date.parse(`${date}T00:00Z`)) / 864e5);
   return days * DAY + h * 60 + m + (s || 0) / 60;
+}
+
+/** Nobody is outdoors: the shift is off, or it is the break or the midday ban. */
+const idle = (lane: LiveLane, minute: number) => {
+  const { signal, reason } = stretchAt(lane, minute);
+  return signal === "off" || reason === "break" || reason === "ban";
+};
+
+/**
+ * When the next meter reading is due on a site that takes one every hour: as work begins, also after the break, and an
+ * hour after the last one. Null while nobody is at work.
+ */
+export function readingDue({ date, lanes }: LiveResponse, last: string | null, minute: number): number | null {
+  if (lanes.every((l) => idle(l, minute))) return null;
+  const starts = lanes.flatMap((l) => l.stretches.map((s) => s.start_min)).filter((m) => m <= minute).sort((a, b) => b - a);
+  const began = starts.find((m) => lanes.every((l) => idle(l, m - 1))) ?? minute;
+  return last === null ? began : Math.max(began, Math.floor(boardMinute(date, last)) + 60);
 }
 
 /** The date and the minute of the day in a time zone. */

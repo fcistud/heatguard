@@ -113,7 +113,7 @@ uv run pytest -q
 1. **Weather.** Hourly temperature, humidity, wind and sun for any place, from
    [Open-Meteo's open data](https://github.com/open-meteo/open-data) (ECMWF's 9 km model).
 2. **Right now.** For the board, the nearest airport's report or Singapore's heat meters correct the
-   forecast. A reading typed in from the site's own meter overrides them, and fades out over three hours.
+   forecast. A reading typed in from the site's own meter overrides them, and fades over six hours.
 3. **Heat.** Converted to wet-bulb globe temperature (WBGT) with the Liljegren model.
 4. **Limits.** Work and rest for each hour from the ACGIH tables, by how hard the job is and whether
    the person is used to the heat. ISO 7933 checks body temperature and water loss over the shift.

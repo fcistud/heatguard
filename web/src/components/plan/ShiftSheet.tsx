@@ -112,6 +112,10 @@ export function MeterGuide({ day, site, offset, weather }: GuideProps) {
             </p>
             <p className="w-[270px] border-b border-ink pb-1 text-[12px]">Read by</p>
           </div>
+          <div className="mb-4 flex gap-6 text-[12px]">
+            <p className="flex-1 border-b border-ink pb-1">Meter, model and serial no.</p>
+            <p className="w-[270px] border-b border-ink pb-1">Calibrated until</p>
+          </div>
           <table className="meter-sheet">
             <thead>
               <tr>

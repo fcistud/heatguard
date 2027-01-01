@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { boardMinute, readingDue } from "../lib/board";
+import {
+  answered, changesOn, changeSheets, exampleDay, loadSheets, noted, sources, stopLines, workBetween,
+} from "../lib/heatSheet";
+import type { SheetDay, SheetHour } from "../lib/heatSheet";
+import type { Entry } from "../lib/record";
+import type { LiveLane, LiveResponse, Stretch } from "../types";
+import { liveAnswer, replayAnswer } from "./fixtures/answers";
+
+const cut = (spec: string): Stretch[] =>
+  spec.split(" ").map((part) => {
+    const [signal, start, end, reason = ""] = part.split(":");
+    return { signal, reason, start_min: Number(start), end_min: Number(end) } as Stretch;
+  });
+const board = liveAnswer("06:00:00");
+const [rebar, blockwork] = board.lanes;
+const lane = (spec: string, from = rebar): LiveLane => ({ ...from, stretches: cut(spec) });
+const DAY = "off:0:360 work:360:480 stop:480:660:heat rest:660:750:break stop:750:900:ban work:900:1080 off:1080:1800";
+const KEY = "Rebar and formwork false";
+
+/** The board written down at each of these minutes. */
+const through = (minutes: number[], lanes: LiveLane[], change: (at: number) => Partial<LiveResponse> = () => ({})) =>
+  minutes.reduce<SheetDay | undefined>(
+    (day, at) => noted(day, { ...board, ...change(at) }, lanes, at, "Tower 4", at === 481 ? [KEY] : []), undefined,
+  )!;
+
+describe("the daily heat sheet", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("writes each hour down while it runs, at its hottest, and then leaves it alone", () => {
+    const hotter = (c: number) => () => ({ slots: board.slots.map((s) => ({ ...s, tdb_c: c })) });
+    const lanes = (c: number) => [{ ...lane(DAY), wbgt_c: rebar.wbgt_c.map(() => c) }];
+    let day = noted(undefined, { ...board, ...hotter(33)() }, lanes(28), 365, "Tower 4");
+    day = noted(day, { ...board, ...hotter(35)() }, lanes(29.5), 400, "Tower 4");
+    day = noted(day, { ...board, ...hotter(31)() }, lanes(27), 419, "Tower 4");
+    day = noted(day, { ...board, ...hotter(40)() }, lanes(33), 420, "Tower 4");
+    expect(day.hours.map((h) => [h.start_min, h.heat[0].wbgt_c, h.tdb_c, h.to_min])).toEqual([[360, 29.5, 35, 419], [420, 33, 40, 420]]);
+    expect(day.hours[0].work).toEqual({ [KEY]: 60 });
+  });
+
+  it("gives the minutes of work in an hour, or why there are none", () => {
+    const it_ = lane("off:0:360 work:360:390 rest:390:420:cycle stop:420:480:heat rest:480:540:break off:540:1800");
+    expect([360, 420, 480, 540].map((m) => workBetween(it_, m, m + 60))).toEqual([30, "Too hot", "Break", ""]);
+  });
+
+  it("keeps every stop, when everyone had stopped, and when it was over", () => {
+    let day = through([470, 481], [lane(DAY)]);
+    day = answered(day, [KEY], 484.6);
+    for (const at of [500, 661, 751, 901]) day = noted(day, board, [lane(DAY)], at, "Tower 4");
+    expect(day.stops).toMatchObject([
+      { from_min: 480, why: "Too hot", asked: true, stopped_min: 484, again: "11:00" },
+      { from_min: 750, why: "Midday ban", asked: false, stopped_min: null, again: "15:00" },
+    ]);
+  });
+
+  it("puts a change that a fresh reading brings at the time the board showed it, not before", () => {
+    let day = through([470, 481, 490], [lane(DAY)]);
+    day = noted(day, board, [lane("off:0:360 work:360:600 stop:600:1080:heat off:1080:1800")], 492, "Tower 4");
+    day = noted(day, board, [lane("off:0:360 work:360:480 stop:480:1080:heat off:1080:1800")], 520, "Tower 4");
+    expect(day.stops.map((s) => [s.from_min, s.again])).toEqual([[480, "08:12"], [520, null]]);
+    expect(noted(day, board, [lane(DAY)], 1081, "Tower 4").stops[1].again).toBe("Shift over");
+  });
+
+  it("puts a meter reading into the hour it was taken in", () => {
+    const reading = { wbgt_c: 31.2, at: "2025-05-17T07:58+04:00", place: "sun" as const, ours_c: 30, above_c: 1.2 };
+    const day = through([425, 481], [lane(DAY)], (at) => (at === 481 ? { reading } : {}));
+    expect(day.hours.map((h) => h.meter)).toEqual([{ at: "07:58", wbgt_c: 31.2 }, null]);
+  });
+
+  it("puts crews that stopped together on one line", () => {
+    const day = through([470, 481], [lane(DAY), lane(DAY, blockwork)]);
+    expect(stopLines(answered(day, [KEY], 482).stops).map((l) => l.crews.length)).toEqual([1, 1]);
+    expect(stopLines(day.stops.map((s) => ({ ...s, asked: true })))[0].crews).toHaveLength(2);
+  });
+
+  it("says where the figures came from, hour by hour only if that changed", () => {
+    const hour = (start_min: number, from: string) => ({ start_min, from }) as SheetHour;
+    expect(sources([hour(360, "forecast"), hour(420, "forecast")])).toBe("forecast");
+    expect(sources([hour(360, "forecast"), hour(420, "meter on site at 07:10"), hour(480, "meter on site at 08:02")]))
+      .toBe("06:00–07:00 forecast; 07:00–09:00 meter on site");
+  });
+
+  it("lists what else happened, without the signals and the readings in the table", () => {
+    const day = through([425], [lane(DAY)], () => ({
+      reading: { wbgt_c: 31.2, at: "2025-05-17T07:04+04:00", place: "sun", ours_c: 30, above_c: 1.2 },
+    }));
+    const entry = (time: string, what: string, site = "Tower 4"): Entry =>
+      ({ date: "2025-05-17", time, site, task: "", what, wbgt_c: null, source: "" });
+    expect(changesOn(day, [
+      entry("06:00", "Work"), entry("07:01", "Stop, too hot"), entry("07:02", "Everyone has stopped"),
+      entry("07:04", "Meter reading 31.2 °C in the sun"), entry("07:20", "No board open from 07:10 to 07:20"),
+      entry("07:30", "Alarm turned off", "Another site"),
+    ]).map((e) => e.time)).toEqual(["07:20"]);
+  });
+
+  it("makes an example of a past day that nobody answered", () => {
+    const replay = replayAnswer();
+    const day = exampleDay(replay, "Dubai");
+    expect(day.hours).toHaveLength(12);
+    expect(day.stops.length).toBeGreaterThan(0);
+    expect(day.stops.every((s) => s.stopped_min === null && s.again !== null)).toBe(true);
+    expect(sources(day.hours)).toBe("recorded weather");
+  });
+
+  it("keeps a month for each site, and fewer days when the browser is full", () => {
+    const days = Array.from({ length: 40 }, (_, i) => ({ date: String(i) }) as SheetDay);
+    expect(changeSheets("a", (s) => ({ ...s, days })).days).toHaveLength(31);
+    changeSheets("b", (s) => ({ ...s, about: { ...s.about, meter: "M1" } }));
+    expect(loadSheets("a").days).toHaveLength(31);
+    expect(loadSheets("b").about).toEqual({ client: "", meter: "M1", calibrated: "" });
+    const real = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (value.length > 400) throw new Error("full");
+      real.call(this, key, value);
+    });
+    changeSheets("a", (s) => s);
+    full.mockRestore();
+    expect(loadSheets("a").days).toHaveLength(7);
+  });
+});
+
+describe("a meter reading every hour", () => {
+  const due = (minute: number, last: string | null = null) => readingDue({ ...board, lanes: [lane(DAY)] }, last, minute);
+
+  it("is due as work begins, an hour after the last one, and again after the break", () => {
+    expect(due(300)).toBeNull();
+    expect(due(365)).toBe(360);
+    expect(due(500, "2025-05-17T07:10+04:00")).toBe(490);
+    expect(due(700, "2025-05-17T07:10+04:00")).toBeNull();
+    expect(due(800, "2025-05-17T07:10+04:00")).toBeNull();
+    expect(due(905, "2025-05-17T07:10+04:00")).toBe(900);
+  });
+
+  it("reads the time at the site with or without seconds", () => {
+    expect(boardMinute("2025-05-17", "2025-05-17T07:10+04:00")).toBe(430);
+    expect(boardMinute("2025-05-17", "2025-05-18T01:30:30+04:00")).toBe(1530.5);
+  });
+});

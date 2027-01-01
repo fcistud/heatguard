@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { LiveLane, LiveResponse } from "../types";
 import { DAY, heatAt } from "./board";
 import type { Now } from "./board";
+import { heatFrom } from "./heatSheet";
 import { laneKey, laneNames, REASON, SIGNAL_NAME } from "./lane";
 import { added, loadRecord, RECORD_KEY, saveRecord } from "./record";
 import type { Entry } from "./record";
@@ -13,14 +14,6 @@ const KEY = "heatguard-seen";
 const BEAT_MS = 30_000;
 const SILENCE_MS = 5 * 60_000;
 const UNANSWERED_MIN = [5, 15];
-
-/** What the heat figure stood on when the board showed it. */
-function heatFrom({ reading, nearby, weather }: LiveResponse): string {
-  if (reading) return `meter on site at ${reading.at.slice(11, 16)}`;
-  if (nearby?.kind === "sensors") return `government sensors at ${nearby.at.slice(11, 16)}`;
-  if (nearby) return `forecast and ${nearby.name} at ${nearby.at.slice(11, 16)}`;
-  return weather.source === "sample" ? "sample weather" : "forecast";
-}
 
 /** The date and time of a minute on the board's day: a night shift runs into the next one. */
 function moment(date: string, minute: number) {
@@ -63,10 +56,12 @@ interface Watch {
   clock: number;
   crews: { lane: LiveLane; now: Now }[];
   calls: Call[];
+  /** When the meter reading that is missing was due, on a site that takes one every hour. */
+  unread: number | null;
 }
 
 /** Writes down every signal the board shows for every task, and whatever somebody does about it. */
-export function useRecord({ scope, site, board, minute, clock, crews, calls }: Watch) {
+export function useRecord({ scope, site, board, minute, clock, crews, calls, unread }: Watch) {
   const [entries, setEntries] = useState<Entry[]>(loadRecord);
   const seen = useRef<Seen | null>(null);
   const told = useRef(new Set<string>());
@@ -130,13 +125,17 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls }: W
         lines.push({ what: `Stop not answered after ${after} minutes`, task: lane && laneNames([lane], everyone), from: call.at_min });
       }
     }
+    if (unread !== null && !told.current.has(`${board.date} meter ${unread}`)) {
+      told.current.add(`${board.date} meter ${unread}`);
+      lines.push({ what: `Meter reading due at ${hhmm(unread)}, not taken`, from: unread });
+    }
     if (lines.length) put(lines);
     const due = !old || clock - old.at >= BEAT_MS || changes.size > 0;
     if (due || seen.current !== old) {
       seen.current = { scope, date: board.date, minute, at: due ? clock : old.at, crews: now };
       if (due) keepSeen(seen.current);
     }
-  }, [scope, board, crews, calls, minute, clock, working, begun, put]);
+  }, [scope, board, crews, calls, unread, minute, clock, working, begun, put]);
 
   return { today, all: entries, write };
 }

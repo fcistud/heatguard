@@ -308,7 +308,7 @@
         <div class="board-main">
           <svg viewBox="4 4 40 40" aria-hidden="true"><path id="sign" d="M6 4 42 24 6 44z" fill="currentColor" fill-rule="evenodd"/></svg>
           <p class="board-word" id="word" role="status">Work</p>
-          <div class="board-left"><p class="board-count" id="count">30:00</p><p id="turn">Rest at 07:30</p></div>
+          <div class="board-left"><p class="board-count" id="count">30 min</p><p id="turn">Rest at 07:30</p></div>
         </div>
         <p class="board-words" id="words"></p>
         <div class="board-foot"><p id="why">30 minutes of work, then 30 of rest, each hour at 27.6&nbsp;°C WBGT.</p><button type="button" id="sound" aria-pressed="false" hidden>Hear the alarm</button></div>
@@ -338,7 +338,7 @@
     <dl class="points">
       <div><dt>The signal</dt><dd>A colour, a shape and a word for each, large enough to read from across the site, with the time left. The words come in eight languages. The translations are drafts until a fluent speaker has checked them.</dd></div>
       <div><dt>The alarm</dt><dd>Each change has its own sound, and the board blinks. A warning comes five minutes before a stop, and the stop goes on until someone confirms that everyone has stopped. The page has to stay open, with the screen on.</dd></div>
-      <div><dt>The heat now</dt><dd>The newest forecast for the site, corrected with the nearest airport’s last report or, in Singapore, with government heat meters. A reading from your own meter overrides them all.</dd></div>
+      <div><dt>The heat now</dt><dd>The newest forecast for the site, corrected with the nearest airport’s last report or, in Singapore, with government heat meters. A reading from your own meter overrides them all. Without one, the board acts half a degree early.</dd></div>
       <div><dt>The law</dt><dd>Work outdoors stops for the midday ban, and in Qatar above the legal heat limit, whatever the shift plan says.</dd></div>
       <div><dt>New arrivals</dt><dd>People new to the heat get a timetable of their own: 20% of the usual time in the heat on the first day, and 20% more each day.</dd></div>
       <div><dt>The record</dt><dd>Every signal, the heat behind it and the time when everyone had stopped. It stays on the device and downloads as a spreadsheet.</dd></div>
@@ -434,7 +434,7 @@
         <thead><tr><th scope="col" colspan="2">Where the limits come from</th></tr></thead>
         <tbody>
           <tr><th scope="row">Work and rest each hour</th><td>ACGIH threshold limit values for heat stress, by workload, on the WBGT index of ISO&nbsp;7243</td></tr>
-          <tr><th scope="row">Strain over the shift</th><td>ISO&nbsp;7933 predicted heat strain, which adds rest until core temperature stays below 38&nbsp;°C</td></tr>
+          <tr><th scope="row">Strain over the shift</th><td>ISO&nbsp;7933 predicted heat strain, which adds rest where core temperature would build up past 38&nbsp;°C</td></tr>
           <tr><th scope="row">New arrivals</th><td>The NIOSH schedule: 20% of the usual time in the heat on the first day, and 20% more each day</td></tr>
         </tbody>
       </table>
@@ -538,7 +538,7 @@
     var ORDER = ["work", "drink", "rest", "stop"], SIGN = {}, now = "work", heard = false;
     demo.querySelectorAll(".signs button").forEach(function (b, i) { SIGN[ORDER[i]] = b.querySelector("path").getAttribute("d"); });
     var hhmm = clock, place = function (m) { return (100 * (m - from)) / (to - from) + "%"; };
-    var left = function (min) { return min < 60 ? min + ":00" : Math.floor(min / 60) + " h" + (min % 60 ? " " + ("0" + (min % 60)).slice(-2) + " min" : ""); };
+    var left = function (min) { return min < 60 ? min + " min" : Math.floor(min / 60) + " h" + (min % 60 ? " " + ("0" + (min % 60)).slice(-2) + " min" : ""); };
 
     function state(m) {
       var s = day.stretches.find(function (x) { return x[0] <= m && m < x[1]; });

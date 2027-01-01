@@ -4,7 +4,7 @@ import type { LiveLane, LiveResponse, MeterReading, Place } from "../../types";
 import { heatAt, localTime, paceAt } from "../../lib/board";
 import { laneKey, laneName, laneNames, WHERE } from "../../lib/lane";
 import { hhmm, longDate } from "../../lib/time";
-import { BUTTON, CONTROL } from "../ui/Field";
+import { BUTTON, Check, CONTROL } from "../ui/Field";
 import { Table } from "../ui/Table";
 
 const time = (iso: string) => iso.slice(11, 16);
@@ -129,10 +129,15 @@ interface MeterProps {
   /** How many readings of the last month the board learns from, and the way to drop them. */
   kept: number;
   onForgetAll: () => void;
+  /** The site takes a reading every hour. */
+  hourly: boolean;
+  onHourly: (on: boolean) => void;
 }
 
 /** A reading from the site's own meter beats any forecast. */
-export function Meter({ field, busy, problem, used, onReading, onForget, kept, onForgetAll }: MeterProps) {
+export function Meter({
+  field, busy, problem, used, onReading, onForget, kept, onForgetAll, hourly, onHourly,
+}: MeterProps) {
   const [value, setValue] = useState("");
   const [place, setPlace] = useState<Place>("sun");
   const send = (e: FormEvent) => {
@@ -179,6 +184,14 @@ export function Meter({ field, busy, problem, used, onReading, onForget, kept, o
           {problem}
         </p>
       )}
+      <div className="mt-4 max-w-[56ch]">
+        <Check checked={hourly} onChange={onHourly}>
+          <span>
+            We take a reading every hour.{" "}
+            <span className="text-mid">The board says when one is due, and a missed one goes on record.</span>
+          </span>
+        </Check>
+      </div>
       {kept > 0 && (
         <p className="mt-3 max-w-[56ch] text-sm text-mid">
           {kept} {kept === 1 ? "reading" : "readings"} from the last 30 days {kept === 1 ? "is" : "are"} kept in this

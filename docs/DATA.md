@@ -46,7 +46,7 @@ With `HEATGUARD_LIVE_WEATHER=1` the board also asks what is being measured near 
 |---|---|---|
 | Air temperature, dew point and wind at 44 Gulf airports, every half hour or hour | [US Aviation Weather Center](https://aviationweather.gov/data/api/). Free, no key, public domain | Corrects the forecast at a site within 60 km. The nearer the airport and the newer its report, the more it counts. Left out after three hours |
 | WBGT at Singapore's heat meters, every 15 minutes | [NEA, through data.gov.sg](https://data.gov.sg/datasets/d_87884af1f85d702d4f74c6af13b4853d/view), [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) | The highest of the nearest three within 10 km takes the place of our figure. Left out after an hour |
-| A reading typed in on the board | The site's own meter | Overrides both, and fades out over three hours |
+| A reading typed in on the board | The site's own meter | Overrides both, and fades over the next six hours. Part of what it adds comes back on later days |
 
 - One request fetches every airport, and one every meter, so neither service learns where a site is. Each is
   asked at most every five minutes.

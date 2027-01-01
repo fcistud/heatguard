@@ -465,6 +465,68 @@ describe("LiveView", () => {
     });
   });
 
+  describe("a meter reading every hour", () => {
+    it("is asked for on the board when it is due, and goes on record when it is missed", async () => {
+      await show("07:10:00", day("work:360:660 off:660:1800"));
+      expect(text()).not.toMatch(/Meter reading due/);
+      fireEvent.click(screen.getByLabelText(/We take a reading every hour/));
+      await minutes(1);
+      expect(text()).toMatch(/Meter reading due since 06:00\. Until it is in, go by the site’s own heat rule/);
+      expect(recorded().map((e) => e.what)).toContain("Meter reading due at 06:00, not taken");
+      await minutes(5);
+      expect(recorded().filter((e) => /not taken/.test(e.what))).toHaveLength(2); // and the one due at 07:00
+      const answer = liveAnswer("07:16:00");
+      day("work:360:660 off:660:1800")(answer);
+      answer.reading = { wbgt_c: 28.1, at: "2025-05-17T07:16+04:00", place: "sun", ours_c: 28, above_c: 0.1 };
+      serve(answer);
+      fireEvent.change(screen.getByLabelText(/WBGT, °C/), { target: { value: "28.1" } });
+      press("Use this reading");
+      await settle();
+      expect(text()).not.toMatch(/Meter reading due since/);
+      await minutes(61);
+      expect(text()).toMatch(/Meter reading due since 08:16/);
+    });
+  });
+
+  describe("the daily heat sheet", () => {
+    const dialog = () => screen.getByRole("dialog", { name: "Daily heat sheet" });
+    const printed = () => document.querySelector(".print-day")?.textContent?.replaceAll("\u00a0", " ") ?? "";
+
+    it("fills itself in while the board is open", async () => {
+      await show("09:56:00", day("work:360:600 stop:600:660:heat off:660:1800"));
+      await minutes(7);
+      press("Everyone has stopped");
+      await minutes(1);
+      press("Daily heat sheet");
+      fireEvent.change(within(dialog()).getByLabelText(/Heat meter/), { target: { value: "Meter 1234" } });
+      fireEvent.change(within(dialog()).getByLabelText(/People outdoors/), { target: { value: "46" } });
+      for (const sheet of [dialog().textContent!, printed()]) {
+        expect(sheet).toMatch(/07:00No board open/);
+        expect(sheet).toMatch(/10:00Rebar and formworkToo hot[\d.]+10:03/);
+        expect(sheet).toMatch(/Meter 1234/);
+        expect(sheet).toMatch(/People outdoors46/);
+      }
+      const print = vi.spyOn(window, "print").mockImplementation(() => {
+        expect(document.body.dataset.print).toBe("day");
+        expect(document.title).toBe("Heat sheet 2025-05-17 Dubai");
+      });
+      press("Print or save as PDF");
+      expect(print).toHaveBeenCalledOnce();
+      print.mockRestore();
+      press("Close");
+      expect(document.querySelector(".print-day")).toBeNull();
+    });
+
+    it("is shown as an example for a past day, with nothing to fill in", async () => {
+      await show(null);
+      press("See the sheet for this day");
+      expect(dialog()).toHaveTextContent("Example from a replay of 17 May 2025. Not a record.");
+      expect(within(dialog()).queryByRole("textbox")).toBeNull();
+      expect(dialog()).not.toHaveTextContent(/No answer|not read/);
+      expect(localStorage.getItem("heatguard-days")).toBeNull();
+    });
+  });
+
   describe("the alarm", () => {
     it("sounds each change of signal once", async () => {
       await show("06:43:00");
