@@ -4,7 +4,7 @@ import { DAY, heatAt } from "./board";
 import type { Now } from "./board";
 import { heatFrom } from "./heatSheet";
 import { laneKey, laneNames, REASON, SIGNAL_NAME } from "./lane";
-import { added, loadRecord, RECORD_KEY, saveRecord } from "./record";
+import { added, isOf, loadRecord, RECORD_KEY, saveRecord } from "./record";
 import type { Entry } from "./record";
 import { keepFor, loadFor } from "./scoped";
 import { hhmm } from "./time";
@@ -68,15 +68,16 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls, unr
     if (!board) return;
     const before = loadRecord();
     const after = lines.reduce((all, { what, task = "", wbgt_c = null, from, at }) => added(all, {
-      ...moment(board.date, at ?? minute), site, task, what, wbgt_c, source: wbgt_c === null ? "" : heatFrom(board),
+      ...moment(board.date, at ?? minute), site, scope, task, what, wbgt_c, source: wbgt_c === null ? "" : heatFrom(board),
     }, moment(board.date, from ?? at ?? minute)), before);
     if (after !== before) saveRecord(after);
     setEntries(after);
-  }, [board, minute, site]);
+  }, [board, minute, site, scope]);
   const write = useCallback((what: string, task = "") => put([{ what, task }]), [put]);
 
   const working = crews.some((c) => c.now.signal !== "off");
-  const today = board ? entries.filter((e) => e.site === site && e.date >= board.date) : [];
+  const ours = entries.filter((e) => isOf(e, { scope, site }));
+  const today = board ? ours.filter((e) => e.date >= board.date) : [];
   const begun = today.length > 0;
   useEffect(() => {
     if (!board || !crews.length) return;
@@ -126,5 +127,5 @@ export function useRecord({ scope, site, board, minute, clock, crews, calls, unr
     }
   }, [scope, board, crews, calls, unread, minute, clock, working, begun, put]);
 
-  return { today, all: entries, write };
+  return { today, ours, all: entries, write };
 }

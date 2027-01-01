@@ -639,6 +639,71 @@
   }
 }
 
+/* The live board in one line, above another page, for as long as its alarm is on. */
+.behind {
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+  background: #17181b;
+  color: #fff;
+  text-align: left;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.behind > span {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  padding: 10px 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.behind b {
+  margin-right: 6px;
+  font-weight: 750;
+}
+.behind > .signal {
+  flex-grow: 1;
+  border-right: 1px solid #17181b;
+}
+.behind > .signal[data-blink] {
+  animation: blink 1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .behind > .signal[data-blink] {
+    animation: none;
+  }
+}
+.behind > .behind-open {
+  flex-shrink: 0;
+  font-weight: 650;
+  text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .behind {
+    flex-wrap: wrap;
+    font-size: 15px;
+  }
+  .behind > span {
+    padding: 8px 16px;
+  }
+  .behind > .behind-where {
+    flex: 1 1 0;
+    order: -3;
+  }
+  .behind > .behind-open {
+    order: -2;
+  }
+  .behind::before {
+    flex: 0 0 100%; /* the signals have a line of their own */
+    order: -1;
+    content: "";
+  }
+  .behind > .signal {
+    flex: 1 1 0;
+  }
+}
+
 /* Somebody is ill from the heat. */
 .ill-time {
   color: #a12026;

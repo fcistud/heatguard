@@ -80,6 +80,10 @@ export function coming(lane: LiveLane, minute: number, now?: Now): Record<(typeo
 
 const later = (lane: LiveLane, minute: number) => lane.stretches.some((s) => s.start_min >= minute);
 
+/** When a crew that is not at work goes to work next, if it does. */
+export const workFrom = (lane: LiveLane, minute: number): number | null =>
+  lane.stretches.find((s) => s.signal === "work" && s.start_min > minute)?.start_min ?? null;
+
 export interface Turn {
   at_min: number;
   what: string;
@@ -100,7 +104,10 @@ export function turnAt(lane: LiveLane, now: Now, drinkMinutes: number): Turn | n
   const rest = lane.stretches.filter((s) => s.start_min >= stretch.end_min);
   const next = stretch.signal === "work" ? rest[0] : rest.find((s) => s.signal === "work" || s.signal === "off");
   if (!next || next.signal === "off") return { at_min: next?.start_min ?? stretch.end_min, what: "Shift ends" };
-  if (next.signal === "work") return { at_min: next.start_min, what: "Work again" };
+  if (next.signal === "work") {
+    const worked = lane.stretches.some((s) => s.signal === "work" && s.start_min < next.start_min);
+    return { at_min: next.start_min, what: worked ? "Work again" : "Start work" };
+  }
   return { at_min: next.start_min, what: next.signal === "stop" ? "Stop" : next.reason === "break" ? "Break" : "Rest" };
 }
 
@@ -125,7 +132,9 @@ export function grouped(lanes: LiveLane[], minute: number, drinkMinutes: number)
   const groups: Group[] = [];
   for (const lane of [...lanes].sort((a, b) => effort(b) - effort(a))) {
     const now = signalAt(lane, minute, drinkMinutes);
-    const turn = now.stretch.reason === "new" ? null : turnAt(lane, now, drinkMinutes);
+    const { reason } = now.stretch;
+    const none = reason === "new" || (reason === "later" && !coming(lane, minute).work);
+    const turn = none ? null : turnAt(lane, now, drinkMinutes);
     const same = groups.find(
       (g) => g.now.signal === now.signal && g.turn?.at_min === turn?.at_min && g.turn?.what === turn?.what,
     );
@@ -161,9 +170,12 @@ export function lastWork(lane: LiveLane, minute: number): LastWork | null {
 export function keepPromise(before: LiveLane, after: LiveLane, minute: number, drinkMinutes: number): LiveLane {
   const now = signalAt(before, minute, drinkMinutes);
   const told = now.stretch;
-  if (told.signal !== "rest" && told.signal !== "stop") return after;
+  // New arrivals who have yet to begin are not called back: their hours can move to a better time.
+  if ((told.signal !== "rest" && told.signal !== "stop") || told.reason === "later") return after;
   const until = turnAt(before, now, drinkMinutes)?.at_min ?? told.end_min;
-  const early = (s: Stretch) => s.signal === "work" && s.end_min > minute && s.start_min < until;
+  // The rests between work are part of it: a stop that gave way to them would begin again after each.
+  const eases = (s: Stretch) => s.signal === "work" || (told.signal === "stop" && s.signal === "rest" && s.reason === "cycle");
+  const early = (s: Stretch) => eases(s) && s.end_min > minute && s.start_min < until;
   if (!after.stretches.some(early)) return after;
   const stretches = joined(after.stretches.flatMap((s): Stretch[] => {
     if (!early(s)) return [s];
@@ -303,6 +315,23 @@ const degrees = (c: number | null) => (c === null ? "" : `${c.toFixed(1)}\u00a0Â
 
 const DRINK = "Keep drinking, a cup every 20 minutes.";
 
+/** Qatar's law stops outdoor work above this, at any hour: calendar_ban.py. */
+export const QATAR_C = 32.1;
+
+/** The law looks at whichever heat outdoors is the highest: in open sun, where the crew works, or on the meter. */
+function overTheLaw({ date, slots, reading }: LiveResponse, lane: LiveLane, minute: number): string {
+  const slot = Math.floor(minute / 30);
+  const read = reading && reading.place !== "indoor" && Math.floor(boardMinute(date, reading.at) / 30) === slot;
+  const [[most, where]] = ([
+    [slots[slot]?.wbgt_c ?? null, "in open sun"], [heatAt(lane, minute), "where this crew works"],
+    [read ? reading.wbgt_c : null, "on the meter"],
+  ] as [number | null, string][]).sort(([a], [b]) => (b ?? -Infinity) - (a ?? -Infinity));
+  const law = `Qatarâ€™s law stops outdoor work above ${degrees(QATAR_C)} WBGT, at any hour.`;
+  if (most === null) return law;
+  return most > QATAR_C ? `${law} It is ${degrees(most)} ${where}.`
+    : `${law} ${degrees(most)} ${where} is an estimate, and too close to that.`;
+}
+
 /** The board's signal in a sentence: what to do, and why. */
 export function because(answer: LiveResponse, lane: LiveLane, now: Now, minute: number): string {
   const { reason, held } = now.stretch;
@@ -324,7 +353,7 @@ export function because(answer: LiveResponse, lane: LiveLane, now: Now, minute: 
     case "cycle": return `Everyone in the shade, with water. It is ${degrees(heat)} WBGT.${again}`;
     case "break": return `Break. ${DRINK}${again}`;
     case "ban": return `${answer.legal.description} ${DRINK}`;
-    case "ban_heat": return `The law stops outdoor work above this heat. It is ${degrees(heat)} WBGT. ${DRINK}${again}`;
+    case "ban_heat": return `${overTheLaw(answer, lane, minute)} ${DRINK}${again}`;
     case "heat": {
       const limit = lane.limits[lane.limits.length - 1]?.up_to_c ?? null;
       const over = limit === null || heat === null || heat > limit;
@@ -334,7 +363,12 @@ export function because(answer: LiveResponse, lane: LiveLane, now: Now, minute: 
       ) + ` ${DRINK}${again}`;
     }
     case "strain": return `Too much heat has built up in the body since the shift began. ${DRINK}${again}`;
-    case "new": return `New arrivals have done their hours in the heat for today. ${DRINK}`;
+    case "short": return `Work would have to stop again within half an hour. ${DRINK}${again}`;
+    case "later":
+      if (back) return `New arrivals begin at ${hhmm(back.at_min)}. Their hours are in the coolest part of the shift. ${DRINK}`;
+      return lane.new_arrival_day !== null && lane.new_arrival_day < 0
+        ? "New arrivals start tomorrow. Today they stay out of the heat." : "New arrivals have no hours in the heat in this shift.";
+    case "new": return `New arrivals have no more hours in the heat today. ${DRINK}`;
     case "no_weather": return "There is no weather for this hour, so there is no signal to work on.";
     default: return "";
   }

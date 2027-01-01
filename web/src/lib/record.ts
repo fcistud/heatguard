@@ -4,7 +4,10 @@ export interface Entry {
   /** At the site: "2026-06-21" and "10:02". */
   date: string;
   time: string;
+  /** The site as it was called then. */
   site: string;
+  /** The site itself. The oldest entries do not have it. */
+  scope?: string;
   task: string;
   what: string;
   wbgt_c: number | null;
@@ -35,13 +38,17 @@ export function saveRecord(entries: Entry[]): void {
 
 const when = (e: Pick<Entry, "date" | "time">) => `${e.date} ${e.time}`;
 
+/** Whether an entry is about this site. Two sites can have the same name, and a site can be given another. */
+export const isOf = (e: Entry, { scope, site }: Pick<Entry, "scope" | "site">) =>
+  (e.scope === undefined || scope === undefined ? e.site === site : e.scope === scope);
+
 /**
  * Adds an entry, unless the same one has been made `since` the signal began: a page that is reloaded shows it
  * again, and so does the board after a drink.
  */
 export function added(entries: Entry[], entry: Entry, since: Pick<Entry, "date" | "time">): Entry[] {
   const known = entries.some(
-    (e) => e.site === entry.site && e.task === entry.task && e.what === entry.what && when(e) >= when(since),
+    (e) => isOf(e, entry) && e.task === entry.task && e.what === entry.what && when(e) >= when(since),
   );
   return known ? entries : [...entries, entry].slice(-MOST);
 }

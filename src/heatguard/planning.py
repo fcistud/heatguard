@@ -904,11 +904,10 @@ def _grid_now(
     samples, near = feed.samples, None
     if airport:
         samples, near = _with_airport(samples, now, *airport)
-    until = day + timedelta(days=1)
+    midnight = datetime.combine(day, time())
+    # Where clocks are half an hour off, the sample for midnight begins the day before.
     slots = build_slots([
-        w for w in samples
-        if day <= (w.timestamp + timedelta(hours=1)).date() and w.timestamp.date() <= until
-        and (w.timestamp.date() == day or w.timestamp.hour <= 7)
+        w for w in samples if timedelta(hours=-1) < w.timestamp.replace(tzinfo=None) - midnight < timedelta(hours=32)
     ], site)
     ours, none = planner.HeatGrid(slots), np.zeros(len(slots))
     offset, early = dict.fromkeys(Exposure, none), np.full(len(slots), EARLY_C)
@@ -1010,8 +1009,8 @@ def _conditions(grid: planner.HeatGrid, day: date) -> list[dict]:
 def _stricter(grid: planner.HeatGrid, lane: board.Lane) -> list[str | None]:
     """Why a half hour allows less work than the table does at the figure shown.
 
-    ``early``: we act early on an estimate. ``body``: the body heat check asks for more rest than the table.
-    ``new``: new arrivals have a share of the day.
+    ``early``: we act early on an estimate. ``body``: heat that has built up in the body asks for more rest.
+    ``hour``: a whole hour goes by its hotter half. ``new``: new arrivals have a share of the day.
     """
     base = np.broadcast_to(grid.early_c, len(grid.slots))
     start, stopped = grid.day_start(lane.day), grid.stopped(lane.task.exposure)
@@ -1025,8 +1024,10 @@ def _stricter(grid: planner.HeatGrid, lane: board.Lane) -> list[str | None]:
             out.append(None)
         elif lane.new_arrivals:
             out.append("new")
+        elif pace >= table(wbgt + base[start + s]):
+            out.append("early")
         else:
-            out.append("early" if pace >= table(wbgt + base[start + s]) else "body")
+            out.append("body" if s in lane.strained else "hour")
     return out
 
 

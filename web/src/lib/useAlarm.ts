@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alarm, askForNotices, notice } from "./alarm";
 import type { Cue } from "./alarm";
 import type { Doing, Now } from "./board";
-import { SIGNAL_NAME } from "./lane";
+import { crewKey, SIGNAL_NAME } from "./lane";
 import { asksNow, NOT_YET_MS } from "./useCalls";
 import type { Call } from "./useCalls";
 
@@ -48,9 +48,11 @@ interface Heard {
   warned: string | null;
 }
 
-const heardOf = ({ now, doing, soon }: Watched, before?: Heard): Heard => ({
-  doing, drink: now.signal === "drink" ? now.start_min : null, warned: soon ?? before?.warned ?? null,
-});
+/** A warning that comes during a drink waits for the end of it. */
+const heardOf = ({ now, doing, soon }: Watched, before?: Heard): Heard => {
+  const drink = now.signal === "drink" ? now.start_min : null;
+  return { doing, drink, warned: (drink === null ? soon : null) ?? before?.warned ?? null };
+};
 
 /** Whether a crew that was at work, or about to be, now has to put its tools down. A rest after a rest is nothing new. */
 function halts(now: Doing, was: Doing): boolean {
@@ -94,7 +96,7 @@ export function useAlarm(scope: string, watched: Watched[], calls: Call[], clock
   /** When each unanswered stop last sounded. */
   const called = useRef(new Map<string, number>());
 
-  const turnOn = useCallback(async () => {
+  const turnOn = useCallback(async (quietly = false) => {
     alarm.current ??= new Alarm();
     askForNotices();
     const awake = await alarm.current.wake();
@@ -103,7 +105,7 @@ export function useAlarm(scope: string, watched: Watched[], calls: Call[], clock
     keep(true);
     const signals = watched.map((w) => w.now.signal);
     const now = FIRST.find((cue) => signals.includes(cue as Now["signal"]));
-    if (now) alarm.current?.play(now);
+    if (now && !quietly) alarm.current?.play(now);
   }, [watched]);
 
   const turnOff = useCallback(() => {
@@ -126,7 +128,8 @@ export function useAlarm(scope: string, watched: Watched[], calls: Call[], clock
     if (!on || !before) return; // just opened: only a change sounds
     const cues = new Map<Cue, string[]>();
     for (const w of watched) {
-      const was = before.get(w.key);
+      // New arrivals who get a row of their own were at work with the crew until then.
+      const was = before.get(w.key) ?? (w.newcomers ? before.get(crewKey(w.key)) : undefined);
       const cue = was && (w.newcomers ? cueForNewcomers(w, was) : cueFor(w, was));
       if (cue) cues.set(cue, [...(cues.get(cue) ?? []), w.name]);
     }
@@ -180,7 +183,8 @@ export function useAlarm(scope: string, watched: Watched[], calls: Call[], clock
     if (!on || !asleep) return;
     const touched = (e: Event) => {
       if (e.type === "keydown" && e.target instanceof HTMLButtonElement) return; // its click comes next
-      void turnOn();
+      // The answer to a stop does not call for it once more.
+      void turnOn(e.composedPath().some((on) => on instanceof Element && on.classList.contains("answers")));
     };
     window.addEventListener("click", touched);
     window.addEventListener("keydown", touched);

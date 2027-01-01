@@ -53,6 +53,9 @@ export function covers({ tz, date, shift }: LiveResponse, at: number): boolean {
   return there.date === date || (there.date === nextDay(date) && there.minute < shift.end_min - DAY);
 }
 
+/** Nothing in it comes from a heat meter, which speaks for its own site only. */
+const meterless = ({ reading, learned }: LiveResponse) => !reading && !learned;
+
 /**
  * The kept timetable for this moment: this site's, whatever its tasks were then, or one of another site in the same
  * place with the same tasks. After midnight, last night's shift comes first.
@@ -60,7 +63,8 @@ export function covers({ tz, date, shift }: LiveResponse, at: number): boolean {
 export function keptFor(scope: string, question: LiveQuestion, at: number): Kept | null {
   const board = boardOf(question);
   const now = load().filter((k) => covers(k.answer, at)).sort((a, b) => a.answer.date.localeCompare(b.answer.date));
-  return now.find((k) => k.scope === scope) ?? now.find((k) => boardOf(k.question) === board) ?? null;
+  return now.find((k) => k.scope === scope) ??
+    now.find((k) => boardOf(k.question) === board && meterless(k.answer)) ?? null;
 }
 
 /** The kept timetable of this very board for the day after the one on show. */

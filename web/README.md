@@ -85,6 +85,7 @@ web/src/
   lib/heat.ts              # the heat scale
   lib/board.ts             # what the board says at any minute, from the day's timetable
   lib/useLive.ts           # asks for the board again every five minutes, and goes on without an answer
+  lib/hour.ts              # a crew's hour of work and rest goes on when a new answer comes in
   lib/withReading.ts       # a meter reading taken without a connection: it can only make the board stricter
   lib/ticking.ts           # the board's clock, on time in a background tab too
   lib/clock.ts             # the real time from the server, for a device whose own clock is wrong

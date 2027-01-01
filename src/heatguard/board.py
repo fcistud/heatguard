@@ -7,7 +7,8 @@ gives every task the whole shift, so for the same half hour the two can differ b
 
 * **Law first.** Outdoor work stops for a ban, whatever the heat.
 * **Then the limits.** Where they allow no work, or body heat has built up too far, the signal is stop.
-* **One stretch of work and one rest in every hour**, counted from the moment work starts.
+* **One stretch of work and one rest in every hour**, counted from the moment work starts. An hour that has begun
+  goes on through a stop or a break.
 * **A drink every 20 minutes** in the heat, and once an hour when it is cool.
 * **No weather, no work.** A half hour we know nothing about is a stop.
 
@@ -16,7 +17,7 @@ Every task has a lane of its own, as if the crew did nothing else all day. Peopl
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from itertools import groupby
@@ -41,8 +42,8 @@ class Stretch:
     """One signal and why, in minutes after midnight on the board's day.
 
     Reasons for a rest: ``cycle`` or ``break``. For a stop: ``ban``, ``ban_heat`` (Qatar's law above its heat
-    limit), ``heat``, ``strain`` (body heat has built up), ``new`` (new arrivals have done their hours) or
-    ``no_weather``.
+    limit), ``heat``, ``strain`` (body heat has built up), ``short`` (work would stop again within half an hour),
+    ``later`` (the hours of new arrivals have not begun), ``new`` (they are done) or ``no_weather``.
     """
 
     start_min: int
@@ -60,6 +61,7 @@ class Lane:
     drinks: tuple[int, ...]            # when to drink, for DRINK_MINUTES each time
     drink_ml: int
     pace: tuple[int | None, ...]       # minutes of work an hour in each half hour, None off shift
+    strained: frozenset[int]           # half hours with less work because body heat had built up
     wbgt_c: tuple[float | None, ...]   # where this task is done
 
 
@@ -79,23 +81,33 @@ def lanes(
     on = [s for s in shift.slot_offsets() if s < HORIZON_SLOTS]
     known = [s for s in on if base + s < len(grid.slots) and grid.slots.valid[base + s]]
     crews = [_crew(grid, base, known, task) for task in tasks]
-    out = [_lane(grid, base, shift, task, *crew, new_arrivals=False) for task, crew in zip(tasks, crews)]
+    out = [
+        _lane(grid, base, shift, task, crew, _hours(crew.pace, shift))
+        for task, crew in zip(tasks, crews)
+    ]
     index = [base + s for s in known]
     if new_arrival_day is not None and not all(
         planner.cool_enough_for_anyone(grid, index, [task] * len(index)) for task in tasks
     ):
         task = planner.lightest(tasks)
-        pace, why, _ = crews[list(tasks).index(task)]
-        theirs = _new_arrivals(grid, base, known, task, new_arrival_day, new_arrivals_from, pace, why)
-        out.append(_lane(grid, base, shift, task, *theirs, new_arrivals=True))
+        crew = crews[list(tasks).index(task)]
+        hours = _hours(crew.pace, shift)
+        theirs = _new_arrivals(grid, base, known, task, new_arrival_day, new_arrivals_from, crew, hours)
+        out.append(_lane(grid, base, shift, task, theirs, hours, beside=crew))
     return tuple(out)
 
 
-# For each half hour of the shift: minutes of work an hour, why there are none, and litres to drink an hour.
-Hours = tuple[dict[int, int], dict[int, str], dict[int, float]]
+@dataclass(frozen=True, slots=True)
+class _Day:
+    """What each half hour of the shift allows."""
+
+    pace: dict[int, int]     # minutes of work an hour
+    why: dict[int, str]      # why there are none
+    need: dict[int, float]   # litres to drink an hour
+    strained: frozenset[int] = frozenset()
 
 
-def _crew(grid: HeatGrid, base: int, known: list[int], task: Task) -> Hours:
+def _crew(grid: HeatGrid, base: int, known: list[int], task: Task) -> _Day:
     allowed = {s: int(grid.lawful(task)[base + s]) for s in known}
     # Where no work is allowed the crew rests in the shade. An equal task that is not the same one makes
     # the walk count its hours afresh from there.
@@ -113,18 +125,26 @@ def _crew(grid: HeatGrid, base: int, known: list[int], task: Task) -> Hours:
             why[s] = "strain" if allowed[s] else _why_not(grid, base + s, task)
     for run in _runs([s for s in known if pace[s]]):
         if len(run) == 1 and {why.get(run[0] - 1), why.get(run[0] + 1)} & _WEATHER_STOPS:
-            pace[run[0]], why[run[0]] = 0, "heat"
-    return pace, why, need
+            pace[run[0]], why[run[0]] = 0, "short"
+    return _Day(pace, why, need, frozenset(s for s, eased in zip(known, walk.eased) if eased))
 
 
 def _new_arrivals(
     grid: HeatGrid, base: int, known: list[int], task: Task, days_in: int, from_min: int | None,
-    crew: dict[int, int], crew_why: dict[int, str],
-) -> Hours:
-    """``crew`` is the pace of people used to the heat on the same task. Nobody new to it works faster."""
-    begun = None if from_min is None else base + from_min // SLOT_MINUTES
+    crew: _Day, hours: list[range],
+) -> _Day:
+    """``crew`` are the people used to the heat on the same task. Nobody new to it works faster, or while they rest."""
+    def at_work(minutes: Sequence[int]) -> tuple[int, bool, int]:
+        """How much work a choice of half hours comes to. Of two alike, the one that begins with work and then lasts
+        longer is better: it is what we answer once they have begun."""
+        chosen = {s: m for s, m in zip(known, minutes) if m}
+        work = [(a, b) for a, b, signal in _spans(chosen, hours, crew.pace) if signal == WORK]
+        return sum(b - a for a, b in work), bool(work) and work[0][0] // SLOT_MINUTES == min(chosen), len(chosen)
+
     minutes = planner.new_arrival_minutes(
-        grid, [base + s for s in known], task, days_in, begun, [crew[s] for s in known]
+        grid, [base + s for s in known], task, days_in,
+        begun=None if from_min is None else base + from_min // SLOT_MINUTES,
+        crew=[crew.pace[s] for s in known], worth=at_work,
     )
     pace = dict(zip(known, minutes))
     worked = [s for s in known if pace[s]]
@@ -132,10 +152,12 @@ def _new_arrivals(
     def reason(s: int) -> str:
         if not grid.lawful(task, new_arrival=True)[base + s]:
             return _why_not(grid, base + s, task)
-        return crew_why.get(s, "new") if worked and worked[0] < s < worked[-1] else "new"
+        if not worked:
+            return "later" if from_min is None else "new"
+        return "later" if s < worked[0] else "new" if s > worked[-1] else crew.why.get(s, "new")
 
     why = {s: reason(s) for s in known if not pace[s]}
-    return pace, why, {s: planner.drink_l_per_h(min(m, 59), 0.0) for s, m in pace.items()}
+    return _Day(pace, why, {s: planner.drink_l_per_h(min(m, 59), 0.0) for s, m in pace.items()})
 
 
 def _why_not(grid: HeatGrid, i: int, task: Task) -> str:
@@ -152,11 +174,44 @@ def _runs(slots: Sequence[int]) -> list[list[int]]:
     return [[s for _, s in run] for _, run in groupby(enumerate(slots), key=lambda js: js[1] - js[0])]
 
 
+def _hours(pace: dict[int, int], shift: ShiftPattern) -> list[range]:
+    """The crew's hours of work and rest. The first begins when work does, and another when work goes on after it."""
+    hours, m = [], shift.start_min
+    while m < (end := min(shift.end_min, HORIZON_MIN)):
+        if pace.get(m // SLOT_MINUTES):
+            hours.append(range(m, min(m + HOUR, end)))
+            m += HOUR
+        else:
+            m = (m // SLOT_MINUTES + 1) * SLOT_MINUTES
+    return hours
+
+
+def _spans(
+    pace: dict[int, int], hours: Sequence[range], crew: dict[int, int] | None = None,
+) -> Iterator[tuple[int, int, str]]:
+    """Work and then rest in each of the hours, from one minute to another. An hour goes by its lowest limit so far.
+
+    New arrivals who come in halfway through go by the limits the ``crew`` has had in that hour as well.
+    """
+    for hour in hours:
+        least = HOUR
+        for s in range(hour.start // SLOT_MINUTES, (hour.stop - 1) // SLOT_MINUTES + 1):
+            least = min(least, pace.get(s) or HOUR, (crew or {}).get(s) or HOUR)
+            if pace.get(s):
+                a, b = max(hour.start, s * SLOT_MINUTES), min(hour.stop, (s + 1) * SLOT_MINUTES)
+                rest = min(b, max(a, hour.start + least))
+                yield from ((m, n, signal) for m, n, signal in ((a, rest, WORK), (rest, b, REST)) if m < n)
+
+
 def _lane(
-    grid: HeatGrid, base: int, shift: ShiftPattern, task: Task,
-    pace: dict[int, int], why: dict[int, str], need: dict[int, float], *, new_arrivals: bool,
+    grid: HeatGrid, base: int, shift: ShiftPattern, task: Task, day: _Day, hours: list[range],
+    *, beside: _Day | None = None,
 ) -> Lane:
-    """Write the signals out minute by minute, then join the minutes that are alike."""
+    """Write the signals out minute by minute, then join the minutes that are alike.
+
+    The lane of new arrivals is for work ``beside`` the crew on the same task.
+    """
+    pace, why, need = day.pace, day.why, day.need
     begin, end = shift.start_min, min(shift.end_min, HORIZON_MIN)
     on = set(shift.slot_offsets())
     minute: list[tuple[str, str]] = [(OFF, "")] * HORIZON_MIN
@@ -171,20 +226,17 @@ def _lane(
         else:
             minute[m] = REST, "break"
 
-    drinks: list[int] = []
-    for run in _runs(sorted(s for s, minutes in pace.items() if minutes)):
-        start, finish = max(begin, run[0] * SLOT_MINUTES), min(end, (run[-1] + 1) * SLOT_MINUTES)
-        for hour in range(start, finish, HOUR):
-            least, resting = HOUR, False
-            for m in range(hour, min(hour + HOUR, finish)):
-                least = min(least, pace[m // SLOT_MINUTES])
-                resting = resting or m - hour >= least
-                minute[m] = (REST, "cycle") if resting else (WORK, "")
-            drinks += [
-                hour + at for at in DRINK_AT
-                if hour + at + DRINK_MINUTES <= finish and minute[hour + at][0] == WORK
-                and (at == DRINK_AT[-1] or need[(hour + at) // SLOT_MINUTES] > COOL_L_PER_H)
-            ]
+    begun = beside is None
+    for a, b, signal in _spans(pace, hours, beside and beside.pace):
+        begun = begun or signal == WORK
+        # New arrivals can come in while the crew rests. They begin with its next hour.
+        minute[a:b] = [(WORK, "") if signal == WORK else (REST, "cycle") if begun else (STOP, "later")] * (b - a)
+    drinks = [
+        m for hour in hours for at in DRINK_AT
+        if (m := hour.start + at) + DRINK_MINUTES <= end
+        and all(signal == WORK for signal, _ in minute[m:m + DRINK_MINUTES])
+        and (at == DRINK_AT[-1] or need[m // SLOT_MINUTES] > COOL_L_PER_H)
+    ]
     stretches, m = [], 0
     for (signal, reason), run in groupby(minute):
         length = sum(1 for _ in run)
@@ -196,10 +248,11 @@ def _lane(
     return Lane(
         day=grid.slots.starts[base].date(),
         task=task,
-        new_arrivals=new_arrivals,
+        new_arrivals=beside is not None,
         stretches=tuple(stretches),
         drinks=tuple(drinks),
         drink_ml=crew_card.drink_ml(most) if most > COOL_L_PER_H else COOL_DRINK_ML,
         pace=tuple(pace.get(s) for s in range(HORIZON_SLOTS)),
+        strained=day.strained,
         wbgt_c=tuple(float(x) if math.isfinite(x) else None for x in heat),
     )

@@ -25,8 +25,8 @@ export function Tiles({ lanes, minute, drinkMinutes, onJump }: Props) {
   /** A stop can run into the midday break: then it is the end of both that counts. */
   const until = ({ lane, now }: (typeof nows)[number]) => {
     const turn = ["rest", "stop"].includes(now.signal) ? turnAt(lane, now, drinkMinutes) : null;
-    return turn?.what === "Work again" && turn.at_min > now.end_min
-      ? `work again at ${hhmm(turn.at_min)}` : `until ${hhmm(now.end_min)}`;
+    return turn && ["Work again", "Start work"].includes(turn.what) && turn.at_min > now.end_min
+      ? `${turn.what.toLowerCase()} at ${hhmm(turn.at_min)}` : `until ${hhmm(now.end_min)}`;
   };
 
   return (

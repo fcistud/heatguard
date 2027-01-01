@@ -35,23 +35,36 @@ const empty = (scope: string): BoardMemory => ({
 export const recall = (scope: string): BoardMemory => ({ ...empty(scope), ...loadFor<BoardMemory>(KEY, scope) });
 
 /** Changes only what is given: another window on the same site may have changed the rest. */
-export const remember = (scope: string, change: Partial<BoardMemory>): void =>
-  keepFor(KEY, { ...recall(scope), ...change });
+const keep = (scope: string, change: Partial<BoardMemory>): void => keepFor(KEY, { ...recall(scope), ...change });
+
+/** The same from another page of this window. The board may be running behind it. */
+export function remember(scope: string, change: Partial<BoardMemory>): void {
+  keep(scope, change);
+  window.dispatchEvent(new CustomEvent<Partial<BoardMemory>>(KEY, { detail: { ...change, scope } }));
+}
 
 /** The memory of one site, shared by every window of this browser. */
 export function useMemory(scope: string): [BoardMemory, (change: Partial<BoardMemory>) => void] {
   const [memory, setMemory] = useState<BoardMemory>(() => recall(scope));
   if (memory.scope !== scope) setMemory(recall(scope));
   const save = useCallback((change: Partial<BoardMemory>) => {
-    remember(scope, change);
-    setMemory((m) => ({ ...m, ...change }));
+    keep(scope, change);
+    setMemory((m) => (m.scope === scope ? { ...m, ...change } : m)); // another site may have been opened since
   }, [scope]);
   useEffect(() => {
     const changed = (e: StorageEvent) => {
       if (e.key === KEY) setMemory(recall(scope));
     };
+    const told = (e: Event) => {
+      const { detail } = e as CustomEvent<Partial<BoardMemory>>;
+      if (detail.scope === scope) setMemory((m) => ({ ...m, ...detail }));
+    };
     window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
+    window.addEventListener(KEY, told);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener(KEY, told);
+    };
   }, [scope]);
   return [memory, save];
 }

@@ -5,7 +5,7 @@ import {
 } from "../lib/board";
 import { hoursNow, readingNow, recall, remember, scopeOf } from "../lib/boardMemory";
 import { forgetReadings, learnFrom, pastReadings } from "../lib/readings";
-import { added, toCsv } from "../lib/record";
+import { added, isOf, toCsv } from "../lib/record";
 import type { Entry } from "../lib/record";
 import { DEFAULT_FORM } from "../lib/question";
 import type { LiveLane, Stretch } from "../types";
@@ -93,9 +93,15 @@ describe("the countdown", () => {
   });
 
   it("runs to a stop that follows a drink, not to the work after it", () => {
-    const l = lane("off:0:360 rest:360:420:cycle stop:420:900:heat work:900:960 off:960:1800", [418]);
+    const l = lane("off:0:330 work:330:360 rest:360:420:cycle stop:420:900:heat work:900:960 off:960:1800", [418]);
     expect(turn(419, l)).toEqual({ at_min: 420, what: "Stop" });
     expect(turn(400, l)).toEqual({ at_min: 900, what: "Work again" });
+  });
+
+  it("runs to the start of work for a crew that has not worked yet", () => {
+    const l = lane("off:0:360 stop:360:420:later work:420:480 rest:480:540:cycle work:540:600 stop:600:1080:new off:1080:1800");
+    expect(turn(370, l)).toEqual({ at_min: 420, what: "Start work" });
+    expect(turn(500, l)).toEqual({ at_min: 540, what: "Work again" });
   });
 
   it("runs to the start before the shift, and stops after it", () => {
@@ -129,6 +135,39 @@ describe("the reason", () => {
     expect(why(610, held)).toMatch(/Nobody is called back before the time they were given/);
   });
 
+  it("says why a crew does not start for half an hour", () => {
+    expect(why(610, lane("work:360:600 stop:600:630:short stop:630:900:heat work:900:1080 off:1080:1800"))).toBe(
+      "Work would have to stop again within half an hour. Keep drinking, a cup every 20 minutes.",
+    );
+  });
+
+  it("tells new arrivals whose hours have not begun from those who have done theirs", () => {
+    const arrivals = (spec: string, new_arrival_day = 1) => ({ ...lane(spec), new_arrivals: true, new_arrival_day });
+    const l = arrivals("off:0:360 stop:360:420:later work:420:480 stop:480:1080:new off:1080:1800");
+    expect(why(370, l)).toMatch(/^New arrivals begin at 07:00\. Their hours are in the coolest part of the shift\./);
+    expect(why(500, l)).toMatch(/^New arrivals have no more hours in the heat today\./);
+    const none = "off:0:360 stop:360:1080:later off:1080:1800";
+    expect(why(370, arrivals(none, -1))).toBe("New arrivals start tomorrow. Today they stay out of the heat.");
+    expect(why(370, arrivals(none))).toBe("New arrivals have no hours in the heat in this shift.");
+  });
+
+  it("names the heat that Qatar's law goes by: open sun, the crew's place or the meter", () => {
+    const stop = lane("off:0:360 stop:360:1080:ban_heat off:1080:1800");
+    const said = (sun: number, here: number, read: number | null = null, at = "10:10") => {
+      const answer = structuredClone(day);
+      answer.slots[20].wbgt_c = sun;
+      answer.reading = read === null ? null
+        : { wbgt_c: read, at: `${day.date}T${at}+04:00`, place: "shade", ours_c: here, above_c: 0 };
+      const l = { ...stop, wbgt_c: stop.wbgt_c.map(() => here) };
+      return because(answer, l, signalAt(l, 610, 2), 610).replaceAll("\u00a0", " ").replace(/ Keep drinking.*/, "");
+    };
+    const law = "Qatar’s law stops outdoor work above 32.1 °C WBGT, at any hour.";
+    expect(said(33, 30)).toBe(`${law} It is 33.0 °C in open sun.`);
+    expect(said(31, 32.6)).toBe(`${law} It is 32.6 °C where this crew works.`);
+    expect(said(31, 30, 32.3)).toBe(`${law} It is 32.3 °C on the meter.`);
+    expect(said(31.9, 30, 32.3, "08:40")).toBe(`${law} 31.9 °C in open sun is an estimate, and too close to that.`);
+  });
+
   it("gives the law in words, and says when the work is over for the day", () => {
     expect(why(700, lane("work:360:660 stop:660:780:ban work:780:840 off:840:1800"))).toMatch(day.legal.description);
     expect(why(700, lane("work:360:660 stop:660:840:strain off:840:1800"))).toMatch(/No more work for this task today/);
@@ -155,6 +194,22 @@ describe("a new forecast", () => {
     expect([585, 610, 655].map((m) => at(m, kept).signal)).toEqual(["rest", "rest", "rest"]);
     expect(turnAt(kept, at(585, kept), 2)).toEqual({ at_min: 900, what: "Work again" });
     expect(kept.drinks).toEqual([958]); // no drink signal for people who rest
+  });
+
+  it("does not turn a stop into short spells of work and rest before its time is up", () => {
+    const told = lane("off:0:360 work:360:480 stop:480:600:heat work:600:1080 off:1080:1800");
+    const after = lane(
+      "off:0:360 work:360:480 rest:480:510:cycle work:510:540 rest:540:570:cycle work:570:600 rest:600:630:cycle work:630:1080 off:1080:1800",
+    );
+    const kept = keepPromise(told, after, 490, 2);
+    expect([495, 520, 560, 599].map((m) => at(m, kept).signal)).toEqual(["stop", "stop", "stop", "stop"]);
+    expect(at(601, kept).signal).toBe("rest");
+  });
+
+  it("lets the hours of new arrivals move while they have not begun", () => {
+    const told = lane("off:0:360 stop:360:600:later work:600:660 stop:660:1080:new off:1080:1800");
+    const sooner = lane("off:0:360 stop:360:480:later work:480:540 stop:540:1080:new off:1080:1800");
+    expect(keepPromise(told, sooner, 400, 2)).toBe(sooner);
   });
 
   it("counts at once when it is stricter, or when the crew is at work", () => {
@@ -219,6 +274,12 @@ describe("several crews on one board", () => {
   it("gives new arrivals who are done no time to work again", () => {
     const done = { ...lane("work:360:420 stop:420:660:new rest:660:900:break work:900:1080 off:1080:1800"), new_arrivals: true };
     expect(grouped([done], 500, 2)[0].turn).toBeNull();
+  });
+
+  it("gives new arrivals the time they begin, and none when they have no hours today", () => {
+    const turn = (spec: string) => grouped([{ ...lane(spec), new_arrivals: true }], 370, 2)[0].turn;
+    expect(turn("stop:360:420:later work:420:480 stop:480:1080:new off:1080:1800")).toEqual({ at_min: 420, what: "Start work" });
+    expect(turn("stop:360:1080:later off:1080:1800")).toBeNull();
   });
 
   it("knows the last work before a stop, with the rest that belongs to it", () => {
@@ -299,6 +360,16 @@ describe("the day's record", () => {
     all = added(all, entry("07:04", "Work"), from("07:00")); // the next hour's work, on a page opened late
     all = added(all, entry("07:04", "Work", { task: "Snagging" }), from("07:00"));
     expect(all.map((e) => `${e.time} ${e.task}`).slice(2)).toEqual(["07:04 Rebar", "07:04 Snagging"]);
+  });
+
+  it("keeps two sites with the same name apart, and a site that gets another name together", () => {
+    const own = entry("06:00", "Work", { scope: "a1 dubai" });
+    expect(isOf(own, { scope: "b2 dubai", site: own.site })).toBe(false);
+    expect(isOf(own, { scope: "a1 dubai", site: "Tower 5" })).toBe(true);
+    expect(isOf(entry("06:00", "Work"), { scope: "a1 dubai", site: own.site })).toBe(true); // from before sites had one
+    const beside = added([own], entry("06:00", "Work", { scope: "b2 dubai" }), from("06:00"));
+    expect(beside).toHaveLength(2);
+    expect(added(beside, entry("06:05", "Work", { scope: "a1 dubai", site: "Tower 5" }), from("06:00"))).toBe(beside);
   });
 
   it("opens in a spreadsheet, whatever a task is called", () => {

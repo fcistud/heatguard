@@ -30,7 +30,8 @@ or late there, choose **Replay a hot day**, which plays one from last summer.
 - **The daily heat sheet** is one page a day for the site's safety file, filled in by the board. Ask whether it
   has what their client or the inspector wants to see. **The record** below it downloads as a spreadsheet.
 
-The alarm needs a page that stays open on a screen that stays on. After a reload, it needs one tap on the page.
+The alarm needs a page that stays open on a screen that stays on. It goes on while you look at the shift plan or the
+season report, and a line at the top shows the signal there. After a reload, it needs one tap on the page.
 Only the English words are checked.
 
 ## 2. Season report (four minutes)

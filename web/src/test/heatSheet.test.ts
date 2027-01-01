@@ -99,13 +99,32 @@ describe("the daily heat sheet", () => {
     const day = through([425], [lane(DAY)], () => ({
       reading: { wbgt_c: 31.2, at: "2025-05-17T07:04+04:00", place: "sun", ours_c: 30, above_c: 1.2 },
     }));
-    const entry = (time: string, what: string, site = "Tower 4"): Entry =>
-      ({ date: "2025-05-17", time, site, task: "", what, wbgt_c: null, source: "" });
+    const entry = (time: string, what: string): Entry =>
+      ({ date: "2025-05-17", time, site: "Tower 4", task: "", what, wbgt_c: null, source: "" });
     expect(changesOn(day, [
       entry("06:00", "Work"), entry("07:01", "Stop, too hot"), entry("07:02", "Everyone has stopped"),
       entry("07:04", "Meter reading 31.2 °C in the sun"), entry("07:20", "No board open from 07:10 to 07:20"),
-      entry("07:30", "Alarm turned off", "Another site"),
     ]).map((e) => e.time)).toEqual(["07:20"]);
+  });
+
+  it("does not say that a crew worked on when the ban begins during its break", () => {
+    const days = (spec: string, over = 900) => {
+      const lanes = [lane(spec)];
+      let sheet = [661, 751, over - 1].reduce<SheetDay | undefined>((day, at) => noted(day, board, lanes, at, "Tower 4"), undefined)!;
+      sheet = noted(sheet, board, lanes, over, "Tower 4", [KEY]);
+      sheet = noted(answered(sheet, [KEY], over + 1), board, lanes, 1081, "Tower 4");
+      return sheet.stops.map(({ from_min, why, asked, stopped_min, again }) => [from_min, why, asked, stopped_min, again]);
+    };
+    const spec = "off:0:360 work:360:660 rest:660:750:break stop:750:900:ban";
+    expect(days(`${spec} stop:900:1080:heat off:1080:1800`)).toEqual([
+      [750, "Midday ban", false, null, "15:00"], [900, "Too hot", true, 901, "Shift over"],
+    ]);
+    expect(days(`${spec} work:900:1080 off:1080:1800`)).toEqual([[750, "Midday ban", false, null, "15:00"]]);
+  });
+
+  it("has no stop for new arrivals whose hours have yet to begin", () => {
+    const row = { ...lane("off:0:360 stop:360:420:later work:420:480 stop:480:1080:new off:1080:1800"), new_arrivals: true };
+    expect(through([361, 421, 481], [row]).stops.map((s) => [s.from_min, s.why])).toEqual([[480, "No more hours"]]);
   });
 
   it("makes an example of a past day that nobody answered", () => {

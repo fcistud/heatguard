@@ -20,6 +20,8 @@ export const laneName = (lane: LiveLane) => (lane.new_arrivals ? `New arrivals: 
 /** Two lanes can share a task: the crew's and the new arrivals'. */
 export const laneKey = (lane: LiveLane) => `${lane.task} ${lane.new_arrivals}`;
 export const isArrivals = (key: string) => key.endsWith(" true");
+/** The crew on the same task. */
+export const crewKey = (key: string) => key.replace(/ true$/, " false");
 /** "All tasks", or "Blockwork, Snagging" when others do something else. */
 export const laneNames = (lanes: LiveLane[], all: LiveLane[]) =>
   lanes.length > 1 && lanes.length === all.length ? "All tasks" : lanes.map(laneName).join(", ");
@@ -30,5 +32,6 @@ export const SIGNAL_NAME: Record<Signal, string> = {
 
 export const REASON: Record<SignalReason | "end", string> = {
   "": "", cycle: "", end: "End of shift", break: "Break", ban: "Midday ban", ban_heat: "Too hot by law", heat: "Too hot",
-  strain: "Too much heat in the body", new: "Hours done", no_weather: "No weather",
+  strain: "Too much heat in the body", short: "Too short to start", later: "Start later", new: "No more hours",
+  no_weather: "No weather",
 };

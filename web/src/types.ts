@@ -605,7 +605,7 @@ export interface SiteCheckResponse {
 export type SignalName = "work" | "rest" | "stop" | "off";
 /** Why the crew rests or stops. Empty for work, and off shift. */
 export type SignalReason =
-  | "" | "cycle" | "break" | "ban" | "ban_heat" | "heat" | "strain" | "new" | "no_weather";
+  | "" | "cycle" | "break" | "ban" | "ban_heat" | "heat" | "strain" | "short" | "later" | "new" | "no_weather";
 
 export interface Stretch extends TimeBlock {
   signal: SignalName;
@@ -629,8 +629,11 @@ export interface LiveLane {
   drink_ml: number;
   /** For every half hour: minutes of work an hour, or null off shift. */
   work_min: (number | null)[];
-  /** Why a half hour allows less work than `limits` does: an estimate, the heat already in the body, or new arrivals. */
-  stricter: (null | "early" | "body" | "new")[];
+  /**
+   * Why a half hour allows less work than `limits` does: an estimate, the heat already in the body, the hotter half of
+   * the same hour, or new arrivals.
+   */
+  stricter: (null | "early" | "body" | "hour" | "new")[];
   wbgt_c: (number | null)[];
   /** Minutes of work an hour, and the WBGT they are good up to. Past the last one, stop. */
   limits: { work_min: number; up_to_c: number }[];

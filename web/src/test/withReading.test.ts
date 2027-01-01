@@ -89,7 +89,7 @@ describe("a reading worked in without a connection", () => {
     expect(twice.lanes).toEqual(once.lanes);
   });
 
-  it("never gives a crew more work, and never leaves a hole in the day", () => {
+  it("never gives a crew more work in any hour, and never leaves a hole in the day", () => {
     for (let n = 0; n < 300; n++) {
       const answer = board();
       const minute = 360 + ((n * 37) % 720);
@@ -97,13 +97,17 @@ describe("a reading worked in without a connection", () => {
       const after = withReading(answer, HEARD, reading);
       after.lanes.forEach((lane, i) => {
         const before = answer.lanes[i];
-        for (let m = 0; m < 1800; m++) {
-          const [now, was] = [stretchAt(lane, m), stretchAt(before, m)];
-          if (now.signal === was.signal) continue;
-          expect(m).toBeGreaterThanOrEqual(minute);
-          expect(was.signal === "work" || (was.signal === "rest" && now.signal === "stop")).toBe(true);
-          expect(now.signal).not.toBe("work");
-        }
+        const minutes = (l: typeof lane) => Array.from({ length: 1800 }, (_, m) => stretchAt(l, m));
+        const [now, was] = [minutes(lane), minutes(before)];
+        // The past, the break, a stop and the time off stay what they were.
+        expect(was.every((s, m) => s.signal === now[m].signal ||
+          (m >= minute && (s.signal === "work" || (s.signal === "rest" && s.reason === "cycle"))))).toBe(true);
+        // In any hour there is no more work than the limits of its half hours allow.
+        const work = (from: number) => now.slice(from, from + 60).filter((s) => s.signal === "work").length;
+        const limit = (slot: number) => Math.max(lane.work_min[slot] ?? 0, 30 * slot < minute ? before.work_min[slot] ?? 0 : 0);
+        const most = (from: number) => Math.max(...[from, from + 30, from + 59].map((m) => limit(Math.floor(m / 30))));
+        expect(Array.from({ length: 780 }, (_, m) => 300 + m).filter((from) => work(from) > most(from))).toEqual([]);
+        expect(now.filter((s) => s.signal === "work").length).toBeLessThanOrEqual(was.filter((s) => s.signal === "work").length);
         expect(lane.stretches[0].start_min).toBe(before.stretches[0].start_min);
         lane.stretches.slice(1).forEach((s, k) => expect(s.start_min).toBe(lane.stretches[k].end_min));
         lane.drinks.filter((d) => d >= minute).forEach((d) => expect(stretchAt(lane, d).signal).toBe("work"));

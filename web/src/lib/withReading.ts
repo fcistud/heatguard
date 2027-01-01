@@ -4,15 +4,14 @@
  * heat that has built up in the body, is not known here.
  */
 import type { LiveLane, LiveResponse, MeterReading, Stretch } from "../types";
-import { boardMinute, DAY, joined, stretchAt } from "./board";
+import { boardMinute, DAY, joined, QATAR_C } from "./board";
+import { carryOn } from "./hour";
 import { hhmm } from "./time";
 
 /** How a reading counts for less and less: site_meter.py has the same two figures. */
 const FADE_MIN = 120;
 const COUNTS_MIN = 360;
 const SLOT = 30;
-/** Qatar's law stops outdoor work above this, at any hour: calendar_ban.py. */
-const QATAR_C = 32.1;
 
 const tenth = (c: number) => Math.round(c * 10) / 10;
 
@@ -84,18 +83,17 @@ export function withReading(answer: LiveResponse, heard: number, reading: MeterR
     if (!most.some((m, slot) => m !== lane.work_min[slot])) return { ...lane, wbgt_c };
     const pace = steady(most, here);
     const less = (slot: number) => (pace[slot] ?? 0) < (lane.work_min[slot] ?? 0);
-    const stretches = stricter(lane.stretches, pace, Math.floor(minute), (slot) => (byLaw(slot) ? "ban_heat" : "heat"));
     return {
-      ...lane, wbgt_c, work_min: pace, stretches,
+      ...lane, wbgt_c, work_min: pace,
+      stretches: stopped(lane.stretches, pace, Math.floor(minute), (slot) => (byLaw(slot) ? "ban_heat" : "heat")),
       stricter: lane.stricter.map((why, slot): LiveLane["stricter"][number] => {
         if (!less(slot)) return why;
         return !byLaw(slot) && allowed(wbgt_c[slot]!) > pace[slot]! ? "early" : null;
       }),
-      drinks: lane.drinks.filter((d) => d < minute || stretchAt({ ...lane, stretches }, d).signal === "work"),
     };
   });
   return {
-    ...answer, lanes,
+    ...carryOn(answer, { ...answer, lanes }, minute, { lowered: answer }),
     slots: answer.slots.map((s, slot) => ({ ...s, wbgt_c: s.wbgt_c === null ? null : tenth(s.wbgt_c + adds(slot)) })),
     reading: { wbgt_c: reading.wbgt_c, at, place: reading.place, ours_c, above_c, offline: true },
   };
@@ -114,39 +112,15 @@ function steady(pace: (number | null)[], from: number): (number | null)[] {
   });
 }
 
-/** The same timetable with no more work an hour than `pace`, from a minute on. */
-function stricter(
+/** The same timetable with a stop from a minute on wherever `pace` leaves no work. */
+function stopped(
   stretches: Stretch[], pace: (number | null)[], from: number, why: (slot: number) => "heat" | "ban_heat",
 ): Stretch[] {
-  const out: Stretch[] = [];
-  const add = (s: Stretch, start_min: number, end_min: number, change: Partial<Stretch> = {}) => {
-    if (end_min > start_min) out.push({ ...s, ...change, start_min, end_min });
-  };
-  let begun = 0; // when this run of work and the rests in it began
-  let hour = -1;
-  let least = 60;
-  stretches.forEach((s, i) => {
-    const before = stretches[i - 1];
-    const isRun = (x: Stretch | undefined) => x !== undefined && (x.signal === "work" || (x.signal === "rest" && x.reason === "cycle"));
-    if (!isRun(s)) {
-      add(s, s.start_min, s.end_min);
-      return;
-    }
-    if (!isRun(before)) [begun, hour] = [s.start_min, -1];
-    for (let m = s.start_min; m < s.end_min; m++) {
-      const allowed = pace[Math.floor(m / SLOT)] ?? 60;
-      if (m >= from && allowed === 0) {
-        add(s, m, m + 1, { signal: "stop", reason: why(Math.floor(m / SLOT)), held: undefined });
-        [begun, hour] = [m + 1, -1]; // after a stop, work begins with a new hour
-        continue;
-      }
-      const now = Math.floor((m - begun) / 60);
-      if (now !== hour) [hour, least] = [now, 60];
-      least = Math.min(least, allowed);
-      if (m < from) add(s, m, m + 1);
-      else if (s.signal === "work" && (m - begun) % 60 >= least) add(s, m, m + 1, { signal: "rest", reason: "cycle" });
-      else add(s, m, m + 1);
-    }
-  });
-  return joined(out);
+  const works = (s: Stretch) => s.signal === "work" || (s.signal === "rest" && s.reason === "cycle");
+  return joined(stretches.flatMap((s) => (!works(s) ? [s] : Array.from({ length: s.end_min - s.start_min }, (_, i) => {
+    const m = s.start_min + i;
+    const slot = Math.floor(m / SLOT);
+    const at = { start_min: m, end_min: m + 1 };
+    return m >= from && pace[slot] === 0 ? { ...at, signal: "stop" as const, reason: why(slot) } : { ...s, ...at };
+  }))));
 }

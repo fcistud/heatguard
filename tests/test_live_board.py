@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from heatguard import planning
+from heatguard import board, planning
 from heatguard.api import app
-from heatguard.types import Site, Weather
+from heatguard.planner import HeatGrid, ShiftPattern, Task
+from heatguard.sites import get_site
+from heatguard.slots import build_slots
+from heatguard.types import Exposure, MetabolicCategory, Site, Weather
 from heatguard.weather import live, nearby
 from heatguard.weather.live import LiveWeather, WeatherUnavailable
 from heatguard.weather.nearby import Nearby, Report, Sensor, dew_point_c
@@ -349,7 +354,7 @@ def early(answer: dict, minute: int) -> float:
 def test_on_an_estimate_the_board_acts_half_a_degree_early(world):
     assert {x["early_c"] for x in ask()["slots"]} == {0.5}
     lane = ask()["lanes"][0]
-    assert lane["stricter"][20] in ("early", "body")
+    assert lane["stricter"][20] in ("early", "body", "hour")
 
 
 def test_a_reading_takes_the_margin_away_for_the_moment(world):
@@ -412,6 +417,34 @@ def test_where_little_wind_gets_in_it_is_hotter(world):
 
 
 # --- asking about another day, and starting at any minute --------------------------------------------
+
+
+@pytest.mark.parametrize("zone, lat, lon", [
+    ("Asia/Kolkata", 19.07, 72.88), ("Asia/Kathmandu", 27.7, 85.3), ("Asia/Tehran", 35.7, 51.4),
+    ("Asia/Bangkok", 13.75, 100.5),
+])
+def test_the_board_opens_at_any_hour_where_clocks_are_half_an_hour_off(world, zone, lat, lon):
+    """There the weather service's hours begin at half past, and the day's first one before midnight."""
+    place = {"lat": lat, "lon": lon, "country": "ZZ"}
+    for hour in range(0, 24, 3):
+        world.now = datetime(2026, 6, 10, hour, 5, tzinfo=timezone.utc)
+        today, tomorrow = ask(site=place), ask(site=place, days_ahead=1)
+        assert today["tz"] == zone
+        for answer in (today, tomorrow):
+            assert all(s["wbgt_c"] is not None for s in answer["slots"][:60])
+            assert all(s["reason"] != "no_weather" for lane in answer["lanes"] for s in lane["stretches"])
+
+
+def test_an_hour_that_goes_by_its_hotter_half_says_so(world):
+    """Nothing has built up in anybody's body at 08:00. The heat only rises from 08:30."""
+    weather = world.fetch(get_site("riyadh"), None, date(2026, 5, 20), date(2026, 5, 21))
+    slots = build_slots([replace(w, tdb_c=30.0, rh_pct=35.0) for w in weather], get_site("riyadh"))
+    warmer = np.where(np.arange(len(slots)) >= 17, 3.0, 0.0)
+    grid = HeatGrid(slots, meter_offset_c=warmer)
+    rebar = Task("Rebar", MetabolicCategory.HEAVY, Exposure.SUN, 3)
+    [lane] = board.lanes(grid, date(2026, 5, 20), ShiftPattern(6 * 60, 12 * 60), [rebar])
+    assert lane.pace[15] > lane.pace[16] == lane.pace[17]
+    assert planning._stricter(grid, lane)[15:18] == [None, "hour", None]
 
 
 def test_tomorrow_can_be_asked_for_before_the_connection_goes(world):

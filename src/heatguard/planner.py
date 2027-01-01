@@ -27,6 +27,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -634,10 +635,10 @@ def fit_to_strain(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -
     """Walk the shift once, easing any task during which strain would build up too far.
 
     The work of an hour is spread evenly over it here. The crew does it in one go and then rests, so within an
-    hour the body can be about 0.2 degC warmer than this shows (``tests/test_board.py``). A task is eased to one slower pace for its whole length unless easing only its later
-    hours keeps more work. Rest is taken in shade; time off site is taken in an
-    air-conditioned room. Core temperature is checked after the rest as well as after the
-    work, because it keeps rising for a few minutes once work stops.
+    hour the body can be about 0.2 degC warmer than this shows (``tests/test_board.py``). A task is eased to one
+    slower pace for its whole length unless easing only its later hours keeps more work. Rest is taken in shade;
+    time off site is taken in an air-conditioned room. Core temperature is checked after the rest as well as after
+    the work, because it keeps rising for a few minutes once work stops.
     """
     shade = grid.judged(Exposure.SHADE)
     limit = [int(grid.lawful(t)[i]) for i, t in zip(slots, tasks)]
@@ -805,13 +806,14 @@ def lightest(tasks: Sequence[Task]) -> Task:
 
 
 def new_arrival_minutes(
-    grid: HeatGrid, slots: Sequence[int], task: Task, days_in: int, begun: int | None = None,
-    crew: Sequence[int] = (),
+    grid: HeatGrid, slots: Sequence[int], task: Task, days_in: int, *, begun: int | None = None,
+    crew: Sequence[int] = (), worth: Callable[[Sequence[int]], Any] = sum,
 ) -> list[int]:
     """Which slots new arrivals work in the heat, and for how long. ``days_in`` is 0 on their first day.
 
-    ``begun`` is the slot they started in, if they have: their hours then stay where they are. ``crew`` is how
-    long people used to the heat work on the same task, and nobody new to it works longer.
+    ``begun`` is the slot they started in, if they have: their hours stay where they are, and count as used from
+    then on, also when the shift is moved. ``crew`` is how long people used to the heat work on the same task, and
+    nobody new to it works longer. ``worth`` says how much work a choice of slots comes to.
 
     NIOSH limits a new worker to 20% of the usual time in the heat on day one, rising by
     20% a day. We spend that allowance on the lightest task, in the coolest unbroken
@@ -831,11 +833,15 @@ def new_arrival_minutes(
                 0 if singapore.too_soon_for_midday_sun(days_in, grid.slots.starts[i]) else m
                 for i, m in zip(slots, allowed)
             ]
-    best = (
-        slots.index(begun) if begun in slots
-        else max(range(len(slots) - take + 1), key=lambda s: (sum(allowed[s:s + take]), -s))
-    )
-    return [m if best <= j < best + take else 0 for j, m in enumerate(allowed)]
+
+    def only(first: int, count: int) -> list[int]:
+        return [m if first <= j < first + count else 0 for j, m in enumerate(allowed)]
+
+    if begun is not None:
+        first = next((j for j, i in enumerate(slots) if i >= begun), len(slots))
+        used = slots[first] - begun if first < len(slots) else take
+        return only(first, take - used)
+    return max((only(s, take) for s in range(len(slots) - take + 1)), key=worth)
 
 
 def cool_enough_for_anyone(grid: HeatGrid, slots: Sequence[int], tasks: Sequence[Task]) -> bool:

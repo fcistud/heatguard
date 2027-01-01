@@ -219,7 +219,7 @@ export function Limits({ lanes, minute }: { lanes: LiveLane[]; minute: number })
   const because = (why: string) => laneNames(lanes.filter((l) => l.stricter[slot] === why), lanes);
   const marked = (on: boolean, text: string) =>
     on ? <b className="limit-now">{text}<span className="sr-only">, now</span></b> : text;
-  const [early, body] = [because("early"), because("body")];
+  const [early, body, hour] = [because("early"), because("body"), because("hour")];
   return (
     <section className="limits">
       <h2 className="text-2xl">Most work allowed at each reading</h2>
@@ -256,6 +256,12 @@ export function Limits({ lanes, minute }: { lanes: LiveLane[]; minute: number })
       {body && (
         <p className="mt-3 max-w-[60ch] text-sm">
           {body}: heat has built up in the body since the shift began, so the board gives more rest than this table.
+        </p>
+      )}
+      {hour && (
+        <p className="mt-3 max-w-[60ch] text-sm">
+          {hour}: work and rest are set for a whole hour, by the hotter half of it, so there is less work now than in this
+          table.
         </p>
       )}
       <p className="mt-3 max-w-[60ch] text-sm text-mid">

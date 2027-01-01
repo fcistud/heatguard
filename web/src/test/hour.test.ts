@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+
+import { joined, stretchAt } from "../lib/board";
+import { carryOn } from "../lib/hour";
+import type { LiveLane, LiveResponse, Stretch } from "../types";
+import { liveAnswer } from "./fixtures/answers";
+
+const [START, END] = [360, 1080];
+const SAMPLE = liveAnswer("09:00:00");
+const pace = (at: (slot: number) => number) =>
+  Array.from({ length: 60 }, (_, slot) => (slot >= START / 30 && slot < END / 30 ? at(slot) : null));
+
+/** One lane as the server lays it out: every hour begins with work, and is over after 60 minutes. */
+function lane(crew: (number | null)[], allowed = crew, arrivals = false): LiveLane {
+  const all: Stretch[] = [{ signal: "off", reason: "", start_min: 0, end_min: START }];
+  const drinks: number[] = [];
+  let from = -Infinity;
+  let least = 60;
+  let begun = !arrivals;
+  for (let m = START; m < END; m++) {
+    const [theirs, most] = [crew[Math.floor(m / 30)] ?? 0, allowed[Math.floor(m / 30)] ?? 0];
+    const at = { start_min: m, end_min: m + 1 };
+    if (theirs && m >= from + 60) [from, least] = [m, 60];
+    if (most) least = Math.min(least, most);
+    const works = most > 0 && m - from < least;
+    begun ||= works;
+    if (works) {
+      all.push({ ...at, signal: "work", reason: "" });
+      if ([18, 38, 58].includes(m - from) && m - from + 1 < least) drinks.push(m);
+    } else if (most && begun) all.push({ ...at, signal: "rest", reason: "cycle" });
+    else all.push({ ...at, signal: "stop", reason: !arrivals ? "heat" : begun ? "new" : "later" });
+  }
+  return {
+    ...structuredClone(SAMPLE.lanes[0]), new_arrivals: arrivals, new_arrival_day: arrivals ? 1 : null, work_min: allowed, drinks,
+    stretches: joined([...all, { signal: "off", reason: "", start_min: END, end_min: 1800 }]),
+  };
+}
+const answer = (...lanes: LiveLane[]): LiveResponse => ({ ...SAMPLE, lanes });
+const signals = (l: LiveLane, from: number, to: number) => {
+  const runs: string[] = [];
+  for (let m = from; m < to; m++) {
+    const { signal } = stretchAt(l, m);
+    if (!runs.at(-1)?.endsWith(signal)) runs.push(`${m} ${signal}`);
+  }
+  return runs;
+};
+
+/** The same numbers on every run. */
+function dice(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("a crew's hours, when a new answer comes in", () => {
+  it("go on, so that a rest is never cut short", () => {
+    const before = answer(lane(pace(() => 40)));
+    // By now the first half hour was too hot to work in, so the server counts the hours from 06:30.
+    const after = answer(lane(pace((slot) => (slot === 12 ? 0 : 40))));
+    expect(signals(after.lanes[0], 360, 500)).toEqual(["360 stop", "390 work", "430 rest", "450 work", "490 rest"]);
+    const next = carryOn(before, after, 405.4);
+    expect(signals(next.lanes[0], 360, 500)).toEqual(["360 work", "400 rest", "420 work", "460 rest", "480 work"]);
+    expect(next.lanes[0].drinks.slice(0, 5)).toEqual([378, 398, 438, 458, 498]);
+  });
+
+  it("go by a new limit from the next minute on", () => {
+    const before = answer(lane(pace(() => 45)));
+    const next = (most: number) => carryOn(before, answer(lane(pace(() => most))), 380).lanes[0];
+    expect(signals(next(30), 360, 430)).toEqual(["360 work", "390 rest", "420 work"]);
+    expect(signals(next(15), 360, 430)).toEqual(["360 work", "380 rest", "420 work"]);
+  });
+
+  it("stay as they are when the answer is the same", () => {
+    const roll = dice(7);
+    for (let n = 0; n < 40; n++) {
+      const same = answer(lane(pace(() => [0, 15, 30, 45, 60][Math.floor(roll() * 5)])));
+      const next = carryOn(same, same, START + roll() * (END - START), { promised: n % 2 === 0 });
+      expect(next.lanes[0].stretches).toEqual(same.lanes[0].stretches);
+      expect(next.lanes[0].drinks).toEqual(same.lanes[0].drinks);
+    }
+  });
+
+  it("begin afresh when a stop has lasted as long as the crew was told", () => {
+    const before = answer(lane(pace((slot) => (slot >= 16 && slot < 20 ? 0 : 40))));
+    const after = answer(lane(pace(() => 40)));
+    expect(signals(carryOn(before, after, 500, { promised: true }).lanes[0], 480, 660)).toEqual([
+      "480 stop", "600 work", "640 rest",
+    ]);
+    expect(signals(carryOn(before, after, 500).lanes[0], 480, 660)).toEqual([
+      "480 stop", "500 work", "540 rest", "560 work", "600 rest", "620 work",
+    ]);
+  });
+
+  it("give new arrivals the crew's past when they get a row of their own", () => {
+    const crew = pace(() => 45);
+    const theirs = crew.map((most, slot) => (most !== null && slot >= 18 && slot < 22 ? 15 : most && 0));
+    const before = { ...answer(lane(crew)), new_arrivals_as_crew: true };
+    const after = { ...answer(lane(crew), lane(crew, theirs, true)), new_arrivals_as_crew: false };
+    const row = carryOn(before, after, 400).lanes[1];
+    expect(signals(row, 360, 680)).toEqual(["360 work", "400 stop", "540 work", "555 rest", "600 work", "615 rest", "660 stop"]);
+  });
+
+  it("never let anybody work more in an hour than the limits on the board, however often it changes", () => {
+    const over: string[] = [];
+    const dry: string[] = [];
+    let changes = 0;
+    for (let n = 0; n < 60; n++) {
+      const roll = dice(n);
+      const some = (...of: number[]) => of[Math.floor(roll() * of.length)];
+      let base = pace(() => some(0, 15, 30, 45, 45, 60));
+      const served = () => {
+        base = base.map((most) => (most === null || roll() < 0.8 ? most : some(0, 15, 30, 45, 60)));
+        const from = some(12, 16, 20, 26);
+        const theirs = base.map((most, slot) => most && (slot >= from && slot < from + 8 ? Math.min(most, some(0, 15, 30)) : 0));
+        return answer(lane(base), lane(base, theirs, true));
+      };
+      let board = served();
+      const lived: { works: boolean; most: number; drinks: boolean }[][] = [[], []];
+      for (let m = START; m < END; m++) {
+        if (m > START && roll() < 0.05) {
+          board = carryOn(board, served(), m + roll(), { promised: roll() < 0.7 });
+          changes++;
+        }
+        board.lanes.forEach((l, i) => lived[i].push({
+          works: stretchAt(l, m).signal === "work", most: l.work_min[Math.floor(m / 30)] ?? 0, drinks: l.drinks.includes(m),
+        }));
+        // New arrivals rest and stop when the crew on their task does.
+        if (lived[1].at(-1)!.works && !lived[0].at(-1)!.works) over.push(`${n}: new arrivals alone at ${m}`);
+        board.lanes.forEach((l, i) => {
+          if (l.drinks.includes(m) && !(lived[i].at(-1)!.works && stretchAt(l, m + 1).signal === "work")) dry.push(`${n}: a drink outside work at ${m}`);
+        });
+      }
+      lived.forEach((minutes, i) => minutes.forEach((_, k) => {
+        const hour = minutes.slice(k, k + 60);
+        const work = hour.filter((x) => x.works).length;
+        if (work > Math.max(...hour.map((x) => x.most))) over.push(`${n}: lane ${i}, ${work} minutes from ${START + k}`);
+        // Half an hour of work in the heat never goes by without a drink.
+        const half = minutes.slice(k, k + 32);
+        if (half.length === 32 && half.every((x) => x.works && x.most < 60) && !half.some((x) => x.drinks)) dry.push(`${n}: lane ${i} from ${START + k}`);
+      }));
+    }
+    expect(changes).toBeGreaterThan(1500);
+    expect(over).toEqual([]);
+    expect(dry).toEqual([]);
+  });
+});

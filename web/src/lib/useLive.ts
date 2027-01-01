@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import type { LiveQuestion, LiveResponse } from "../types";
-import { boardMinute, keepPromise } from "./board";
-import { real } from "./clock";
+import { boardMinute } from "./board";
+import { real, setRight } from "./clock";
+import { carryOn } from "./hour";
 import { boardOf, covers, keep, keptAfter, keptFor, sameHours } from "./kept";
+import type { Kept } from "./kept";
 import { laneKey } from "./lane";
-import { apart, earlier, since, tick } from "./useTick";
+import { apart, earlier, moved, since, tick } from "./useTick";
 import type { Tick } from "./useTick";
 import { withReading } from "./withReading";
 
@@ -30,7 +32,7 @@ interface State {
   /** What is on the board, and the question it answers. */
   answer: LiveResponse | null;
   question: LiveQuestion | null;
-  /** The same answer without the time a crew has been promised, when it would call somebody back sooner. */
+  /** The server's own answer, when it would call somebody back before the time they have been given. */
   eased: LiveResponse | null;
   /** When it was true, by this device's clocks. */
   at: Tick;
@@ -45,24 +47,28 @@ const NOTHING: State = {
   scope: "", answer: null, question: null, eased: null, at: earlier(0), missed: null, other: null, error: null,
 };
 
-/** A new forecast for the same question never calls a resting crew back before the time it was given. */
-function takeOver(before: LiveResponse, after: LiveResponse): LiveResponse {
-  if (!after.now || before.date !== after.date) return after;
-  const minute = boardMinute(after.date, after.now);
-  let changed = false;
-  const lanes = after.lanes.map((lane) => {
-    const was = before.lanes.find((l) => laneKey(l) === laneKey(lane));
-    const kept = was ? keepPromise(was, lane, minute, after.drink_minutes) : lane;
-    changed ||= kept !== lane;
-    return kept;
-  });
-  return changed ? { ...after, lanes } : after;
-}
+/** What the crews have been told, and the question that it answers. */
+type Told = Pick<Kept, "answer" | "question">;
 
 /** Somebody took a reading or changed the hours: that counts at once. Anything else is only a fresher forecast. */
 const onlyFresher = (before: LiveQuestion, after: LiveQuestion) =>
   boardOf(before) === boardOf(after) && sameHours(before.today, after.today) &&
   (after.reading === null || after.reading.at === before.reading?.at);
+
+/**
+ * A new answer in place of the one before it. In the same shift every crew's hour of work and rest goes on, and a
+ * fresher forecast never calls a resting crew back before the time it was given.
+ */
+function takeOver(told: Told | null, asked: LiveQuestion, after: LiveResponse): Pick<State, "answer" | "eased"> {
+  const { now, date, shift } = after;
+  if (!told || now === null || told.answer.date !== date || told.answer.shift.start_min !== shift.start_min) {
+    return { answer: after, eased: null };
+  }
+  const minute = boardMinute(date, now);
+  const answer = carryOn(told.answer, after, minute, { promised: onlyFresher(told.question, asked) });
+  const held = answer.lanes.some((l) => l.stretches.some((s) => s.held && s.end_min > minute));
+  return { answer, eased: held ? after : null };
+}
 
 export function missedBy(e: unknown): Missed {
   if (!(e instanceof ApiError)) return "server";
@@ -101,8 +107,14 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
   const turn = useRef(0);
   const first = useRef(true);
   const key = question === null ? null : JSON.stringify(question);
+  /** The site that is open when an answer comes in. */
+  const open = useRef(scope);
+  useEffect(() => {
+    open.current = scope;
+  }, [scope]);
 
   const put = useCallback((next: State) => {
+    if (open.current !== scope) return;
     shown.current = { ...next, scope };
     setState(shown.current);
   }, [scope]);
@@ -136,12 +148,11 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
     const asked = JSON.parse(key) as LiveQuestion;
     const mine = () => (shown.current.scope === scope ? shown.current : NOTHING);
 
-    /** What the crews have been told, if this is the same board with a fresher forecast. */
-    const told = (at: number): LiveResponse | null => {
-      const before = mine();
-      if (before.answer && before.question) return onlyFresher(before.question, asked) ? before.answer : null;
+    const told = (at: number): Told | null => {
+      const { answer, question: answered } = mine();
+      if (answer && answered) return { answer, question: answered };
       const kept = asked.replay ? null : keptFor(scope, asked, real(at));
-      return kept?.scope === scope && at - kept.at < JUST_NOW_MS && onlyFresher(kept.question, asked) ? kept.answer : null;
+      return kept?.scope === scope && at - kept.at < JUST_NOW_MS ? kept : null;
     };
 
     const slow = window.setTimeout(() => {
@@ -150,10 +161,9 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
     try {
       const { answer, at } = await askFor(asked);
       if (id !== turn.current) return;
-      const before = told(at.date);
-      const next = before ? takeOver(before, answer) : answer;
-      put({ ...NOTHING, question: asked, at, answer: next, eased: next === answer ? null : answer });
-      if (!asked.replay) keep(scope, asked, next, at.date);
+      const next = takeOver(told(at.date), asked, answer);
+      put({ ...NOTHING, question: asked, at, ...next });
+      if (!asked.replay) keep(scope, asked, next.answer!, at.date);
     } catch (e) {
       if (id !== turn.current) return;
       const error = e instanceof Error ? e : new Error("Something went wrong.");
@@ -165,10 +175,11 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
   }, [key, scope, put, standIn]);
 
   /** The supervisor calls these crews back before the time they were given. */
-  const release = useCallback((keys: string[]) => {
+  const release = useCallback((keys: string[], minute: number) => {
     const { answer, eased, question: answered, at } = shown.current;
     if (!answer || !eased || !answered || shown.current.scope !== scope) return;
-    const freed = (key: string) => (keys.includes(key) ? eased.lanes.find((l) => laneKey(l) === key) : undefined);
+    const { lanes } = carryOn(answer, eased, minute);
+    const freed = (key: string) => (keys.includes(key) ? lanes.find((l) => laneKey(l) === key) : undefined);
     const next = { ...answer, lanes: answer.lanes.map((l) => freed(laneKey(l)) ?? l) };
     put({ ...shown.current, answer: next });
     if (!answered.replay) keep(scope, answered, next, at.date); // or a reload would stop them again
@@ -176,15 +187,18 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
 
   /** Puts up an answer that somebody has looked at first. Whatever is still on its way knows nothing of it. */
   const take = useCallback((asked: LiveQuestion, { answer, at }: Heard) => {
-    turn.current++;
-    put({ ...NOTHING, question: asked, answer, at });
-    keep(scope, asked, answer, at.date);
+    if (open.current === scope) turn.current++;
+    const { answer: before, question: answered } = shown.current.scope === scope ? shown.current : NOTHING;
+    const next = takeOver(before && answered ? { answer: before, question: answered } : null, asked, answer);
+    put({ ...NOTHING, question: asked, at, ...next });
+    keep(scope, asked, next.answer!, at.date);
   }, [scope, put]);
   /** Does what this browser can with a question that got no answer. */
   const goOn = useCallback((asked: LiveQuestion, missed: Missed) => {
+    if (open.current !== scope) return false;
     turn.current++;
     return standIn(asked, missed);
-  }, [standIn]);
+  }, [scope, standIn]);
 
   useEffect(() => {
     const timer = window.setTimeout(ask, first.current ? 0 : WAIT_MS);
@@ -213,14 +227,29 @@ export function useLive(scope: string, question: LiveQuestion | null, now: Tick)
     };
   }, [ask, live, at, hurry]);
 
-  // Somebody set this device's clock, or it slept: what time it is at the site has to be asked again.
+  // Somebody set this device's clock, or it slept: what time it is at the site has to be asked again. The board waits
+  // for that a moment, so that a clock set wrong never puts a stop on it that nobody has to make.
   const lost = live && mine.answer !== null && apart(at, now);
+  const [doubt, setDoubt] = useState<{ at: Tick; from: number } | null>(null);
+  if (lost && doubt?.at !== at) setDoubt({ at, from: now.count });
   useEffect(() => {
-    if (lost) void ask();
-  }, [lost, ask]);
+    if (!lost) return;
+    const { answer, question: answered } = shown.current;
+    const by = moved(at, tick());
+    if (answer && answered && setRight(by)) { // no doubt then: nothing has changed on site
+      put({ ...shown.current, at: { ...at, date: at.date + by } });
+      keep(scope, answered, answer, at.date + by);
+    }
+    void ask();
+  }, [lost, at, ask, put, scope]);
+  const unsure = lost && missed === null && doubt?.at === at && now.count - doubt.from < SLOW_MS;
 
   const tomorrow = useTomorrow(scope, live ? key : null, missed ? null : mine.answer?.date ?? null, at.date);
-  return { ...mine, retry: ask, release, take, goOn, tomorrow };
+  return {
+    ...mine, retry: ask, release, take, goOn, tomorrow,
+    /** How old the answer is, in milliseconds. */
+    age: unsure ? now.count - at.count : since(at, now),
+  };
 }
 
 /** Tomorrow's timetable, fetched in good time, for a morning without a connection and for the end of today's shift. */

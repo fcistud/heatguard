@@ -6,7 +6,7 @@ import { api } from "../api";
 import App from "../App";
 import { DEFAULT_FORM, saveForm } from "../lib/question";
 import { shareLink } from "../lib/view";
-import { planAnswer, replayAnswer, siteCheckAnswer } from "./fixtures/answers";
+import { liveAnswer, planAnswer, replayAnswer, siteCheckAnswer } from "./fixtures/answers";
 
 vi.mock("../api", async () => {
   const actual = await vi.importActual<typeof import("../api")>("../api");
@@ -46,6 +46,22 @@ describe("App", () => {
     expect(JSON.parse(localStorage.getItem("heatguard-boards") ?? "")[0].hours).toEqual({
       date: "2026-06-21", tz: "Asia/Dubai", today: { start_min: 240, end_min: 510, break_start_min: null, break_min: 0 },
     });
+  });
+
+  it("keeps the live board above the other pages while its alarm is on", async () => {
+    vi.mocked(api.live).mockResolvedValue(liveAnswer("06:10:00"));
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Shift plan" }));
+    await screen.findByText("Notice for the crew");
+    expect(screen.queryByRole("button", { name: /Open the live board$/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Live board" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Turn on the alarm" }));
+    await userEvent.click(screen.getByRole("button", { name: "Shift plan" }));
+    await screen.findByText("Notice for the crew");
+    await userEvent.type(screen.getByLabelText(/Site name/), "Yard 9"); // another form does not move the board
+    await userEvent.click(screen.getByRole("button", { name: /^Dubai.*Open the live board$/ }));
+    expect(screen.getByRole("button", { name: "Live board" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("button", { name: /^Alarm on|^Turn on the alarm/ })).toBeInTheDocument();
   });
 
   it("opens a shared link on its report, with the sender's site filled in", async () => {

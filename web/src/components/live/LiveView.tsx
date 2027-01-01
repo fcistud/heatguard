@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import type { LiveLane, LiveResponse, MeterReading } from "../../types";
 import {
   boardMinute, clock as clockText, DAY, doing, endAt, grouped, heatAt, lasting, lastWork, localTime, lostToHeat, readingDue,
-  signalAt, SIGNALS, startNow, stretchAt,
+  signalAt, SIGNALS, startNow, stretchAt, workFrom,
 } from "../../lib/board";
 import type { Group } from "../../lib/board";
 import { hoursNow, placeOf, readingNow, scopeOf, useMemory, usePicked } from "../../lib/boardMemory";
 import { real } from "../../lib/clock";
 import { exampleDay } from "../../lib/heatSheet";
+import { carryOn } from "../../lib/hour";
 import type { SiteForm } from "../../lib/question";
 import { formProblem, liveQuestion, siteName, usualBlocks } from "../../lib/question";
 import { laneKey, laneName, laneNames, REASON, SIGNAL_NAME, WHERE } from "../../lib/lane";
@@ -23,7 +24,7 @@ import { useFullScreen } from "../../lib/useFullScreen";
 import { askFor, missedBy, SLOW_MS, useLive } from "../../lib/useLive";
 import { useRecord } from "../../lib/useRecord";
 import { useSheet } from "../../lib/useSheet";
-import { since, useTick } from "../../lib/useTick";
+import { useTick } from "../../lib/useTick";
 import { shareLink } from "../../lib/view";
 import { readingProblem, refusedLater, takenOn } from "../../lib/withReading";
 import { SiteFormPanel } from "../plan/SiteFormPanel";
@@ -46,6 +47,8 @@ import { Tiles } from "./Tiles";
 /** The last work before a stop is announced this long before it ends, and sounded this long before. */
 const LAST_MIN = 15;
 const SOON_MIN = 5;
+/** Nobody is called back from a rest for less work than this. */
+const SOME_MIN = 10;
 const BLINK_MS = 4000;
 /** An answer older than this no longer counts as the weather now. */
 const OLD_MS = 10 * 60_000;
@@ -143,9 +146,15 @@ interface Props {
   /** A past day to play instead of today: its date, or "" for one the server picks. */
   replay: string | null;
   onReplay: (day: string | null) => void;
+  /** Another page is open: the board is one line above it, and its alarm goes on. */
+  behind?: boolean;
+  /** Takes the supervisor back to this board. */
+  onOpen?: () => void;
+  /** The site and the hours the alarm is on for, or null. */
+  onWatch?: (form: SiteForm | null) => void;
 }
 
-export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Props) {
+export function LiveView({ form: typed, onChange, sites, replay, onReplay, behind = false, onOpen, onWatch }: Props) {
   // Half a place, or a task without a name, changes nothing until it is whole. Another place shows no signal at all.
   const problem = formProblem(typed);
   const [good, setGood] = useState(problem ? null : typed);
@@ -155,15 +164,25 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
 
   const scope = scopeOf(form);
   const [memory, save] = useMemory(scope);
-  const [only, setTask] = usePicked(scope);
+  const [only, setTask] = usePicked(replay === null ? scope : `${scope} replay`);
   const [taught, setTaught] = useState(() => ({ scope, past: pastReadings(scope) }));
   if (taught.scope !== scope) setTaught({ scope, past: pastReadings(scope) });
   const [editing, setEditing] = useState<SiteForm | null>(null);
   const [tape, setTape] = useState<Tape | null>(null);
-  const [meterProblem, setMeterProblem] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<{ scope: string; why: string } | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [full, openFull, closeFull] = useFullScreen();
+  // What was open over the board is closed when another page is opened.
+  const [was, setWas] = useState(behind);
+  if (was !== behind) {
+    setWas(behind);
+    setEditing(null);
+    setSheetOpen(false);
+  }
+  useEffect(() => {
+    if (behind) closeFull();
+  }, [behind, closeFull]);
   const playing = replay !== null;
   const now = useTick(playing ? 200 : 500);
   const clock = now.date;
@@ -185,7 +204,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   useEffect(() => {
     if (replayed) setTape({ minute: start + 8, at: Date.now(), speed: 60, playing: true });
   }, [replayed, start]);
-  const age = since(live.at, now);
+  const { age } = live;
   let minute = 0;
   if (answer?.now) minute = boardMinute(answer.date, answer.now) + age / 60_000;
   else if (tape) minute = Math.min(end, tape.minute + (tape.playing ? (Math.max(0, clock - tape.at) / 60_000) * tape.speed : 0));
@@ -208,7 +227,8 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     ? all.filter((l) => !shown.includes(l) && signalAt(l, minute, drinkMinutes).signal === "stop") : [];
   const crewAt = (lane: LiveLane, shift: LiveResponse["shift"]) => {
     const its = signalAt(lane, minute, drinkMinutes);
-    return { lane, key: laneKey(lane), now: its, doing: doing(its, minute, shift) };
+    const worked = lane.stretches.some((s) => s.signal === "work" && s.start_min < its.stretch.start_min);
+    return { lane, key: laneKey(lane), now: its, doing: doing(its, minute, shift), worked, back: workFrom(lane, minute) };
   };
   const everyone = started && answer ? all.map((lane) => crewAt(lane, answer.shift)) : [];
   const crews = everyone.filter((c) => shown.includes(c.lane));
@@ -229,7 +249,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     if (date && !playing && memory.arrivals && memory.arrivals.date !== date) save({ arrivals: null });
   }, [date, playing, memory.arrivals, save]);
 
-  useTab(groups, playing);
+  useTab(behind ? [] : groups, playing);
 
   const over = !playing && off && !all.some((l) => l.stretches.some((s) => s.signal !== "off" && s.end_min > minute));
   const where = siteName(form) || answer?.site.name || "Your site";
@@ -243,12 +263,14 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
 
   const showing = `${scope} ${replay} ${date} ${task}`;
   // Every stop is kept, whatever this screen shows, and a screen asks for its own.
-  const stops = useCalls(started ? `${scope} ${replay} ${date}` : null, everyone, !playing, clock);
+  const stops = useCalls(started ? `${scope} ${replay} ${date}` : null, everyone, minute, !playing, clock);
   const calls = stops.calls.filter((c) => crews.some((x) => x.key === c.crew));
   const alarm = useAlarm(showing, crews.map(({ lane, ...crew }): Watched => {
     const soon = last.find((l) => l.key === crew.key && l.finish_min - minute <= SOON_MIN);
     return { ...crew, name: laneName(lane), soon: soon ? String(soon.stop_min) : null, newcomers: lane.new_arrivals };
   }), calls, clock, where);
+  const watched = alarm.on && !playing && whole ? form : null;
+  useEffect(() => onWatch?.(watched), [onWatch, watched]);
   const changed = useJustChanged(showing, Object.fromEntries(crews.map((c) => [c.key, c.now.signal])), clock);
   const calling = calls.filter((c) => asksNow(c, clock)).map((c) => c.crew);
   const blinks = (g: Group) => g.lanes.some((l) => changed.includes(laneKey(l)) || calling.includes(laneKey(l)));
@@ -276,7 +298,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     if (!answer) return;
     const taken = takenOn(answer, real(live.at.date), reading);
     const wrong = readingProblem(answer, reading, taken);
-    setMeterProblem(wrong);
+    setRefusal(wrong === null ? null : { scope, why: wrong });
     if (wrong) return;
     setMeasuring(true);
     const asked = liveQuestion(form, { ...extras, reading });
@@ -290,7 +312,8 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
       const heard = await askFor(asked, SLOW_MS);
       const next = heard.answer;
       const stopped = all.filter((l) => stretchAt(l, minute).signal === "stop" && stretchAt(l, minute).reason !== "new");
-      const freed = next.lanes.filter((l) => stretchAt(l, minute).signal === "work" &&
+      const freed = carryOn(answer, next, minute).lanes.filter((l) =>
+        (stretchAt(l, minute).signal === "work" || stretchAt(l, minute).reason === "cycle") &&
         stopped.some((s) => laneKey(s) === laneKey(l)));
       if (freed.length && !window.confirm(
         `At ${reading.wbgt_c.toFixed(1)} °C WBGT the board would end the stop for ${laneNames(freed, all)}. Is the reading right?`,
@@ -302,7 +325,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
       const missed = missedBy(e);
       // Without an answer this browser works the reading in by itself, as far as it makes the board stricter.
       if (missed !== "question" && live.goOn(asked, missed)) accept(taken.at, true);
-      else setMeterProblem(e instanceof Error ? e.message : "That reading could not be used.");
+      else setRefusal({ scope, why: e instanceof Error ? e.message : "That reading could not be used." });
     } finally {
       setMeasuring(false);
     }
@@ -314,8 +337,9 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     setTaught({ scope, past: learnFrom(scope, arrived) });
     save({ waits: false, read_at: arrived.reading.at });
   }, [scope, arrived, save]);
+  const meterProblem = refusal?.scope === scope ? refusal.why : null;
   const refused = memory.waits && memory.reading && refusedLater(memory.reading, live.error) ? live.error!.message : null;
-  if (refused && refused !== meterProblem) setMeterProblem(refused);
+  if (refused && refused !== meterProblem) setRefusal({ scope, why: refused });
   useEffect(() => {
     if (refused) save({ reading: null, read_at: null, waits: false });
   }, [refused, save]);
@@ -329,9 +353,12 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     if (editing !== typed && !off) record.write("Site, hours or tasks changed");
     setEditing(null);
   };
-  /** Crews that could work now if nobody had been promised more time. */
-  const eased = (live.eased?.lanes ?? []).filter((l) => stretchAt(l, minute).signal === "work" &&
-    shown.some((s) => laneKey(s) === laneKey(l) && stretchAt(s, minute).held));
+  /** Crews that could go back to work now, and for more than a few minutes, if nobody had been promised more time. */
+  const eased = !answer || !live.eased ? [] : carryOn(answer, live.eased, minute).lanes.filter((l) => {
+    const { signal, end_min } = stretchAt(l, minute);
+    return signal === "work" && end_min - minute >= SOME_MIN &&
+      shown.some((s) => laneKey(s) === laneKey(l) && stretchAt(s, minute).held);
+  });
 
   const ill = !off && (
     <button type="button" className="board-btn" onClick={() => save({ ill: clock })}>
@@ -396,6 +423,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
     if (live.other === "tasks") return "The board still has the tasks and hours it had then. Any change has to wait.";
     if (live.other === "hours") return `The board still has the hours it had then, ${hhmm(start)}–${hhmm(end)}. New hours have to wait.`;
     const { reading } = answer!;
+    if (reading && !memory.reading) return `The board still goes by your reading at ${reading.at.slice(11, 16)}. Removing it has to wait.`;
     if (!reading?.offline) return "The board goes by the forecast it had then. Check the heat with a meter.";
     return reading.above_c > 0
       ? `The board goes by the forecast it had then, made stricter by your reading at ${reading.at.slice(11, 16)}.`
@@ -404,6 +432,86 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
   const had = localTime(answer?.tz ?? "UTC", real(live.at.date));
   const old = !playing && answer !== null && age > OLD_MS;
   const answers = groups.filter((g) => g.lanes.some((l) => calls.some((c) => c.crew === laneKey(l))));
+  const quiet = alarm.asleep && <Strip onTap={() => void alarm.turnOn()}>The alarm is silent. Tap anywhere to bring it back.</Strip>;
+  const said = (
+    <p className="sr-only" role="status" aria-live="assertive">
+      {groups.map((g) => `${laneNames(g.lanes, all)}: ${SIGNAL_NAME[g.now.signal]}`).join(". ")}
+    </p>
+  );
+  const questions = board && answers.length > 0 && (
+    <div className="answers" role="group" aria-label="Has everyone stopped?">
+      {answers.map((g) => {
+        const keys = g.lanes.map(laneKey);
+        const who = all.length > 1 ? laneNames(g.lanes, all) : "";
+        const later = keys.some((k) => calling.includes(k)) ? null
+          : calls.find((c) => keys.includes(c.crew))?.later ?? null;
+        const at = (ms: number) => hhmm(Math.floor(minute + (ms - clock) / 60_000));
+        return (
+          <div key={keys.join()}>
+            <p>
+              {who && `${who}: `}
+              {later === null
+                ? "has everyone stopped?"
+                : `not everyone had stopped at ${at(later)}. The alarm asks again at ${at(later + NOT_YET_MS)}.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                alarm.hush();
+                stops.answer(keys);
+                if (!playing) sheet.answer(board.date, keys, minute);
+                record.write("Everyone has stopped", laneNames(g.lanes, all));
+              }}
+            >
+              Everyone has stopped
+            </button>
+            {later === null && (
+              <button
+                type="button" className="answers-no"
+                onClick={() => {
+                  alarm.hush();
+                  stops.notYet(keys, clock);
+                  record.write("Not everyone has stopped", laneNames(g.lanes, all));
+                }}
+              >
+                Not yet
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  if (behind) {
+    const signals = [...new Set(groups.map((g) => g.now.signal))].map((signal) => {
+      const same = groups.filter((g) => g.now.signal === signal);
+      const lanes = same.flatMap((g) => g.lanes);
+      return {
+        signal, blink: same.some(blinks),
+        what: [
+          lanes.length < all.length && laneNames(lanes, all),
+          same.length === 1 && Number.isFinite(lead.now.end_min) && `until ${hhmm(same[0].now.end_min)}`,
+        ].filter(Boolean).join(", "),
+      };
+    });
+    return (
+      <>
+        {said}
+        <button type="button" className="behind" onClick={onOpen}>
+          <span className="behind-where">{where}</span>
+          {signals.map(({ signal, what, blink }) => (
+            <span key={signal} className={`signal signal-${signal}`} data-blink={blink || undefined}>
+              <b>{SIGNAL_NAME[signal]}</b> {what}
+            </span>
+          ))}
+          <span className="behind-open">{groups.length ? "" : "No signal. "}Open the live board</span>
+        </button>
+        {quiet}
+        {questions}
+      </>
+    );
+  }
 
   return (
     <>
@@ -458,24 +566,20 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
             {!playing && (live.missed || old) && (
               <Strip action={{ label: "Try again", onClick: live.retry }}>
                 {live.missed === "connection" ? "No connection since" : "Not updated since"}{" "}
-                {had.date === board.date ? "" : "yesterday at "}{hhmm(had.minute)}. {meanwhile()}
+                {had.date === localTime(board.tz, real(clock)).date ? "" : "yesterday at "}{hhmm(had.minute)}. {meanwhile()}
               </Strip>
             )}
             {board.weather.source === "stale" && !live.missed && (
               <Strip>The weather service is not answering, so this is an older forecast. Check the heat with a meter.</Strip>
             )}
-            {alarm.asleep && (
-              <Strip onTap={alarm.turnOn}>The alarm is silent. Tap anywhere to bring it back.</Strip>
-            )}
+            {quiet}
             {alarm.dims && !playing && !off && (
               <Strip>
                 This screen may turn itself off, and the alarm with it. Plug it in, turn off battery saver, and set the screen
                 never to sleep.
               </Strip>
             )}
-            <p className="sr-only" role="status" aria-live="assertive">
-              {groups.map((g) => `${laneNames(g.lanes, all)}: ${SIGNAL_NAME[g.now.signal]}`).join(". ")}
-            </p>
+            {said}
 
             {groups.length === 1 ? (
               <Panel
@@ -513,7 +617,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                 action={{
                   label: "Start again now",
                   onClick: () => {
-                    live.release(eased.map(laneKey));
+                    live.release(eased.map(laneKey), minute);
                     record.write("Called back early", laneNames(eased, all));
                   },
                 }}
@@ -540,49 +644,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
                 Meter reading due since {hhmm(due)}. Until it is in, go by the site’s own heat rule.
               </Strip>
             )}
-            {answers.length > 0 && (
-              <div className="answers" role="group" aria-label="Has everyone stopped?">
-                {answers.map((g) => {
-                  const keys = g.lanes.map(laneKey);
-                  const who = all.length > 1 ? laneNames(g.lanes, all) : "";
-                  const later = calls.find((c) => keys.includes(c.crew) && !calling.includes(c.crew))?.later ?? null;
-                  const at = (ms: number) => hhmm(Math.floor(minute + (ms - clock) / 60_000));
-                  return (
-                    <div key={keys.join()}>
-                      <p>
-                        {who && `${who}: `}
-                        {later === null
-                          ? "has everyone stopped?"
-                          : `not everyone had stopped at ${at(later)}. The alarm asks again at ${at(later + NOT_YET_MS)}.`}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          alarm.hush();
-                          stops.answer(keys);
-                          sheet.answer(board.date, keys, minute);
-                          record.write("Everyone has stopped", laneNames(g.lanes, all));
-                        }}
-                      >
-                        Everyone has stopped
-                      </button>
-                      {later === null && (
-                        <button
-                          type="button" className="answers-no"
-                          onClick={() => {
-                            alarm.hush();
-                            stops.notYet(keys, clock);
-                            record.write("Not everyone has stopped", laneNames(g.lanes, all));
-                          }}
-                        >
-                          Not yet
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            {questions}
             {groups.length === 1 ? (
               <Tiles
                 lanes={shown} minute={minute} drinkMinutes={drinkMinutes}
@@ -731,7 +793,7 @@ export function LiveView({ form: typed, onChange, sites, replay, onReplay }: Pro
       )}
       {sheetOpen && board && (playing || sheet.days.length > 0) && (
         <HeatSheet
-          days={playing ? [exampleDay(board, where)] : sheet.days} about={sheet.about} entries={record.all}
+          days={playing ? [exampleDay(board, where)] : sheet.days} about={sheet.about} entries={record.ours}
           past={taught.past} today={board.date} minute={minute} example={playing}
           onPeople={sheet.setPeople} onAbout={sheet.setAbout} onClose={() => setSheetOpen(false)}
         />

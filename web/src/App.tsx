@@ -49,12 +49,20 @@ export default function App() {
   }, [change]);
   const [{ view, replay }, go] = useView(follow);
   const replayDay = useCallback((day: string | null) => go("live", day), [go]);
+  /** The board whose alarm is on goes on behind the other pages, with the site and the hours it had. */
+  const [watched, setWatched] = useState<SiteForm | null>(null);
+  const behind = view !== "live";
+  const toBoard = () => {
+    if (watched && watched.id !== form.id) open(sites.find((s) => s.id === watched.id) ?? watched);
+    go("live");
+  };
 
   const place = siteName(form) || "Your site";
   const picker = (
     <SitePicker
       sites={sites} onOpen={open} onAdd={() => open(newSite())}
       onForget={() => {
+        if (watched?.id === form.id) setWatched(null);
         const [next = newSite()] = forgetSite(form.id);
         open(next);
       }}
@@ -92,15 +100,20 @@ export default function App() {
         </div>
       )}
 
+      {(!behind || watched) && (
+        <div role={behind ? undefined : "main"} className={behind ? "sticky top-0 z-40 print:hidden" : `${PAGE} pb-16`}>
+          <LiveView
+            form={behind && watched ? watched : form} onChange={change} sites={picker} replay={replay} onReplay={replayDay}
+            behind={behind} onOpen={toBoard} onWatch={setWatched}
+          />
+        </div>
+      )}
+
       {view === "engine" && EngineView ? (
         <Suspense fallback={<p className={`${PAGE} py-10 text-mid`}>Loading…</p>}>
           <EngineView />
         </Suspense>
-      ) : view === "live" ? (
-        <main className={`${PAGE} pb-16`}>
-          <LiveView form={form} onChange={change} sites={picker} replay={replay} onReplay={replayDay} />
-        </main>
-      ) : view === "meter" ? (
+      ) : view === "live" ? null : view === "meter" ? (
         <main className={`${PAGE} pb-16 print:max-w-none print:p-0`}>
           <MeterView form={form} onChange={change} />
         </main>

@@ -3,7 +3,7 @@
  * the crew had stopped. An hour is written down while it runs and then left alone, so a later forecast never changes
  * it. Kept in this browser.
  */
-import type { LiveLane, LiveResponse, Place } from "../types";
+import type { LiveLane, LiveResponse, Place, TodayHours } from "../types";
 import { boardMinute, DAY, heatAt, stretchAt } from "./board";
 import { howHard, laneKey, laneName, REASON, SIGNAL_NAME } from "./lane";
 import type { Entry } from "./record";
@@ -174,28 +174,39 @@ export function hourAt(before: SheetHour | undefined, board: LiveResponse, lanes
   };
 }
 
+/** New arrivals whose hours have yet to begin have not been stopped. */
 const halted = (lane: LiveLane, minute: number) => {
   const stretch = stretchAt(lane, minute);
-  return stretch.signal === "stop" && stretch.reason !== "break" ? stretch : null;
+  return stretch.signal === "stop" && stretch.reason !== "later" ? stretch : null;
 };
 
 /**
- * The stops so far, with one that has just begun or ended. A stop whose reason changes is still one stop. `looked` is
- * when the board was last written down: a fresh reading can say that a signal should have changed before that, and
- * then it changed on the board only now.
+ * The stops so far, with one that has just begun or ended. A stop whose reason changes is still one stop, but one that
+ * began during the break ends with it: the crew has to be stopped only then. `looked` is when the board was last
+ * written down: a fresh reading can say that a signal should have changed before that, and then it changed on the
+ * board only now.
  */
-function stopsAt(before: SheetStop[], lanes: LiveLane[], minute: number, asked: string[], looked: number): SheetStop[] {
+function stopsAt(
+  before: SheetStop[], lanes: LiveLane[], minute: number, asked: string[], looked: number, shift: TodayHours,
+): SheetStop[] {
   const shown = (start_min: number) => Math.floor(start_min < looked ? minute : start_min);
   const stops = before.map((s) => ({ ...s }));
+  const over = shift.break_start_min === null ? null : shift.break_start_min + shift.break_min;
+  const inBreak = (at: number) => over !== null && minute >= over && at >= shift.break_start_min! && at < over;
   for (const lane of lanes) {
     const crew = laneKey(lane);
-    const open = stops.find((s) => s.crew === crew && s.again === null);
+    let open = stops.find((s) => s.crew === crew && s.again === null);
     const stop = halted(lane, minute);
+    if (open && stop && inBreak(open.from_min)) {
+      open.again = hhmm(over!);
+      open = undefined;
+    }
     if (stop) {
       const why = REASON[stop.reason];
       if (!open) {
-        const wbgt_c = heatAt(lane, Math.max(stop.start_min, 0));
-        stops.push({ crew, from_min: shown(stop.start_min), why, wbgt_c, asked: asked.includes(crew), stopped_min: null, again: null });
+        const from = inBreak(stop.start_min) ? over! : stop.start_min;
+        const wbgt_c = heatAt(lane, Math.max(from, 0));
+        stops.push({ crew, from_min: shown(from), why, wbgt_c, asked: asked.includes(crew), stopped_min: null, again: null });
         continue;
       }
       if (!open.why.toLowerCase().includes(why.toLowerCase())) open.why += `, then ${why.toLowerCase()}`;
@@ -223,7 +234,7 @@ export function noted(
   for (const l of lanes) seen.set(laneKey(l), { key: laneKey(l), name: laneName(l), how: howHard(l) });
   const next: SheetDay = {
     ...day, site, start_min: Math.min(day.start_min, start_min), end_min: Math.max(start_min, end_min),
-    crews: [...seen.values()], stops: stopsAt(day.stops, lanes, minute, asked, looked),
+    crews: [...seen.values()], stops: stopsAt(day.stops, lanes, minute, asked, looked, board.shift),
   };
   if (minute < start_min || minute >= end_min) return next;
   const now = Math.floor(minute / 60) * 60;
@@ -271,11 +282,11 @@ export function stopLines(stops: SheetStop[]): { crews: string[]; stop: SheetSto
   return [...lines.values()];
 }
 
-/** What else happened that day: gaps, missed meter readings, changes of hours. */
+/** What else the record of the site has for that day: gaps, missed meter readings, changes of hours. */
 export function changesOn(day: SheetDay, entries: Entry[]): Entry[] {
   const at = (e: Entry) => boardMinute(day.date, `${e.date}T${e.time}:00`);
   const inTable = (e: Entry) => day.hours.some(({ meter }) =>
     meter && e.time === meter.at && e.what.startsWith(`Meter reading ${meter.wbgt_c.toFixed(1)}`));
-  return entries.filter((e) => e.site === day.site && !inTable(e) && at(e) >= day.start_min - 60 && at(e) <= Math.max(day.end_min, DAY) &&
+  return entries.filter((e) => !inTable(e) && at(e) >= day.start_min - 60 && at(e) <= Math.max(day.end_min, DAY) &&
     !isSignal(e.what) && e.what !== "Everyone has stopped");
 }

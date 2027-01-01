@@ -192,6 +192,47 @@ def test_an_hour_is_one_stretch_of_work_and_one_rest():
         assert [s for s, _ in day[at(hour):at(hour) + 60]] == [WORK] * pace + [REST] * (60 - pace)
 
 
+def more_than_allowed(lane: board.Lane, start: int, end: int) -> list[int]:
+    """Where an hour of the shift holds more work than any limit in it."""
+    work = np.array([signal == WORK for signal, _ in minutes(lane)])
+    done = np.concatenate([[0], np.cumsum(work)])
+    most = np.array([lane.pace[m // 30] or 0 for m in range(board.HORIZON_MIN)])
+    return [m for m in range(start, end - 59) if done[m + 60] - done[m] > most[m:m + 60].max()]
+
+
+@pytest.mark.parametrize("key", CITIES)
+def test_no_hour_holds_more_work_than_its_limits_wherever_it_is_counted_from(boards, key):
+    """Also across a break, a ban or a stop, where a fresh hour would let the crew work again too soon."""
+    for _, day, lanes in boards(key):
+        for lane in lanes:
+            on = [x for x in lane.stretches if x.signal != OFF]
+            assert not more_than_allowed(lane, on[0].start_min, on[-1].end_min), (key, day, lane.task.name)
+
+
+def test_an_hour_goes_on_through_a_break_and_a_stop():
+    """45 minutes an hour. The hour that began at 07:25 is over at 08:25, whatever came in between."""
+    grid = made(tdb=30, rh=35, sun=500)
+    lane = one(grid, HEAVY, ShiftPattern(at(7, 25), at(11), at(7, 30), 30))
+    assert {lane.pace[s] for s in range(16, 22)} == {45}
+    wanted = [(at(7, 25), WORK), (at(7, 30), REST), (at(8), WORK), (at(8, 10), REST), (at(8, 25), WORK), (at(9, 10), REST)]
+    assert [(x.start_min, x.signal) for x in lane.stretches[1:7]] == wanted
+    heat = np.zeros(len(grid.slots))
+    heat[15] = 12  # the same with half an hour that is far too hot, in the hour from 07:20
+    lane = one(HeatGrid(grid.slots, meter_offset_c=heat), HEAVY, ShiftPattern(at(6, 20), at(11)))
+    wanted = [(at(7, 20), WORK), (at(7, 30), STOP), (at(8), WORK), (at(8, 5), REST), (at(8, 20), WORK), (at(9, 5), REST)]
+    assert [(x.start_min, x.signal) for x in lane.stretches[3:9]] == wanted
+
+
+def test_half_an_hour_between_two_stops_is_too_short_to_start():
+    grid = made(tdb=33, rh=35, sun=700, month=5)
+    heat = np.zeros(len(grid.slots))
+    heat[16:18] = heat[19:22] = 12  # 08:00 to 09:00 and 09:30 to 11:00 are far too hot
+    lane = one(HeatGrid(grid.slots, meter_offset_c=heat), HEAVY, ShiftPattern(at(6), at(12)))
+    day = minutes(lane)
+    assert set(day[at(8):at(9)]) == set(day[at(9, 30):at(11)]) == {(STOP, "heat")}
+    assert set(day[at(9):at(9, 30)]) == {(STOP, "short")} and day[at(11)][0] == WORK
+
+
 def test_work_begins_again_when_a_ban_ends_with_a_full_stretch():
     grid = made(tdb=33, rh=35, sun=700, site="muscat")
     day = minutes(one(grid, HEAVY, ShiftPattern(at(6), at(18))))
@@ -320,6 +361,69 @@ def test_new_arrivals_keep_the_hours_they_started_whatever_the_forecast_says_lat
     day = grid.slots.starts[0].date()
     later = board.lanes(grid, day, STRAIGHT, [LIGHT], new_arrival_day=0, new_arrivals_from=at(9))[-1]
     assert [i * 30 for i, p in enumerate(later.pace) if p][0] == at(9)
+
+
+def test_the_hours_new_arrivals_have_begun_run_out_even_when_the_shift_is_moved():
+    """Three fifths of the shift on their third day, counted from 09:00 when they began."""
+    grid = warm()
+    day = grid.slots.starts[0].date()
+    for start, until in ((at(6), at(15, 30)), (at(10), at(13)), (at(13), at(13))):
+        lane = board.lanes(
+            grid, day, ShiftPattern(start, at(17)), [LIGHT], new_arrival_day=2, new_arrivals_from=at(9),
+        )[-1]
+        signals = minutes(lane)
+        assert {signal for signal, _ in signals[max(start, at(9)):until]} <= {WORK}
+        assert set(signals[until:at(17)]) == {(STOP, "new")}
+
+
+def test_new_arrivals_who_have_yet_to_begin_are_told_to_start_later():
+    grid = warm()
+    heat = np.zeros(len(grid.slots))
+    heat[:18] = 2  # the best hours of the shift come after 09:00
+    day = minutes(one(HeatGrid(grid.slots, meter_offset_c=heat), LIGHT, ShiftPattern(at(6), at(14)), new_arrival_day=0))
+    assert set(day[at(6):at(9)]) == {(STOP, "later")}
+    assert set(day[at(9):at(10, 30)]) == {(WORK, "")}
+    assert set(day[at(10, 30):at(14)]) == {(STOP, "new")}
+
+
+@pytest.mark.parametrize("key", CITIES)
+def test_new_arrivals_rest_and_stop_whenever_the_crew_on_their_task_does(grids, key):
+    grid = grids(key)
+    for day in grid.days(30 * 60)[::14]:
+        for shift, since in ((STRAIGHT, None), (ShiftPattern(at(5, 10), at(14, 20)), at(7, 25))):
+            crew, *new = board.lanes(grid, day, shift, [MODERATE], new_arrival_day=2, new_arrivals_from=since)
+            for lane in new:
+                theirs, rest = minutes(crew), minutes(lane)
+                assert all(theirs[m][0] == WORK for m, (signal, _) in enumerate(rest) if signal == WORK), (key, day)
+                begun = next((m for m, (signal, _) in enumerate(rest) if signal == WORK), None)
+                assert all(signal != REST or reason == "break" for signal, reason in rest[:begun])
+
+
+def test_new_arrivals_who_join_halfway_through_an_hour_keep_to_the_crews_limits_in_it():
+    """The crew's hour from 08:12 began in heat that allows 30 minutes of it. By 09:00 it is cooler."""
+    grid = warm()
+    heat = np.zeros(len(grid.slots))
+    heat[16:18] = 3.5
+    grid = HeatGrid(grid.slots, meter_offset_c=heat)
+    crew, new = board.lanes(
+        grid, grid.slots.starts[0].date(), ShiftPattern(at(6, 12), at(14)), [LIGHT],
+        new_arrival_day=1, new_arrivals_from=at(9),
+    )
+    assert crew.pace[16:19] == (30, 30, 60) and new.pace[16:19] == (0, 0, 60)
+    assert set(minutes(crew)[at(8, 42):at(9, 12)]) == {(REST, "cycle")}
+    assert set(minutes(new)[at(9):at(9, 12)]) == {(STOP, "later")}
+    assert minutes(crew)[at(9, 12)] == minutes(new)[at(9, 12)] == (WORK, "")
+
+
+def test_a_crew_that_asks_again_a_minute_later_gets_the_same_hours():
+    """Among hours that are as good as each other, new arrivals get those that begin with work."""
+    grid = made(tdb=33, rh=35, sun=700, month=5)
+    day = grid.slots.starts[0].date()
+    shift = ShiftPattern(at(6, 10), at(14))
+    first = board.lanes(grid, day, shift, [MODERATE], new_arrival_day=1)[-1]
+    began = next(x.start_min for x in first.stretches if x.signal == WORK)
+    again = board.lanes(grid, day, shift, [MODERATE], new_arrival_day=1, new_arrivals_from=began)[-1]
+    assert again == first
 
 
 def test_new_arrivals_who_start_tomorrow_are_kept_out_today():
