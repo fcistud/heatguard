@@ -185,6 +185,13 @@ def test_the_demo_deploys_on_an_empty_project_and_the_server_starts(cloud, tmp_p
     }
 
 
+def test_sites_in_a_country_can_be_left_on_the_samples(cloud):
+    cloud.deploy()
+    assert "HEATGUARD_SAMPLE_WEATHER_IN" not in cloud.settings()
+    cloud.deploy(GCP_SAMPLE_WEATHER_IN="SA,OM")
+    assert cloud.settings()["HEATGUARD_SAMPLE_WEATHER_IN"] == "SA OM"
+
+
 def test_the_demo_makes_its_secrets_once_and_never_shows_them(cloud):
     shown = cloud.deploy()
     made = {name: (cloud.state / name).read_text() for name in DEMO_SECRETS.values()}

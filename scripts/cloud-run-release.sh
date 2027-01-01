@@ -29,6 +29,10 @@ settings=(
   HEATGUARD_QUOTA_REDIS_BREAKER_FAILURES=3
   HEATGUARD_QUOTA_REDIS_BREAKER_COOLDOWN_SEC=5
 )
+# Countries whose sites get the labelled samples instead of real weather, such as "SA OM".
+if [ -n "${SAMPLE_WEATHER_IN:-}" ]; then
+  settings+=(HEATGUARD_SAMPLE_WEATHER_IN="${SAMPLE_WEATHER_IN}")
+fi
 
 # Only the names are here. Secret Manager holds the values, and the server won't start without them.
 secrets="HEATGUARD_API_KEY_PEPPER=heatguard-${BOUNDARY_ENV}-hmac-pepper:latest"

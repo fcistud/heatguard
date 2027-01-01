@@ -73,6 +73,8 @@ Without live weather this uses a sample forecast from June 2026, for Dubai, Abu 
 Only for a site that keeps a log of its heat meter. Open **Meter check** on a computer.
 
 - Paste the cells from their spreadsheet, or choose one of the two examples.
+- **The small lines on top** say what was read: how many readings, from when to when, and the highest. Ask them
+  whether that is their log. A link beside a line turns a date or a column round.
 - **The headline** says how often the board would have been within 1 °C of their meter. **The red hours** are those
   in which their meter called a stop and the board did not. Show those first.
 - **Our mark** is what we said beforehand that we'd have to reach. If the board fails one, say so. At heat meters

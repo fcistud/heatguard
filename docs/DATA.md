@@ -30,6 +30,8 @@ The files below are **samples**. They make tests and demos repeatable, and nothi
 - Live weather comes from [Open-Meteo's open data](https://github.com/open-meteo/open-data): ECMWF's
   9 km model, updated every six hours. It needs no key. For the seven sample cities it matches the files
   below value for value, and it is the model that [our plans were tested on](ROI_AND_CLAIMS.md#checked-against-heat-meters-and-past-forecasts).
+- `HEATGUARD_SAMPLE_WEATHER_IN="SA OM"` keeps the sites in those countries on the samples. It goes by the country
+  chosen in the form.
 - With `HEATGUARD_OPENMETEO_API_KEY` set, Open-Meteo's paid service is asked first. If it fails, the
   open data steps in.
 - Every answer carries `weather.source` and `weather.as_of`. A forecast that could not be

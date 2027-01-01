@@ -804,7 +804,7 @@ def live(q: LiveQuestion) -> dict:
     airport = heat = None
     if q.replay:
         feed = LIVE.last_summer(site)
-    elif not enabled():
+    elif not enabled(site):
         feed = LIVE.forecast(site)
     else:
         with ThreadPoolExecutor(2) as pool:

@@ -14,7 +14,8 @@
 #   GCP_RUNTIME_SERVICE_ACCOUNT=heatguard-runtime@YOUR_PROJECT_ID.iam.gserviceaccount.com \
 #     scripts/deploy-gcp.sh --with-accounts
 #
-# Other options: --region, --service. docs/DEPLOY_GCP.md has the details.
+# Other options: --region, --service. GCP_SAMPLE_WEATHER_IN="SA OM" shows the labelled samples in those
+# countries instead of real weather. docs/DEPLOY_GCP.md has the details.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,6 +31,7 @@ PROJECT="${GCP_PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
 RUNTIME_SA="${GCP_RUNTIME_SERVICE_ACCOUNT:-}"
 QUOTA_REDIS_HOST="${GCP_QUOTA_REDIS_HOST:-}"
 VPC_CONNECTOR="${GCP_VPC_CONNECTOR:-}"
+SAMPLE_WEATHER_IN="${GCP_SAMPLE_WEATHER_IN:-}"
 WITH_ACCOUNTS=no
 
 while [[ $# -gt 0 ]]; do
@@ -123,7 +125,7 @@ echo "==> Building and deploying via Cloud Build"
 gcloud builds submit \
   --project="${PROJECT}" \
   --config=cloudbuild.yaml \
-  --substitutions="_REGION=${REGION},_SERVICE=${SERVICE},_AR_REPO=${AR_REPO},_BOUNDARY_ENV=${BOUNDARY_ENV},_IDENTITY_ENV=${IDENTITY_ENV},_IDENTITY_OBJECT_URI=${IDENTITY_OBJECT_URI},_QUOTA_REDIS_HOST=${QUOTA_REDIS_HOST},_VPC_CONNECTOR=${VPC_CONNECTOR},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SA}"
+  --substitutions="_REGION=${REGION},_SERVICE=${SERVICE},_AR_REPO=${AR_REPO},_BOUNDARY_ENV=${BOUNDARY_ENV},_IDENTITY_ENV=${IDENTITY_ENV},_IDENTITY_OBJECT_URI=${IDENTITY_OBJECT_URI},_QUOTA_REDIS_HOST=${QUOTA_REDIS_HOST},_VPC_CONNECTOR=${VPC_CONNECTOR},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SA},_SAMPLE_WEATHER_IN=${SAMPLE_WEATHER_IN//,/ }"
 
 URL="$(gcloud run services describe "${SERVICE}" \
   --region="${REGION}" --project="${PROJECT}" \

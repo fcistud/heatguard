@@ -85,11 +85,14 @@ web/src/
   lib/heat.ts              # the heat scale
   lib/board.ts             # what the board says at any minute, from the day's timetable
   lib/useLive.ts           # asks for the board again every five minutes, and goes on without an answer
+  lib/withReading.ts       # a meter reading taken without a connection: it can only make the board stricter
   lib/ticking.ts           # the board's clock, on time in a background tab too
   lib/alarm.ts, useAlarm.ts, sign.ts   # the sounds, when they play, and the four shapes
   lib/boardMemory.ts, kept.ts, record.ts   # what this browser keeps: sites, readings, today's hours, the record
+  lib/scoped.ts, useCalls.ts           # the same for each board apart, and which stops still need an answer
   lib/heatSheet.ts, useSheet.ts        # the daily heat sheet
-  lib/meterLog.ts, meterMatch.ts       # reads a pasted log, and counts what the board missed
+  lib/meterLog.ts, meterCells.ts       # reads a pasted log, and says what it read or why it can't
+  lib/meterMatch.ts                    # counts what the board missed
   lib/plan.ts, time.ts, view.ts, useAnswer.ts, useWidth.ts, print.ts
   components/live/         # LiveView, Panel (the signal), Tiles, Conditions, DayLanes, HeatSheet, Record, Ill
   components/meter/        # MeterView, LogInput, HourGrid, Scatter

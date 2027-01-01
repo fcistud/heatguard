@@ -43,6 +43,7 @@ from . import opendata, openmeteo
 log = get_logger(__name__)
 
 ENV_ENABLED = "HEATGUARD_LIVE_WEATHER"
+ENV_SAMPLE_IN = "HEATGUARD_SAMPLE_WEATHER_IN"
 ENV_API_KEY = "HEATGUARD_OPENMETEO_API_KEY"
 ENV_FORECAST_URL = "HEATGUARD_OPENMETEO_FORECAST_URL"
 ENV_ARCHIVE_URL = "HEATGUARD_OPENMETEO_ARCHIVE_URL"
@@ -96,8 +97,14 @@ class WeatherFeed:
         return self.asked_at.astimezone(self.samples[0].timestamp.tzinfo).date()
 
 
-def enabled() -> bool:
-    return os.environ.get(ENV_ENABLED, "").strip().lower() in ("1", "true", "yes", "on")
+def enabled(site: Site) -> bool:
+    """Whether we fetch real weather for this site.
+
+    Some countries may want a licence for that. Sites in those that ``HEATGUARD_SAMPLE_WEATHER_IN`` lists
+    get the samples.
+    """
+    on = os.environ.get(ENV_ENABLED, "").strip().lower() in ("1", "true", "yes", "on")
+    return on and site.country not in os.environ.get(ENV_SAMPLE_IN, "").upper().replace(",", " ").split()
 
 
 def fetch(site: Site, kind: Kind, first: date, last: date) -> tuple[Weather, ...]:
@@ -229,7 +236,7 @@ class LiveWeather:
 
     def forecast(self, site: Site) -> WeatherFeed:
         """Yesterday and the next few days, from the provider, from memory, or from the samples."""
-        if not enabled():
+        if not enabled(site):
             return self._sample(site)
         key = _place(site)
         with self._lock_for(key):
@@ -264,7 +271,7 @@ class LiveWeather:
         Past weather never changes, so it is kept until space runs out. Sample cities
         fall back to the summer committed with the code, which may be an older one.
         """
-        if enabled():
+        if enabled(site):
             try:
                 return self._archive(site, *last_summer_window(self._clock().date()))
             except WeatherUnavailable as exc:
@@ -273,7 +280,7 @@ class LiveWeather:
 
     def past(self, site: Site, first: date, last: date) -> WeatherFeed:
         """These days gone by, and the rest of their months. Sample cities only have their one summer."""
-        if not enabled():
+        if not enabled(site):
             return self._committed_summer(site)
         today = self._clock().astimezone(ZoneInfo(site.tz)).date()
         until = (last.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)

@@ -164,6 +164,19 @@ def test_memory_is_bounded(feed, monkeypatch):
 # --- the committed samples ------------------------------------------------------
 
 
+def test_a_country_can_be_left_on_the_samples(feed, monkeypatch):
+    weather, upstream, _ = feed
+    monkeypatch.setenv(live.ENV_SAMPLE_IN, "sa, OM")
+    riyadh = get_site("riyadh")
+    assert weather.forecast(riyadh).source == "sample"
+    for summer in (weather.last_summer(riyadh), weather.past(riyadh, date(2026, 6, 1), date(2026, 6, 9))):
+        assert summer.samples[0].timestamp.date() == date(2024, 6, 1)
+    with pytest.raises(WeatherUnavailable, match="no sample forecast"):
+        weather.forecast(replace(SITE, lat=23.6, lon=58.4, country="OM"))
+    assert upstream.calls == []
+    assert weather.forecast(get_site("dubai")).source == "live"
+
+
 def test_a_site_named_after_a_city_does_not_get_that_citys_weather(monkeypatch):
     monkeypatch.delenv(live.ENV_ENABLED, raising=False)
     impostor = Site("Dubai", 24.2, 54.0, 0, "Asia/Dubai", "AE")
